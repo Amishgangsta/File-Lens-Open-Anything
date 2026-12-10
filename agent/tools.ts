@@ -817,6 +817,12 @@ export const TOOLS: Tool[] = [
     run: (a) => E.disassemble(req(a, 'path'), req(a, 'function'), { maxInstructions: n(a, 'max_instructions') }),
   },
   {
+    name: 'filelens_flow_map', cli: 'flow-map', title: 'Control-flow map of a function',
+    description: 'The blocks of one function (straight runs of instructions) and where each can go next: branches, loops, exits and complexity. Works with no outside program (File Lens\'s built-in engine), or with rizin when installed. Give an address (0x…) or a function name.',
+    inputSchema: { type: 'object', properties: { path, function: str('Function address (0x…) or name, e.g. main.') }, required: ['path', 'function'] },
+    run: (a) => E.flowMap(req(a, 'path'), req(a, 'function')),
+  },
+  {
     name: 'filelens_who_uses', cli: 'uses', title: 'Find where something is used',
     description: 'Finds every place in the code that refers to a function, an import, an address or a string, with the function each use is in and the instruction.',
     inputSchema: { type: 'object', properties: { path, what: str('Function or import name, an address (0x…), or text of a string.'), is_string: { type: 'boolean', description: 'Treat "what" as text of a string in the program.' } }, required: ['path', 'what'] },

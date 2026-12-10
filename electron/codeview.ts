@@ -20,6 +20,8 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CodeFunction, CodeImport, CodeOp, CodeRef, CodeString, CodeOverview, FunctionDetail, DecompileCache } from '../src/core/code';
+import { BuiltinSession, type FlowBlock, type FlowMap } from './builtinCodeview';
+export { BuiltinSession, type FlowBlock, type FlowMap };
 
 export type { CodeFunction, CodeImport, CodeOp, CodeRef, CodeString, CodeOverview, FunctionDetail, DecompileCache };
 
@@ -34,6 +36,7 @@ function addrArg(n: unknown): number {
 }
 
 export class RizinSession {
+  readonly engine = 'rizin' as const;
   private proc: ChildProcessWithoutNullStreams;
   private buf = Buffer.alloc(0);
   private queue: { resolve: (s: string) => void; reject: (e: Error) => void; timer: NodeJS.Timeout }[] = [];
@@ -289,9 +292,52 @@ export class RizinSession {
     return { fn, ops, callers, callees, truncated: raw.length > maxOps };
   }
 
+  /** Addresses that refer to `addr` (for feature finding: no instruction text). */
+  async refsTo(addr: number): Promise<{ from: number }[]> {
+    return ((await this.json<Record<string, unknown>[]>(`axtj @ ${addrArg(addr)}`)) ?? []).map((r) => ({ from: Number(r.from) }));
+  }
+  /** The instructions just before and from an address. */
+  async opsAround(addrIn: number, before: number, after: number): Promise<{ addr: number; text: string }[]> {
+    const addr = addrArg(addrIn); const b = Math.max(0, Math.min(200, Math.floor(before))); const a = Math.max(1, Math.min(400, Math.floor(after)));
+    const pre = b ? ((await this.json<Record<string, unknown>[]>(`pdj -${b} @ ${addr}`)) ?? []) : [];
+    const post = (await this.json<Record<string, unknown>[]>(`pdj ${a} @ ${addr}`)) ?? [];
+    return [...pre.filter((o) => Number(o.offset) < addr), ...post].map((o) => ({ addr: Number(o.offset), text: String(o.disasm ?? o.opcode ?? '(invalid)') }));
+  }
+  /** The function's control-flow map from rizin's blocks. */
+  async flowMap(addrIn: number): Promise<FlowMap> {
+    const addr = addrArg(addrIn); const fn = this.byAddr.get(addr) ?? this.containing(addr);
+    if (!fn) throw new Error(`No function at 0x${addr.toString(16)}.`);
+    const bbs = (await this.json<Record<string, unknown>[]>(`afbj @ ${fn.addr}`, 120_000)) ?? []; let edges = 0;
+    const blocks: FlowBlock[] = bbs.map((b): FlowBlock => {
+      const jump = b.jump !== undefined ? Number(b.jump) : undefined; const fail = b.fail !== undefined ? Number(b.fail) : undefined;
+      const sw = Array.isArray((b.switch_op as { cases?: { jump?: number }[] } | undefined)?.cases) ? (b.switch_op as { cases: { jump?: number }[] }).cases.map((c) => Number(c.jump)) : [];
+      const next = [...new Set([...(jump !== undefined ? [jump] : []), ...(fail !== undefined ? [fail] : []), ...sw])]; edges += next.length;
+      return { addr: Number(b.addr), size: Number(b.size ?? 0), ops: Number(b.ninstr ?? 0), ...(jump !== undefined ? { jump } : {}), ...(fail !== undefined ? { fail } : {}), next,
+        kind: sw.length ? 'indirect' : jump !== undefined && fail !== undefined ? 'branch' : jump !== undefined ? 'jump' : next.length ? 'fall' : 'return' };
+    }).sort((x, y) => x.addr - y.addr);
+    return { fn, blocks, edges, engine: 'rizin' };
+  }
+
   close() {
     if (!this.exited) { this.exited = true; try { this.proc.stdin.end('q!\n'); } catch { /* gone */ } setTimeout(() => this.proc.kill('SIGKILL'), 2000).unref(); }
   }
+}
+
+// ── Choosing the engine ───────────────────────────────────────────────────────
+
+/** A program open for the code tools, on rizin or on File Lens's own engine. */
+export type CodeSession = RizinSession | BuiltinSession;
+/**
+ * Opens a program for the code tools. File Lens's built-in engine needs no outside program; rizin is used when it is
+ * installed (or asked for with FILELENS_CODE_ENGINE=rizin). FILELENS_CODE_ENGINE=builtin always uses the built-in
+ * engine. Plain images without a program header (game cartridges) need rizin's loaders.
+ */
+export function openCodeSession(path: string, rizinPath: string | null, load?: ConstructorParameters<typeof RizinSession>[2], prefer = process.env.FILELENS_CODE_ENGINE): CodeSession {
+  const want = (prefer ?? '').toLowerCase();
+  if (load) { if (!rizinPath) throw new Error('This file has no program header (a cartridge or plain image); reading it needs rizin installed.'); return new RizinSession(path, rizinPath, load); }
+  if (want === 'rizin') { if (!rizinPath) throw new Error('rizin was chosen, but it is not installed.'); return new RizinSession(path, rizinPath); }
+  // The built-in engine first (ELF and PE programs); rizin for other formats when it is installed.
+  try { return new BuiltinSession(path); } catch (e) { if (want === 'builtin' || want === 'built-in' || !rizinPath) throw e; return new RizinSession(path, rizinPath); }
 }
 
 // ── Ghidra ──────────────────────────────────────────────────────────────────

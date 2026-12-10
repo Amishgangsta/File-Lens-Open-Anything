@@ -16,9 +16,9 @@
  */
 import type { CodeOverview } from '../src/core/code';
 import { callTree, featureMatcher, pathInTree, rankFeatureFunctions, reverseGraph, shortestCallPath, allShortestCallPaths, type CallGraph, type FeatureHit, type FeatureUse } from '../src/core/callPath';
-import type { RizinSession } from './codeview';
+import type { CodeSession } from './codeview';
 
-export interface Prog { session: RizinSession; overview: CodeOverview }
+export interface Prog { session: CodeSession; overview: CodeOverview }
 const hex = (n: number) => '0x' + n.toString(16);
 
 /** A function, import or address as a short label (lookups built once per program). */
@@ -52,7 +52,7 @@ export async function findFeature(e: Prog, query: string, o: { limit?: number } 
   const uses: FeatureUse[] = [];
   for (let i = 0; i < hits.length; i++) {
     if (hits[i].kind === 'function name') continue;
-    const refs = (await e.session.json<Record<string, unknown>[]>(`axtj @ ${hits[i].addr}`)) ?? [];
+    const refs = await e.session.refsTo(hits[i].addr);
     for (const r of refs.slice(0, 300)) { const from = Number(r.from); uses.push({ hit: i, from, fn: e.session.containing(from)?.addr }); }
   }
   const { g, exports } = await graphWithStart(e); const rev = reverseGraph(g);

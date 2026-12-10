@@ -53,7 +53,7 @@ import { startBuild, type BuildRequest, type RunningBuild } from './builder.js';
 import { inspectPath, inspectUrl, normaliseUrl } from './targets.js';
 import { captureWebsite } from './website.js';
 import { compareFunctionSets } from '../src/core/fnCompare';
-import { RizinSession, runGhidra, readDecompileCache, stopGhidra } from './codeview.js';
+import { RizinSession, openCodeSession, runGhidra, readDecompileCache, stopGhidra, type CodeSession } from './codeview.js';
 import { findCallPath, findFeature } from './featureFind.js';
 import { loadCodeNotes, setBookmark, setComment, setNames } from './codeNotes.js';
 import { readNotebook, writeNotebook } from './notebookStore.js';
@@ -773,18 +773,18 @@ function findTool(name: string): string | null {
   return null;
 }
 
-let codeSession: { session: RizinSession; path: string; sha256: string; baseAddress: number; functionAddrs: number[]; overview?: CodeOverview } | null = null;
+let codeSession: { session: CodeSession; path: string; sha256: string; baseAddress: number; functionAddrs: number[]; overview?: CodeOverview } | null = null;
 // Ghidra refuses project paths with a folder starting with '.', so this cannot live under ~/.config.
 const ghidraCacheRoot = () => join(app.getPath('documents'), 'File Lens', 'Ghidra projects');
 const errText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
-ipcMain.handle('code:tools', () => ({ rizin: findTool('rizin'), ghidra: findTool('analyzeHeadless') }));
+ipcMain.handle('code:tools', () => ({ rizin: findTool('rizin'), ghidra: findTool('analyzeHeadless'), builtin: true }));
 
-ipcMain.handle('code:open', async (e, path: string, sha256: string) => {
+ipcMain.handle('code:open', async (e, path: string, sha256: string, engine?: string) => {
   if (typeof path !== 'string' || !isAbsolute(path) || !existsSync(path)) return { ok: false, error: 'The file is not available.' };
   if (typeof sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(sha256)) return { ok: false, error: 'Bad SHA-256.' };
+  // File Lens's own engine reads programs without rizin; rizin is used when installed (and for cartridges).
   const rizin = findTool('rizin');
-  if (!rizin) return { ok: false, error: 'rizin is not installed. Install rizin to see code.' };
   codeSession?.session.close();
   // Game cartridges: rizin's loader for the format, or (Atari 5200) the CPU and load address.
   let load: ConstructorParameters<typeof RizinSession>[2];
@@ -799,11 +799,12 @@ ipcMain.handle('code:open', async (e, path: string, sha256: string) => {
       load = plugin ? { plugin, entry: rom.console === 'Super Nintendo' ? undefined : rom.entry } : { arch: rom.arch, bits: rom.bits, base: rom.base, entry: rom.entry };
     }
   } catch { /* opened as an ordinary program */ }
-  const session = new RizinSession(path, rizin, load);
+  let session: CodeSession;
+  try { session = openCodeSession(path, rizin, load, engine === 'rizin' || engine === 'builtin' ? engine : undefined); } catch (err) { codeSession = null; return { ok: false, error: errText(err) }; }
   codeSession = { session, path, sha256, baseAddress: 0, functionAddrs: [] };
   const sender = e.sender;
   try {
-    const overview = await session.analyse((stage) => { if (!sender.isDestroyed()) sender.send('code:progress', { tool: 'rizin', stage }); });
+    const overview = await session.analyse((stage) => { if (!sender.isDestroyed()) sender.send('code:progress', { tool: session.engine === 'rizin' ? 'rizin' : 'File Lens engine', stage }); });
     if (codeSession?.session !== session) return { ok: false, error: 'Another file was opened.' };
     codeSession.baseAddress = overview.baseAddress;
     codeSession.functionAddrs = overview.functions.filter((f) => !f.isImport).map((f) => f.addr);
@@ -1354,8 +1355,9 @@ ipcMain.handle('compare:run', async (_e, oldPath: string, newPath: string) => {
 // Two builds of a native program, function by function (own rizin sessions, closed afterwards).
 ipcMain.handle('compare:functions', async (_e, oldPath: string, newPath: string) => {
   for (const p of [oldPath, newPath]) if (typeof p !== 'string' || !isAbsolute(p) || !rawExistsSync(p) || !statSync(p).isFile()) return { ok: false, error: 'Both builds must be files on disk.' };
-  const rizin = findTool('rizin'); if (!rizin) return { ok: false, error: 'rizin is not installed; it is needed to compare functions.' };
-  const ss = [new RizinSession(oldPath, rizin), new RizinSession(newPath, rizin)];
+  const rizin = findTool('rizin');
+  let ss: CodeSession[];
+  try { ss = [openCodeSession(oldPath, rizin), openCodeSession(newPath, rizin)]; } catch (err) { return { ok: false, error: errText(err) }; }
   try {
     await Promise.all(ss.map((x) => x.analyse(() => {})));
     const [pa, pb] = await Promise.all(ss.map((x) => x.functionPrints()));

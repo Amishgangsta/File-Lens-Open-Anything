@@ -22,7 +22,7 @@ import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { inspectPath, inspectUrl } from '../electron/targets';
-import { RizinSession, runGhidra, readDecompileCache } from '../electron/codeview';
+import { openCodeSession, runGhidra, readDecompileCache, type CodeSession } from '../electron/codeview';
 import { findCallPath, findFeature } from '../electron/featureFind';
 import { listCodeNotes, loadCodeNotes, setBookmark, setComment, setNames } from '../electron/codeNotes';
 import { listNotebooks, notebookOrEmpty, notebooksDir, writeNotebook } from '../electron/notebookStore';
@@ -1106,7 +1106,9 @@ function findTool(name: string): string | null {
   return null;
 }
 
-type CodeEntry = { session: RizinSession; overview: CodeOverview; ref: TargetRef; used: number };
+/** Which engine read the program, for evidence records. */
+const engineName = (e: { session: CodeSession }) => (e.session.engine === 'rizin' ? 'rizin' : 'File Lens built-in engine');
+type CodeEntry = { session: CodeSession; overview: CodeOverview; ref: TargetRef; used: number };
 const sessions = new Map<string, Promise<CodeEntry>>();
 const MAX_SESSIONS = 4;
 
@@ -1114,12 +1116,12 @@ async function code(path: string): Promise<CodeEntry> {
   const p = absolute(path);
   const existing = sessions.get(p);
   if (existing) { const e = await existing; e.used = Date.now(); return e; }
+  // File Lens's own engine needs no outside program; rizin is used when installed (FILELENS_CODE_ENGINE chooses).
   const rizin = findTool('rizin');
-  if (!rizin) throw new Error('rizin is not installed; it is needed for functions, disassembly and cross-references.');
   const made = (async () => {
     const o = await identify(p);
     if (o.ref.kind !== 'file') throw new Error('Code needs a file.');
-    const session = new RizinSession(p, rizin);
+    const session = openCodeSession(p, rizin);
     try {
       const overview = await session.analyse(() => {});
       // Your names from earlier (desktop app or here) are put back.
@@ -1148,7 +1150,7 @@ export async function compareFunctions(oldPath: string, newPath: string, o: { st
   if (!named(a) || !named(b)) r.notes.push('At least one build has no function names (stripped), so functions were paired by their code only.');
   const want = o.status ? r.pairs.filter((p) => p.status.startsWith(o.status!)) : r.pairs; const offset = Math.max(0, o.offset ?? 0), limit = Math.min(500, Math.max(1, o.limit ?? 60));
   const t = r.totals; const list = (s: string) => r.pairs.filter((p) => p.status === s).map((p) => (p.new ?? p.old)!.name);
-  const evidence = [makeEvidence(b.ref, 'derived', `Compared with ${basename(oldPath)} function by function: ${r.summary}`, 'rizin aflj + pif per function, addresses masked'),
+  const evidence = [makeEvidence(b.ref, 'derived', `Compared with ${basename(oldPath)} function by function: ${r.summary}`, `${engineName(a)} functions and instructions, addresses masked`),
     ...(t.changed ? [makeEvidence(b.ref, 'derived', `Functions changed since ${basename(oldPath)}: ${list('changed').slice(0, 30).join(', ')}${t.changed > 30 ? ' …' : ''}`, 'function compare')] : []),
     ...(t.added ? [makeEvidence(b.ref, 'derived', `Functions new since ${basename(oldPath)}: ${list('added').slice(0, 30).join(', ')}${t.added > 30 ? ' …' : ''}`, 'function compare')] : [])];
   return { target: b.ref, report: { old: oldPath, new: newPath, summary: r.summary, totals: t, notes: r.notes, shown: { offset, count: Math.min(limit, Math.max(0, want.length - offset)), of: want.length }, pairs: want.slice(offset, offset + limit) }, evidence };
@@ -1157,7 +1159,7 @@ export async function compareFunctions(oldPath: string, newPath: string, o: { st
 /** Feature find: text → strings, imports, function names → the code using them → the functions involved and how they are reached. */
 export async function featureFind(path: string, query: string, o: { limit?: number } = {}) {
   const e = await code(path); const r = await findFeature(e, query, o);
-  const evidence = [makeEvidence(e.ref, 'derived', `Feature "${query}": ${r.summary}${r.functions.length ? ` Main functions: ${r.functions.slice(0, 8).map((f) => `${f.name}@${f.address}`).join(', ')}` : ''}`, 'rizin izj/iij/aflj, axt on each match, direct-call graph from aflj callrefs')];
+  const evidence = [makeEvidence(e.ref, 'derived', `Feature "${query}": ${r.summary}${r.functions.length ? ` Main functions: ${r.functions.slice(0, 8).map((f) => `${f.name}@${f.address}`).join(', ')}` : ''}`, `${engineName(e)}: strings, imports, functions, references to each match, direct-call graph`)];
   return { target: e.ref, report: r, evidence };
 }
 /** The shortest chain of direct calls from one function to another ("start" = the program's start). */
@@ -1299,12 +1301,11 @@ async function placeOf(e: CodeEntry, where: string, fileOffset?: boolean): Promi
 /** Everything about one address: section, file offset, the function it is in, your notes, and the code around it. */
 async function placeContext(e: CodeEntry, addr: number, around = 8) {
   const w = await e.session.whereIs(addr); const fn = e.session.containing(addr); const n = loadCodeNotes(e.ref.sha256); const k = hex(addr);
-  const before = ((await e.session.json<Record<string, unknown>[]>(`pdj -${around} @ ${addr}`)) ?? []);
-  const after = ((await e.session.json<Record<string, unknown>[]>(`pdj ${around + 1} @ ${addr}`)) ?? []);
-  const line = (o: Record<string, unknown>) => `${Number(o.offset) === addr ? '▶ ' : '  '}${hex(Number(o.offset))}  ${String(o.disasm ?? o.opcode ?? '(invalid)')}${n.inline[hex(Number(o.offset))] ? `  ; ${n.inline[hex(Number(o.offset))].text}` : ''}`;
+  const ops = await e.session.opsAround(addr, around, around + 1);
+  const line = (o: { addr: number; text: string }) => `${o.addr === addr ? '▶ ' : '  '}${hex(o.addr)}  ${o.text}${n.inline[hex(o.addr)] ? `  ; ${n.inline[hex(o.addr)].text}` : ''}`;
   return { address: k, section: w.section ?? null, permissions: w.perm ?? null, fileOffset: w.fileOffset === null ? null : hex(w.fileOffset), inFunction: fn ? { name: fn.name, address: hex(fn.addr), plus: addr - fn.addr } : null,
     yourName: n.names[k]?.name ?? null, comment: n.comments[k]?.text ?? null, inline: n.inline[k]?.text ?? null, bookmark: n.bookmarks[k]?.label ?? null,
-    code: [...before.filter((o) => Number(o.offset) < addr), ...after].map(line) };
+    code: ops.map(line) };
 }
 /** Go to an address (or name, or a file offset); it becomes the current place, with back/forward. */
 export async function codeGoto(path: string, where: string, o: { fileOffset?: boolean; around?: number } = {}) {
@@ -1339,7 +1340,7 @@ export async function codeBytes(path: string, where: string, o: { length?: numbe
     pointer: buf.length >= (e.overview.bits === 64 ? 8 : 4) ? hex(Number(e.overview.bits === 64 ? buf.readBigUInt64LE(0) : BigInt(buf.readUInt32LE(0)))) : null,
     text: (() => { const z = buf.indexOf(0); const t = buf.subarray(0, z < 0 ? Math.min(buf.length, 120) : z).toString('latin1'); return /^[\x20-\x7e\t\r\n]{2,}$/.test(t) ? t : null; })() };
   const w = await e.session.whereIs(addr);
-  return { target: e.ref, report: { at: label, address: hex(addr), fileOffset: w.fileOffset === null ? null : hex(w.fileOffset), section: w.section ?? null, length: buf.length, dump, asData, hex: buf.toString('hex') }, evidence: [makeEvidence(e.ref, 'observed', `${buf.length} byte(s) at ${hex(addr)}${w.section ? ` (${w.section})` : ''}: ${buf.subarray(0, 32).toString('hex')}${buf.length > 32 ? '…' : ''}`, `rizin px @ ${hex(addr)}`)] };
+  return { target: e.ref, report: { at: label, address: hex(addr), fileOffset: w.fileOffset === null ? null : hex(w.fileOffset), section: w.section ?? null, length: buf.length, dump, asData, hex: buf.toString('hex') }, evidence: [makeEvidence(e.ref, 'observed', `${buf.length} byte(s) at ${hex(addr)}${w.section ? ` (${w.section})` : ''}: ${buf.subarray(0, 32).toString('hex')}${buf.length > 32 ? '…' : ''}`, `${engineName(e)} bytes @ ${hex(addr)}`)] };
 }
 /** Find bytes (hex with ?? for any byte) or text in the program; each hit with its section and function. */
 export async function codeBytesFind(path: string, o: { hex?: string; text?: string; limit?: number }) {
@@ -1487,11 +1488,30 @@ export async function findStrings(path: string, opts: { query?: string; offset?:
   return { total: all.length, offset, strings: all.slice(offset, offset + limit).map((s) => ({ address: hex(s.addr), text: s.text, section: s.section })) };
 }
 
+/**
+ * A function's control-flow map: its blocks (straight runs of instructions) and where each can go next, with the
+ * branches, loops (a jump back to an earlier block) and exits, and its complexity (edges − blocks + 2).
+ */
+export async function flowMap(path: string, where: string | number) {
+  const e = await code(path);
+  const { addr } = await resolveAddress(e, where);
+  const m = await e.session.flowMap(addr);
+  const n = m.blocks.length; const loops = m.blocks.flatMap((b) => b.next.filter((t) => t <= b.addr).map((t) => ({ from: hex(b.addr), back_to: hex(t) })));
+  const branches = m.blocks.filter((b) => b.kind === 'branch').length; const exits = m.blocks.filter((b) => b.kind === 'return' || b.kind === 'end').length;
+  const complexity = n ? m.edges - n + 2 : 0;
+  const summary = `${m.fn.name} at ${hex(m.fn.addr)}: ${n} blocks, ${m.edges} edges, ${branches} branches, ${loops.length} loop(s), ${exits} exit(s), complexity ${complexity}`;
+  const evidence = [makeEvidence(e.ref, 'code-function', `Control flow of ${summary}`, `${engineName(e)} blocks @ ${hex(m.fn.addr)}`)];
+  return {
+    function: { address: hex(m.fn.addr), name: m.fn.name, size: m.fn.size }, engine: m.engine, summary,
+    blocks: m.blocks.map((b) => ({ address: hex(b.addr), size: b.size, instructions: b.ops, kind: b.kind, ...(b.jump !== undefined ? { jump: hex(b.jump) } : {}), ...(b.fail !== undefined ? { otherwise: hex(b.fail) } : {}), next: b.next.map(hex) })),
+    loops, complexity, evidence,
+  };
+}
 export async function disassemble(path: string, where: string | number, opts: { maxInstructions?: number } = {}) {
   const e = await code(path);
   const { addr } = await resolveAddress(e, where);
   const d = await e.session.functionDetail(addr, Math.min(20000, opts.maxInstructions ?? 3000));
-  const evidence = [makeEvidence(e.ref, 'code-function', `Function ${d.fn.name} at ${hex(d.fn.addr)} (${d.ops.length} instructions) is called from ${d.callers.length} place(s) and calls: ${d.callees.map((x) => x.fn ?? hex(x.to)).slice(0, 25).join(', ') || 'nothing'}`, `rizin pdf, axt and afx @ ${hex(d.fn.addr)}`)];
+  const evidence = [makeEvidence(e.ref, 'code-function', `Function ${d.fn.name} at ${hex(d.fn.addr)} (${d.ops.length} instructions) is called from ${d.callers.length} place(s) and calls: ${d.callees.map((x) => x.fn ?? hex(x.to)).slice(0, 25).join(', ') || 'nothing'}`, `${engineName(e)} instructions, callers and calls @ ${hex(d.fn.addr)}`)];
   return {
     function: { address: hex(d.fn.addr), name: d.fn.name, size: d.fn.size, blocks: d.fn.blocks },
     instructions: (() => {
@@ -1515,7 +1535,7 @@ export async function whoUses(path: string, what: string | number, opts: { isStr
     addr = s.addr; label = `"${s.text.slice(0, 120)}"`;
   } else ({ addr, label } = await resolveAddress(e, what));
   const refs = await e.session.xrefsTo(addr);
-  const evidence = [makeEvidence(e.ref, 'code-xrefs', `${label} at ${hex(addr)} is referenced from ${refs.length} place(s): ${refs.slice(0, 12).map((r) => `${r.fn ?? '?'}@${hex(r.from)}`).join(', ')}${refs.length > 12 ? ', …' : ''}`, `rizin axt @ ${hex(addr)}`)];
+  const evidence = [makeEvidence(e.ref, 'code-xrefs', `${label} at ${hex(addr)} is referenced from ${refs.length} place(s): ${refs.slice(0, 12).map((r) => `${r.fn ?? '?'}@${hex(r.from)}`).join(', ')}${refs.length > 12 ? ', …' : ''}`, `${engineName(e)} references @ ${hex(addr)}`)];
   return { target: label, address: hex(addr), uses: refs.map((r) => ({ at: hex(r.from), kind: r.type, function: r.fn ?? null, functionAddress: r.fnAddr !== undefined ? hex(r.fnAddr) : null, instruction: r.text ?? null })), evidence };
 }
 

@@ -55,7 +55,9 @@ function CallTreeNode({ fn, depth, open, seen }: { fn: { name: string; addr: num
 }
 
 export function CodeView({ target, onAddEvidence, debuggable }: { target: TargetRef; onAddEvidence: (e: Evidence[]) => void; debuggable?: boolean }) {
-  const [tools, setTools] = useState<{ rizin: string | null; ghidra: string | null } | null>(null);
+  const [tools, setTools] = useState<{ rizin: string | null; ghidra: string | null; builtin?: boolean } | null>(null);
+  // Which engine finds functions and code: File Lens's own (no outside program) or rizin when installed.
+  const [engine, setEngine] = useState<'builtin' | 'rizin'>('builtin');
   const [state, setState] = useState<{ phase: 'idle' | 'loading' | 'ready' | 'error'; error?: string; overview?: CodeOverview }>({ phase: 'idle' });
   const [progress, setProgress] = useState('');
   const [decomp, setDecomp] = useState<DecompileCache | null>(null);
@@ -106,11 +108,11 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
     const on = (e: Event) => { void open((e as CustomEvent<{ address: number }>).detail.address); };
     window.addEventListener('filelens:code-goto', on); return () => window.removeEventListener('filelens:code-goto', on);
   });
-  const start = async () => {
+  const start = async (use: 'builtin' | 'rizin' = engine) => {
     if (!api || !target.path) return;
     setState({ phase: 'loading' });
-    setProgress('starting rizin');
-    const r = await api.codeOpen(target.path, target.sha256);
+    setProgress('starting');
+    const r = await api.codeOpen(target.path, target.sha256, use);
     if (!r.ok) { setState({ phase: 'error', error: r.error }); return; }
     setDecomp(r.result.decompiled);
     setState({ phase: 'ready', overview: r.result.overview });
@@ -133,9 +135,9 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
     api.codeTools().then((t) => {
       setTools(t);
       // Small programs start straight away; large ones wait for a click.
-      if (t.rizin && target.path && (target.size ?? 0) <= AUTO_START_BYTES) start();
+      if (target.path && (target.size ?? 0) <= AUTO_START_BYTES) start();
     });
-    const off = api.onCodeProgress((p) => (p.tool === 'rizin' ? setProgress(p.stage) : setGhidra((g) => ({ ...g, stage: p.stage }))));
+    const off = api.onCodeProgress((p) => (p.tool !== 'ghidra' ? setProgress(p.stage) : setGhidra((g) => ({ ...g, stage: p.stage }))));
     return () => { off(); api.codeClose(); };
     // Once per target (the parent keys this view by target).
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -194,18 +196,27 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
   return (
     <Card className="p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-slate-100">Code view <span className="text-xs font-normal text-slate-400">· functions, disassembly, cross-references and call trees (rizin); C-like code (Ghidra)</span></h3>
-        <span className="text-[10px] text-slate-500">rizin {tools?.rizin ? '✓' : '✗ not installed'} · Ghidra {tools?.ghidra ? '✓' : '✗ not installed'}</span>
+        <h3 className="text-sm font-semibold text-slate-100">Code view <span className="text-xs font-normal text-slate-400">· functions, disassembly, cross-references, call trees and control flow; C-like code (Ghidra)</span></h3>
+        <span className="flex items-center gap-2 text-[10px] text-slate-500">
+          <label>Engine{' '}
+            <select className="rounded bg-slate-900 px-1 py-0.5 text-[10px] text-slate-200" value={engine} disabled={state.phase === 'loading'}
+              onChange={(e) => { const v = e.target.value as 'builtin' | 'rizin'; setEngine(v); if (state.phase !== 'idle') void start(v); }}>
+              <option value="builtin">File Lens built-in</option>
+              <option value="rizin" disabled={!tools?.rizin}>rizin{tools?.rizin ? '' : ' (not installed)'}</option>
+            </select>
+          </label>
+          · Ghidra {tools?.ghidra ? '✓' : '✗ not installed'}
+        </span>
       </div>
 
       {state.phase === 'idle' && (
         <div className="mt-3 text-xs text-slate-300">
           {(target.size ?? 0) > AUTO_START_BYTES && <p>This program is {((target.size ?? 0) / 1024 / 1024).toFixed(0)} MB, so finding its functions can take a few minutes.</p>}
-          <button className={`${btn} mt-2`} disabled={!tools?.rizin} onClick={start}>Find functions and code</button>
+          <button className={`${btn} mt-2`} onClick={() => void start()}>Find functions and code</button>
         </div>
       )}
-      {state.phase === 'loading' && <p className="mt-3 text-xs text-slate-400">rizin: {progress}…</p>}
-      {state.phase === 'error' && <p className="mt-3 text-xs text-red-300">{state.error} <button className={btn} onClick={start}>Try again</button></p>}
+      {state.phase === 'loading' && <p className="mt-3 text-xs text-slate-400">{engine === 'rizin' ? 'rizin' : 'File Lens engine'}: {progress}…</p>}
+      {state.phase === 'error' && <p className="mt-3 text-xs text-red-300">{state.error} <button className={btn} onClick={() => void start()}>Try again</button></p>}
 
       {o && (
         <>
@@ -318,7 +329,7 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
                   </div>
                   {!xrefs.refs && !xrefs.error && <p className="text-slate-400">Looking…</p>}
                   {xrefs.error && <p className="text-red-300">{xrefs.error}</p>}
-                  {xrefs.refs?.length === 0 && <p className="text-slate-400">No references found by rizin. Code can still reach it indirectly (for example through a computed pointer).</p>}
+                  {xrefs.refs?.length === 0 && <p className="text-slate-400">No references found. Code can still reach it indirectly (for example through a computed pointer).</p>}
                   <ul className="mt-1 max-h-56 overflow-y-auto font-mono text-[11px]">
                     {xrefs.refs?.map((r, i) => (
                       <li key={i} className="text-slate-300">

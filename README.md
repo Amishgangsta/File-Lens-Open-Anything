@@ -32,7 +32,7 @@ See the LICENSE file.
 
 <p align="center">
   <img alt="Linux · Windows · macOS" src="https://img.shields.io/badge/Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-desktop-2d81ff?style=flat-square">
-  <img alt="248 tools: CLI and MCP" src="https://img.shields.io/badge/tools-248%20%C2%B7%20CLI%20%2B%20MCP-f5a623?style=flat-square">
+  <img alt="250 tools: CLI and MCP" src="https://img.shields.io/badge/tools-250%20%C2%B7%20CLI%20%2B%20MCP-f5a623?style=flat-square">
   <img alt="Runs on your computer" src="https://img.shields.io/badge/runs-on%20your%20computer-2ea043?style=flat-square">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2ea043?style=flat-square"></a>
   <a href="https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest"><img alt="Download" src="https://img.shields.io/badge/download-v0.2.0-2d81ff?style=flat-square"></a>
@@ -90,7 +90,7 @@ See the LICENSE file.
     <th align="center">99.9%</th>
     <th align="center">952,140</th>
     <th align="center">86 / 86</th>
-    <th align="center">248</th>
+    <th align="center">250</th>
   </tr>
   <tr>
     <td align="center">Desktop Layout Accuracy</td>
@@ -369,7 +369,7 @@ An overview follows. Every area is described in detail in the [full capability l
 | Websites | Whole-site survey (4 levels, every page grouped by design), back-end map (API calls and responses, outside companies, AI providers, models and costs, and prices), every control pressed, desktop and mobile browser capture, layout measurement, visible content, network requests, scripts, public source maps, cookies, trackers, security headers, and mixed-content findings |
 | Windows PE | EXE/DLL structure, resources, manifests, imports/exports, sections, entropy, hardening, packer indicators, and Authenticode verification |
 | Linux ELF | Libraries, build ID, compiler indicators, PIE, NX, RELRO, canary, and FORTIFY |
-| Native code | Function enumeration, disassembly, references, call trees, and Ghidra C-like pseudocode |
+| Native code | **File Lens's own built-in engine, with no outside program needed:** function finding (symbols, exports, unwind tables, and calls), disassembly for x86, x86-64, ARM, ARM64, MIPS, PowerPC, and RISC-V, references, call trees, and control-flow maps that follow switch tables; rizin optional; Ghidra C-like pseudocode |
 | .NET | Types, metadata, P/Invoke, resources, and C# decompilation using ILSpy |
 | Java | JAR/class inspection, packages, methods, and Java decompilation using Vineflower |
 | Android | APK manifest, permissions, components, resources, DEX, smali, signing certificates, and security findings |
@@ -472,7 +472,7 @@ File Lens combines a visual desktop workbench with a command-line interface and 
 |:--|:--|
 | Desktop | Interactive inspection, build briefs, website capture, reconstruction verification, and game X-ray |
 | CLI | Repeatable analysis and machine-readable output |
-| MCP | 248 tools, including 10 Deep Lens forensic tools and 5 Game Enhancement tools; each is also available as a CLI command |
+| MCP | 250 tools, including 10 Deep Lens forensic tools and 5 Game Enhancement tools; each is also available as a CLI command |
 | AI choice | Two choices, as in REA and Craft: which AI takes a target apart and inspects it, and which AI puts it back together. Use your own Claude Code, Codex, Grok Build, Gemini CLI, or OpenCode subscription, or the extra slot (OpenRouter or any Anthropic-compatible API address with your key). There are no spending limits. |
 | Evidence notebook | Stable evidence identifiers, target hashes, findings, and Markdown export |
 
@@ -593,9 +593,10 @@ npm run lint           # ESLint
 | Manifest decoding | Custom TypeScript (Android binary XML, UTF-8/UTF-16 string pools, typed values) |
 | Resource decoding | Custom TypeScript (`resources.arsc` table format) |
 | Java decompilation | JADX (bundled) |
+| Native code engine | File Lens built-in engine: its own program loader and analysis, with the iced-x86 and Capstone decoders compiled in (WebAssembly) |
 | Tests | Vitest |
 
-The core APK, DEX, binary XML, and resource-table parsers are implemented in TypeScript. Java decompilation is provided by JADX; other optional engines are listed above.
+The core APK, DEX, binary XML, and resource-table parsers and the native code engine are implemented in TypeScript. Java decompilation is provided by JADX; other optional engines are listed above.
 
 ---
 

@@ -1,0 +1,137 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// Free to use, copy, change and share, including commercially,
+// as long as this copyright notice and the MIT license are kept.
+// See the LICENSE file.
+// ============================================================
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { analyze } from './analyze';
+import { classify, decode, engineReady } from './disasm';
+import { loadImage, readAt, type Image } from './loader';
+import { makeTestExe, TEST_EXE } from '../testWinExe';
+import { BuiltinSession } from '../../../electron/builtinCodeview';
+import { RizinSession } from '../../../electron/codeview';
+
+const rizinPath = ['/usr/bin/rizin', '/usr/local/bin/rizin'].find((p) => existsSync(p));
+
+/**
+ * A hand-made x86-64 program with a known shape:
+ *   0x1000 push rbp | 0x1001 cmp edi,0 ; je 0x100d | 0x1006 call 0x1010 ; jmp 0x1001 (loop) | 0x100d pop rbp ; ret
+ *   0x1010 lea rdi,[rip → 0x2000 "hello world"] ; ret
+ */
+function tiny(): Image {
+  const code = [0x55, 0x83, 0xff, 0x00, 0x74, 0x07, 0xe8, 0x05, 0x00, 0x00, 0x00, 0xeb, 0xf4, 0x5d, 0xc3, 0x90, 0x48, 0x8d, 0x3d, 0xe9, 0x0f, 0x00, 0x00, 0xc3];
+  const file = new Uint8Array(0x110); file.set(code, 0); file.set(Buffer.from('hello world\0', 'latin1'), 0x100);
+  return { format: 'elf', arch: 'x86', bits: 64, bigEndian: false, base: 0x1000, entry: 0x1000, file, symbols: [], imports: [], unwindStarts: [],
+    sections: [{ name: '.text', addr: 0x1000, size: code.length, fileOffset: 0, fileSize: code.length, read: true, write: false, exec: true },
+      { name: '.rodata', addr: 0x2000, size: 12, fileOffset: 0x100, fileSize: 12, read: true, write: false, exec: false }] };
+}
+
+describe('built-in engine: x86-64 analysis', () => {
+  it('finds both functions, the blocks, the loop and the string reference', async () => {
+    const a = await analyze(tiny());
+    expect([...a.functions.keys()].sort()).toEqual([0x1000, 0x1010]);
+    const f = a.functions.get(0x1000)!;
+    expect(f.name).toBe('entry0');
+    expect(f.blocks.map((b) => [b.start, b.end])).toEqual([[0x1000, 0x1001], [0x1001, 0x1006], [0x1006, 0x100d], [0x100d, 0x100f]]);
+    const byStart = new Map(f.blocks.map((b) => [b.start, b]));
+    expect(byStart.get(0x1001)!.succ.sort()).toEqual([0x1006, 0x100d]);
+    expect(byStart.get(0x1006)!.succ).toEqual([0x1001]); // the loop back
+    expect(byStart.get(0x100d)!.ret).toBe(true);
+    expect([...f.calls]).toEqual([0x1010]);
+    expect(a.functions.get(0x1010)!.callers.has(0x1000)).toBe(true);
+    expect(a.strings.find((s) => s.addr === 0x2000)?.text).toBe('hello world');
+    expect(a.xrefsTo.get(0x2000)).toEqual([{ from: 0x1010, to: 0x2000, kind: 'string' }]);
+  });
+  it('decodes with control-flow kinds and targets', async () => {
+    const img = tiny(); await engineReady('x86');
+    const ops = decode({ arch: 'x86', bits: 64, bigEndian: false }, readAt(img, 0x1000, 24)!, 0x1000, 20, false);
+    expect(ops.map((x) => x.flow)).toEqual(['next', 'next', 'cond', 'call', 'jump', 'next', 'ret', 'next', 'next', 'ret']);
+    expect(ops[2]).toMatchObject({ text: 'je 0x100d', target: 0x100d });
+    expect(ops[8]).toMatchObject({ mnemonic: 'lea', ref: 0x2000 });
+  });
+});
+
+describe('built-in engine: other processors', () => {
+  it('classifies jumps, calls and returns by processor', () => {
+    expect(classify('arm64', 'b.ne', 'x0, #0x4010')).toEqual({ flow: 'cond', target: 0x4010 });
+    expect(classify('arm64', 'tbz', 'w0, #3, #0x4020')).toEqual({ flow: 'cond', target: 0x4020 });
+    expect(classify('arm64', 'bl', '#0x5000')).toEqual({ flow: 'call', target: 0x5000 });
+    expect(classify('arm64', 'ret', '').flow).toBe('ret');
+    expect(classify('arm', 'bne', '#0x100').flow).toBe('cond');
+    expect(classify('arm', 'pop', '{r4, pc}').flow).toBe('ret');
+    expect(classify('arm', 'bx', 'lr').flow).toBe('ret');
+    expect(classify('mips', 'jal', '0x400100')).toEqual({ flow: 'call', target: 0x400100, delaySlot: true });
+    expect(classify('mips', 'jr', '$ra')).toEqual({ flow: 'ret', delaySlot: true });
+    expect(classify('ppc', 'blr', '').flow).toBe('ret');
+    expect(classify('ppc', 'bne', 'cr7, 0x1234')).toEqual({ flow: 'cond', target: 0x1234 });
+    expect(classify('ppc', 'beqlr', '').flow).toBe('next');
+    expect(classify('riscv', 'jal', 'ra, 0x2000')).toEqual({ flow: 'call', target: 0x2000 });
+    expect(classify('riscv', 'ret', '').flow).toBe('ret');
+    expect(classify('riscv', 'bnez', 'a0, 0x30')).toEqual({ flow: 'cond', target: 0x30 });
+  });
+  it('decodes ARM64 through the built-in Capstone', async () => {
+    await engineReady('arm64');
+    const ops = decode({ arch: 'arm64', bits: 64, bigEndian: false }, new Uint8Array([0xfd, 0x7b, 0xbf, 0xa9, 0x02, 0x00, 0x00, 0x94, 0xc0, 0x03, 0x5f, 0xd6]), 0x4000, 10, false);
+    expect(ops.map((x) => [x.mnemonic, x.flow, x.target])).toEqual([['stp', 'next', undefined], ['bl', 'call', 0x400c], ['ret', 'ret', undefined]]);
+  });
+});
+
+describe('built-in engine: Windows program', () => {
+  it('reads the PE, its imports, and every call through the import table', async () => {
+    const img = loadImage(makeTestExe());
+    expect(img).toMatchObject({ format: 'pe', arch: 'x86', bits: 32 });
+    expect(img.imports.map((i) => i.name)).toEqual(expect.arrayContaining(['WriteFile', 'ExitProcess', 'RegSetValueExA']));
+    const a = await analyze(img);
+    const imported = [...a.functions.values()].filter((f) => f.isImport).map((f) => f.name);
+    expect(imported).toEqual(expect.arrayContaining(['sym.imp.kernel32_WriteFile', 'sym.imp.kernel32_ExitProcess', 'sym.imp.advapi32_RegSetValueExA']));
+    expect(a.strings.map((s) => s.text)).toContain(TEST_EXE.output);
+    expect([...a.functions.values()].filter((f) => !f.isImport).map((f) => f.name)).toEqual(['entry0']);
+  });
+});
+
+describe('built-in engine: the code view session', () => {
+  it('answers the code tools without rizin', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'fl-engine-')); const p = join(dir, 'test.exe'); writeFileSync(p, makeTestExe());
+    const s = new BuiltinSession(p); const o = await s.analyse(() => {});
+    expect(o.format).toBe('pe'); expect(o.analysis).toMatch(/built-in engine/);
+    const start = o.functions.find((f) => f.name === 'entry0')!;
+    const d = await s.functionDetail(start.addr);
+    expect(d.ops.length).toBeGreaterThan(10);
+    expect(d.callees.map((c) => c.fn)).toEqual(expect.arrayContaining(['sym.imp.kernel32_WriteFile']));
+    const m = await s.flowMap(start.addr); expect(m.blocks.length).toBeGreaterThan(0); expect(m.engine).toBe('built-in');
+    const msg = s.allStrings.find((x) => x.text === TEST_EXE.output)!;
+    expect((await s.xrefsTo(msg.addr)).map((r) => r.fnAddr)).toContain(start.addr);
+    expect(await s.findBytes('4d 5a')).toEqual([]); // the MZ header is not loaded into a section
+    const around = await s.opsAround(d.ops[3].addr, 2, 2); expect(around.map((x) => x.addr)).toEqual(d.ops.slice(1, 5).map((x) => x.addr));
+    await expect(s.readOnlyCommand('aflj')).rejects.toThrow(/built-in engine/);
+  });
+  it.skipIf(!existsSync('/usr/bin/ls'))('reads a real Linux program: functions from the unwind table, imports, main', async () => {
+    const s = new BuiltinSession('/usr/bin/ls'); const o = await s.analyse(() => {});
+    expect(o.functions.filter((f) => !f.isImport).length).toBeGreaterThan(100);
+    expect(o.imports.map((i) => i.name)).toEqual(expect.arrayContaining(['malloc', 'free']));
+    expect(o.functions.some((f) => f.name === 'main')).toBe(true);
+    const main = o.functions.find((f) => f.name === 'main')!; const m = await s.flowMap(main.addr);
+    expect(m.blocks.length).toBeGreaterThan(10);
+    expect(m.blocks.some((b) => b.kind === 'indirect' && b.next.length > 5)).toBe(true); // getopt's switch, cases read
+  });
+  it.skipIf(!existsSync('/usr/bin/ls') || !rizinPath)('draws the same control-flow map as rizin for ls main', async () => {
+    const mine = new BuiltinSession('/usr/bin/ls'); await mine.analyse(() => {});
+    const rz = new RizinSession('/usr/bin/ls', rizinPath!); await rz.analyse(() => {});
+    try {
+      const main = (await mine.callGraph()).entries[0];
+      const [a, b] = [await mine.flowMap(main), await rz.flowMap(main)];
+      expect(a.blocks.map((x) => x.addr)).toEqual(b.blocks.map((x) => x.addr));
+      expect(a.edges).toBe(b.edges);
+    } finally { rz.close(); }
+  }, 300_000);
+});

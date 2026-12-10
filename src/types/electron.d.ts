@@ -145,7 +145,7 @@ interface ElectronApi {
   standinStop: (id: string) => Promise<IpcResult<Array<{ id: string; url: string; answered: number; unanswered: number }>>>;
   onWebsiteProgress: (listener: (p: { stage: string; page?: string; done: number; total: number }) => void) => () => void;
   onWebsiteFrame: (listener: (f: { page: string; view: 'desktop' | 'phone'; data: string }) => void) => () => void;
-  codeTools: () => Promise<{ rizin: string | null; ghidra: string | null }>;
+  codeTools: () => Promise<{ rizin: string | null; ghidra: string | null; builtin?: boolean }>;
   /** Starts (once) the Deep Lens page on 127.0.0.1 and returns its link with the one-time key. */
   deepLensOpen: () => Promise<IpcResult<string>>;
   /** Games tab (Game Enhancement). Pictures come as data: links. */
@@ -154,7 +154,7 @@ interface ElectronApi {
   gamesPlay: (id: string, mode: 'enhanced' | 'original') => Promise<IpcResult<import('../../electron/games/session').PlayStatus>>;
   gamesStop: () => Promise<IpcResult<boolean>>;
   onGameEnded: (listener: (s: import('../../electron/games/session').PlayStatus) => void) => () => void;
-  codeOpen: (path: string, sha256: string) => Promise<IpcResult<{ overview: import('../core/code').CodeOverview; decompiled: import('../core/code').DecompileCache | null }>>;
+  codeOpen: (path: string, sha256: string, engine?: 'builtin' | 'rizin') => Promise<IpcResult<{ overview: import('../core/code').CodeOverview; decompiled: import('../core/code').DecompileCache | null }>>;
   codeFunction: (addr: number) => Promise<IpcResult<import('../core/code').FunctionDetail>>;
   codeXrefs: (addr: number) => Promise<IpcResult<import('../core/code').CodeRef[]>>;
   evidenceKeep: (list: import('../core/evidence').Evidence[]) => Promise<IpcResult<number>>;
@@ -171,7 +171,7 @@ interface ElectronApi {
   codeDecompile: (addrs: number[] | null) => Promise<IpcResult<import('../core/code').DecompileCache>>;
   codeStopGhidra: () => Promise<{ ok: boolean }>;
   codeClose: () => Promise<{ ok: boolean }>;
-  onCodeProgress: (listener: (p: { tool: 'rizin' | 'ghidra'; stage: string }) => void) => () => void;
+  onCodeProgress: (listener: (p: { tool: string; stage: string }) => void) => () => void;
   rebuildCheck: (projectDir: string) => Promise<IpcResult<import('../../electron/rebuildCheck').CheckResult>>;
   onRebuildProgress: (listener: (p: { stage: string }) => void) => () => void;
   rebuildMatchRounds: (projectDir: string, limits: Partial<import('../../electron/matchRounds').MatchLimits>) => Promise<{ ok: true; result: import('../../electron/matchRounds').MatchRoundsResult; check: import('../../electron/rebuildCheck').CheckResult | null } | { ok: false; error: string }>;

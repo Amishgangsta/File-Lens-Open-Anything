@@ -111,7 +111,7 @@ File Lens extends beyond conventional website capture. It maps both front-end an
 
 ### 1. Site Survey
 
-Select the desired depth of analysis, and File Lens lists everything the site contains in a single table. Define the scope of reconstruction without arbitrary page limits.
+Select the desired depth of analysis, and File Lens catalogs all discoverable website content in a single table. Define the scope of reconstruction without arbitrary page limits.
 
 | Level | Scope of Analysis | Time |
 |---|---|---|
@@ -141,7 +141,7 @@ On one of our tested websites, File Lens found 45 distinct API call types in 21 
 
 ### 4. Front-End and Back-End Reconstruction
 
-The build brief includes the layout, the behavior of every control, and the back-end map. The selected AI development agent (Claude Code, Codex, Grok Build, Gemini CLI, OpenCode, or any OpenRouter model) is instructed to treat the original as the design. It builds a local back end with the same API calls, responses, prices, and AI model list, plus a single setting for connecting live AI service providers. The reconstructed application launches locally in your browser.
+The build brief includes the layout, the behavior of every control, and the back-end map. The selected AI development agent (Claude Code, Codex, Grok Build, Gemini CLI, OpenCode, or any OpenRouter model) is instructed to treat the original as the design. The development agent constructs a local back end with the same API calls, responses, prices, and AI model list, plus a single setting for connecting live AI service providers. The reconstructed application launches locally in your browser.
 
 ---
 
@@ -173,7 +173,7 @@ Game Enhancement is part of the File Lens platform: a workflow for preserving, r
   </tr>
 </table>
 
-<sub>Captured December 8, 2026, with Dolphin on the File Lens development laptop. Original: 1× internal resolution with no texture filtering, as the GameCube drew it. Enhanced: Game Enhancement's settings, with 3× internal resolution and 8× anisotropic filtering. Each pair shows one moment from one save state, drawn twice.</sub>
+<sub>Captured December 8, 2026, with Dolphin on the File Lens development laptop. Original: 1× internal resolution with no texture filtering, reflecting the original GameCube rendering configuration. Enhanced: Game Enhancement's settings, with 3× internal resolution and 8× anisotropic filtering. Each pair shows identical gameplay frames from one save state, rendered under two configurations.</sub>
 
 <table>
   <tr>
@@ -241,7 +241,7 @@ The native feasibility prototype translates **440,154 MIPS instructions** across
 
 <p align="center"><img src="docs/images/games-tab.png" alt="The File Lens Games tab: Metroid Prime 2: Echoes, Top Gear and Gran Turismo 2 as cards with Play enhanced and Original buttons, the controller and emulator status, and the rendering quality settings per system" width="100%"><br><sub><b>The Games tab inside File Lens.</b> Captured December 8, 2026.</sub></p>
 
-Game Enhancement is part of File Lens itself: open the **Games** tab (or the *Game Enhancement* start-menu entry, which opens File Lens directly to it). Each game is presented through a dedicated visual interface with two buttons, **Play enhanced** and **Original**; rendering quality is configured per system according to the host system's capabilities. The tab works with the mouse, the keyboard (arrow keys, Enter, and O), or a game controller (stick or D-pad; Cross to play, Square for the original look). PS4, PS5, and Xbox controllers are detected automatically over Bluetooth or USB connectivity.
+Game Enhancement is part of File Lens itself: open the **Games** tab (or the *Game Enhancement* start-menu entry, which opens File Lens directly to it). Each game is presented through a dedicated visual interface with two buttons, **Play enhanced** and **Original**; rendering quality is configured per system according to the host system's capabilities. The tab works with the mouse, the keyboard (arrow keys, Enter, and O), or a game controller (stick or D-pad; Cross to play, Square for the original visual presentation). PS4, PS5, and Xbox controllers are detected automatically over Bluetooth or USB connectivity.
 
 While a game runs, additional controller inputs provide direct access to enhancement and session controls: **PS** closes the game and returns control to File Lens, the **touchpad** switches between the original and enhanced visual presentation, **Share** quick-saves, and **L3 + R3** quick-loads. Saves are shared with the standalone emulators (Dolphin and RetroArch), and the game files are never changed.
 
@@ -253,7 +253,7 @@ The same functions are available to agents and on the command line: `filelens ga
 
 ### From Software Research to Commercial Deployment on Google Play
 
-File Lens extends beyond conventional reverse engineering into commercial application development. It contributed to the research and development of **Lock Witness**, an original commercial Android application for device owners that records failed-unlock incidents and preserves evidence locally.
+File Lens extends beyond conventional reverse engineering into commercial application development. File Lens contributed to the research and development of **Lock Witness**, an original commercial Android application for device owners that records failed-unlock incidents and preserves evidence locally.
 
 <table>
   <tr>
@@ -409,7 +409,7 @@ Byte-identical assembly reconstruction is not equivalent to recovery of the orig
 
 ## Deep Lens — Forensics, Built In
 
-File Lens investigates and reconstructs software. **Deep Lens**, now part of File Lens as its own **Deep Lens** tab, extends the same workflow into evidence preservation, drive analysis, data recovery, and forensic auditing. A unified application and installation: the desktop tab, the `filelens deep` command line, and the Deep Lens MCP tools are included within the File Lens distribution.
+File Lens investigates and reconstructs software. **Deep Lens**, now part of File Lens as its own **Deep Lens** tab, extends the same workflow into evidence preservation, drive analysis, data recovery, and forensic auditing. A single, integrated software distribution: the desktop tab, the `filelens deep` command line, and the Deep Lens MCP tools are included within the File Lens distribution.
 
 <table>
   <tr>
@@ -452,7 +452,7 @@ File Lens investigates and reconstructs software. **Deep Lens**, now part of Fil
   </tr>
 </table>
 
-Deep Lens has 23 documented passing tests, and its recovery has been verified on test images and a virtual drive; validation on physical drives is a documented next step. Deep Lens integration was validated within File Lens by repeating two documented forensic investigations from their preserved copies: the G-Code study reproduced all 16 original findings, and the LockWitness study reproduced 35 of 43, with the remaining 8 depending only on a build file that no longer exists ([proof](docs/DEEPLENS-PROOF.md)).
+Deep Lens has 23 documented passing tests, and its recovery has been verified on test images and a virtual drive; validation on physical drives is a documented next step. Deep Lens integration was validated within File Lens by repeating two documented forensic investigations from their preserved copies: the G-Code study reproduced all 16 original findings, and the LockWitness study reproduced 35 of 43; the remaining eight findings depended on an unavailable build file ([proof](docs/DEEPLENS-PROOF.md)).
 
 <p align="center">
   <img src="docs/images/deep-lens.png" alt="The Deep Lens tab inside File Lens: the G-Code full check study with 1 target, 17 evidence records, zero evidence records requiring review and 17 custody entries, the target's SHA-256, and Verify integrity and Write report buttons" width="100%">
@@ -503,10 +503,10 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 
 
 - **Each AI builder receives only its own authentication credentials.** Codex receives its OpenAI key, Grok Build its xAI key, Gemini CLI its Google key, and Claude Code its Anthropic key. Every other key on your computer, including cloud, payment, GitHub, database, and other AI provider keys, is isolated from the development agent and from the code generated by File Lens and the software dependencies installed during development.
-- **Each AI builder operates within an isolated environment, away from your computer's private files (Linux).** The builder runs in an isolated space where your home folder is replaced by an empty one. It contains only the project, the builder's own sign-in, and your programming tools. SSH and GPG keys, the SSH key agent, cloud and GitHub logins, browser profiles, the desktop keychain, other AI programs' logins, File Lens's saved keys, your documents, and other projects remain inaccessible within the isolated environment, for the AI or for any package or code it installs. Write access is restricted to the designated project directory. Each build's activity log states that isolation is active.
-- **Image-generation and 3D service credentials never reach the AI.** The integrated File Lens image-generation service uses them, and the builder can only submit image-generation requests through the integrated service. The service reads its one-time key file the moment it starts and deletes it before the builder can run anything.
+- **Each AI builder operates within an isolated environment, with restricted access to private system files on Linux.** The builder runs in an isolated space where your home folder is replaced by an empty one. It contains only the project, the builder's own sign-in, and your programming tools. SSH and GPG keys, the SSH key agent, cloud and GitHub logins, browser profiles, the desktop keychain, other AI programs' logins, File Lens's saved keys, your documents, and other projects remain inaccessible within the isolated environment, for the AI or for any package or code it installs. Write access is restricted to the designated project directory. Each build's activity log states that isolation is active.
+- **Image-generation and 3D service credentials never reach the AI.** The integrated File Lens image-generation service uses them, and the builder can only submit image-generation requests through the integrated service. The service reads its one-time key file the moment it starts and deletes it before development agent execution.
 - **Credentials stored within File Lens are encrypted** with your computer's keychain and are never displayed in full. Store authentication credentials within File Lens rather than in a plain `keys.env` file, which any program you run can read.
-- **File Lens itself contains no secrets.** Both repositories are scanned for secrets, and GitHub push protection is enabled.
+- **The File Lens source repository contains no embedded credentials.** It is scanned for secrets, and GitHub push protection is enabled.
 
 [Security policy](SECURITY.md)
 
@@ -529,7 +529,7 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 
 ## Download and Install
 
-**New to File Lens? Start with the [Getting Started Guide](docs/USER-GUIDE.md).** It covers installation, connecting your AI (Claude, Codex, Grok, Gemini, OpenCode, or OpenRouter), target selection, analysis, and software reconstruction.
+**New to File Lens? Start with the [Getting Started Guide](docs/USER-GUIDE.md).** It covers installation, configuring AI provider integration (Claude, Codex, Grok, Gemini, OpenCode, or OpenRouter), target selection, analysis, and software reconstruction.
 
 Get File Lens 0.2.1 from the **[Releases page](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest)**, or choose a file directly:
 
@@ -543,7 +543,7 @@ Get File Lens 0.2.1 from the **[Releases page](https://github.com/Amishgangsta/F
 
 Use `SHA256SUMS.txt` on the Releases page to verify each download (`sha256sum -c SHA256SUMS.txt`).
 
-JADX and the Ghidra script are bundled. The command-line agent ships with every installation in `resources/agent/` and runs on File Lens's built-in Node.js, so a separate Node.js installation is not needed. Run `resources/agent/filelens-agent help` (Linux) or `resources\agent\filelens-agent.cmd help` (Windows); `... mcp` starts the MCP server. Optional helpers are installed separately and found on the PATH: rizin (code view), Ghidra (C code), ILSpy `ilspycmd` (.NET source), Java and Vineflower (Java source), and bubblewrap and strace (Linux sandbox).
+JADX and the Ghidra script are bundled. The command-line agent ships with every installation in `resources/agent/` and runs on File Lens's built-in Node.js, so a separate Node.js installation is not needed. Run `resources/agent/filelens-agent help` (Linux) or `resources\agent\filelens-agent.cmd help` (Windows); `... mcp` starts the MCP server. Optional helpers are installed separately and accessible through the system PATH: rizin (code view), Ghidra (C-like decompilation), ILSpy `ilspycmd` (.NET source), Java and Vineflower (Java source), and bubblewrap and strace (Linux sandbox).
 
 Feedback and platform-specific compatibility reports are encouraged, especially from Windows and Mac users. Please [open an issue](https://github.com/Amishgangsta/File-Lens-Open-Anything/issues).
 

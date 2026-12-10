@@ -43,7 +43,7 @@ See the LICENSE file.
 <p align="center">
   <a href="#websites-the-most-in-depth-knowledge-base-available-at-this-time">Websites</a> ·
   <a href="#flagship-metroid-prime-2-echoes--remastered-not-just-upscaled">Metroid Prime 2</a> ·
-  <a href="#commercial-proof-lock-witness">Commercial Proof</a> ·
+  <a href="#commercial-development-case-study-lock-witness">Commercial Development Case Study</a> ·
   <a href="#head-to-head-benchmark">Benchmarks</a> ·
   <a href="#the-workbench">Workbench</a> ·
   <a href="#capabilities">Capabilities</a> ·
@@ -107,7 +107,7 @@ See the LICENSE file.
 
 ## Websites: The Most In-Depth Knowledge Base Available at This Time
 
-File Lens does more than take a picture of a website. It maps the entire site, front end and back end, and shows where every fact came from.
+File Lens does more than take a picture of a website. It provides detailed mapping of both front-end and back-end architectures based on all available code, network activity, API interactions, dependencies, and observable system behavior, and shows where every fact came from.
 
 ### 1. Site Survey
 
@@ -116,28 +116,28 @@ Choose how deep to look, and File Lens lists everything the site contains in a s
 | Level | What It Finds | Time |
 |---|---|---|
 | **1. Quick Look** | Every page in the site's own page list (sitemaps) and links, grouped into sections that share a design, plus languages and areas behind sign-in | Under a minute |
-| **2. Standard** | Everything in Quick Look, plus one example of each kind of page opened to record its title, size, and the outside companies it loads (payments, AI, sign-in, age verification, and tracking) | A few minutes |
+| **2. Standard** | Everything in Quick Look, plus one example of each distinct page type opened to record its title, size, and the external services it loads (payments, AI, sign-in, age verification, and tracking) | A few minutes |
 | **3. Deep** | Everything in Standard, plus the back end, read from the site's scripts: API calls; AI providers, models, routes, and costs; and plans, prices, and coin packs | A few minutes |
 | **4. Everything** | Everything in Deep, plus a design check that compares two pages from each group, and a count of every page's buttons, tabs, and switches | About 5 minutes |
 
-Each row of the results table is one section of the site. It shows the number of pages, whether they share a design, whether sign-in is required, languages, outside companies, size, API calls, the design check, and the pages the full inspection will visit. Translations are grouped with the pages they translate rather than counted as new pages. A summary shows the total number of pages, the languages, and the time and disk space a full inspection of the selected rows will need. Select the rows you want and click **Scan these**. Surveys are saved and can be reopened at any time.
+Each row of the results table is one section of the site. It shows the number of pages, whether they share a design, whether sign-in is required, languages, external services, size, API calls, the design check, and the pages the full inspection will visit. Translations are grouped with the pages they translate rather than counted as new pages. A summary shows the total number of pages, the languages, and the time and disk space a full inspection of the selected rows will need. Select the rows you want and click **Scan these**. Surveys are saved and can be reopened at any time.
 
-On one of our tested websites, the survey found **4,831 pages**: about 350 in the main language and the rest translations, organized into 49 kinds of page (40 individual pages and 9 groups that share a design, each design verified). Level 1 finished in 2 seconds. Level 4, which opened every kind of page and read the back end, finished in 4 minutes 36 seconds. A complete copy requires 63 page visits, not 4,831.
+On one of our tested websites, the survey found **4,831 pages**: about 350 in the main language and the rest translations, organized into 49 distinct page types (40 individual pages and 9 groups that share a design, each design verified). Level 1 finished in 2 seconds. Level 4, which opened every distinct page type and read the back end, finished in 4 minutes 36 seconds. A complete copy requires 63 page visits, not 4,831.
 
-### 2. Inspect Every Selected Page and Press Every Control
+### 2. Inspect Every Selected Page and Explore Every Usable Option
 
-File Lens records desktop and phone screenshots, exact layout measurements, every network request and response, scripts, fonts, and cookies. On every page, it presses each button, tab, switch, and menu and records what happens. It never presses sign-out, delete, buy, or pay, and it never submits forms. You can watch the entire process live.
+File Lens records desktop and mobile screenshots, exact layout measurements, every network request and response, scripts, fonts, and cookies. On every page, it presses each button, tab, switch, and menu and records what happens. It never presses sign-out, delete, buy, or pay, and it never submits forms. You can watch the entire process live.
 
 ### 3. Map the Back End
 
 The **Back end** tab (also saved as BACKEND.md) shows what runs behind the site:
 
 - The site's own servers and every API call it made, grouped by type (tRPC, GraphQL, or REST), with the shape of each response and an example (personal information hidden)
-- The outside companies it uses for payments, sign-in, age verification, bot protection, storage, hosting, analytics, and monitoring
+- The external services it uses for payments, sign-in, age verification, bot protection, storage, hosting, analytics, and monitoring
 - The **AI providers and models** named in its code, with their routes, costs, and whether each one is active
 - Its **plans, prices, and coin packs**, and the technology it is built with
 
-On one of our tested websites, File Lens found 45 kinds of API call in 21 groups, 5 payment companies, 16 AI models spread across several AI providers and the site's own servers, and every subscription plan with its sale prices. Every item identifies the file and the location where it was found. Code that runs privately on a company's servers cannot be seen from outside, and File Lens states this clearly.
+On one of our tested websites, File Lens found 45 kinds of API call in 21 groups, 5 payment companies, 16 AI models spread across several AI providers and the site's own servers, and every subscription plan with its sale prices. Every item identifies the file and the location where it was found. Code that runs privately on a company's servers cannot be observed externally, and File Lens states this clearly.
 
 ### 4. Rebuild It, Front End and Back End
 
@@ -249,7 +249,7 @@ The same functions are available to agents and on the command line: `filelens ga
 
 ---
 
-## Commercial Proof: Lock Witness
+## Commercial Development Case Study: Lock Witness
 
 ### From Investigation to a Real Product on Google Play
 
@@ -366,10 +366,10 @@ An overview follows. Every area is described in detail in the [full capability l
 
 | Domain | Supported Inspection and Reconstruction |
 |:--|:--|
-| Websites | Whole-site survey (4 levels, every page grouped by design), back-end map (API calls and responses, outside companies, AI providers, models and costs, and prices), every control pressed, desktop and mobile browser capture, layout measurement, visible content, network requests, scripts, public source maps, cookies, trackers, security headers, and mixed-content findings |
+| Websites | Complete site survey (4 levels, every page grouped by design), back-end map (API calls and responses, external services, AI providers, models and costs, and prices), every usable option explored, desktop and mobile browser capture, layout measurement, visible content, network requests, scripts, public source maps, cookies, trackers, security headers, and mixed-content findings |
 | Windows PE | EXE/DLL structure, resources, manifests, imports/exports, sections, entropy, hardening, packer indicators, and Authenticode verification |
 | Linux ELF | Libraries, build ID, compiler indicators, PIE, NX, RELRO, canary, and FORTIFY |
-| Native code | **File Lens's own built-in engine, with no outside program needed:** function finding (symbols, exports, unwind tables, and calls), disassembly for x86, x86-64, ARM, ARM64, MIPS, PowerPC, and RISC-V, references, call trees, control-flow maps that follow switch tables, and **C-like code from File Lens's own decompiler** for x86 and x86-64 programs (if/else, loops, switch, calls with their arguments, strings; a whole program in seconds); rizin and Ghidra optional (Ghidra also decompiles ARM and other processors) |
+| Native code | **File Lens's own built-in engine. No external program required:** function identification (symbols, exports, unwind tables, and calls), disassembly for x86, x86-64, ARM, ARM64, MIPS, PowerPC, and RISC-V, references, call trees, control-flow maps that follow switch tables, and **C-like pseudocode from File Lens's own decompiler** for x86 and x86-64 programs (if/else, loops, switch, calls with their arguments, strings; rapid full-program analysis); rizin and Ghidra optional (Ghidra also decompiles ARM and other processors) |
 | .NET | Types, metadata, P/Invoke, resources, and C# decompilation using ILSpy |
 | Java | JAR/class inspection, packages, methods, and Java decompilation using Vineflower |
 | Android | APK manifest, permissions, components, resources, DEX, smali, signing certificates, and security findings |
@@ -382,7 +382,7 @@ An overview follows. Every area is described in detail in the [full capability l
 | Comparison | Changes between supported versions of files or application folders |
 | Controlled Linux execution | Optional bubblewrap and strace observation with explicit approval |
 
-For websites, File Lens surveys every page, maps the back end it can see (API calls and their responses, outside companies, AI providers and models, and prices) and rebuilds it as a working local stand-in. Code and data that exist only inside the company's servers are not visible from outside and are not recovered.
+For websites, File Lens surveys every page, maps the back end it can see (API calls and their responses, external services, AI providers and models, and prices) and rebuilds it as a working local stand-in. Code and data that exist only inside the company's servers are not visible externally and are not recovered.
 
 ### X-Ray: Games and Software Preservation
 
@@ -391,7 +391,7 @@ File Lens reads supported game discs and cartridges, exposes their file structur
 | Target | Recorded Result |
 |:--|:--|
 | **Metroid Prime 2: Echoes — GameCube** | 952,140 main-program instructions reassembled and linked byte-for-byte in 9 seconds on an older laptop; all 86 REL modules (681,284 instructions) rebuilt identically in 20 seconds; rebuilt disc reported to boot and play in Dolphin |
-| **Atari 5200** | Whole cartridge reconstructed from assembly and checked against the original SHA-256 |
+| **Atari 5200** | Complete cartridge reconstructed from assembly and checked against the original SHA-256 |
 | **Forza Motorsport 3 — Xbox 360** | 3,059 files inventoried, LZX decompression, textures converted to PNG and car models to OBJ, with CRC-32 checks |
 | **Need for Speed Most Wanted 5-1-0 — PSP** | Archive, compression, texture, and model decoding; music formats, lengths, and replacement limits measured |
 
@@ -425,7 +425,7 @@ File Lens investigates and reconstructs software. **Deep Lens**, now part of Fil
     <td width="50%" valign="top">
       <h3>Storage and Recovery</h3>
       <ul>
-        <li>Whole-drive imaging using GNU ddrescue</li>
+        <li>Full-drive imaging using GNU ddrescue</li>
         <li>Partition and file-system analysis</li>
         <li>Deleted file recovery and raw carving</li>
         <li>NTFS alternate streams, slack space, and hidden data</li>
@@ -457,7 +457,7 @@ Deep Lens has 23 documented passing tests, and its recovery has been verified on
 <p align="center">
   <img src="docs/images/deep-lens.png" alt="The Deep Lens tab inside File Lens: the G-Code full check study with 1 target, 17 evidence records, 0 needing a look and 17 custody entries, the target's SHA-256, and Verify integrity and Write report buttons" width="100%">
   <br>
-  <sub><b>Deep Lens tab inside File Lens:</b> a real study, with the target fingerprinted and every action recorded in the custody log.</sub>
+  <sub><b>Deep Lens tab inside File Lens:</b> a real study, with a cryptographically verified target and every action recorded in the custody log.</sub>
 </p>
 
 [Deep Lens Proof on Real Studies](docs/DEEPLENS-PROOF.md) · [Original Deep Lens Repository and Status](https://github.com/Amishgangsta/DeepLens/blob/main/docs/STATUS.md)
@@ -473,7 +473,7 @@ File Lens combines a visual desktop workbench with a command-line interface and 
 | Desktop | Interactive inspection, build briefs, website capture, reconstruction verification, and game X-ray |
 | CLI | Repeatable analysis and machine-readable output |
 | MCP | 250 tools, including 10 Deep Lens forensic tools and 5 Game Enhancement tools; each is also available as a CLI command |
-| AI choice | Two choices, as in REA and Craft: which AI takes a target apart and inspects it, and which AI puts it back together. Use your own Claude Code, Codex, Grok Build, Gemini CLI, or OpenCode subscription, or the extra slot (OpenRouter or any Anthropic-compatible API address with your key). There are no spending limits. |
+| AI choice | Two separate selections, as in REA and Craft: an AI agent for software analysis, which analyzes the target, and an AI agent for software reconstruction, which reconstructs it. Use your own Claude Code, Codex, Grok Build, Gemini CLI, or OpenCode subscription, or the extra slot (OpenRouter or any Anthropic-compatible API address with your key). File Lens imposes no spending limits; usage and spending are governed solely by the limits you configure or those associated with your AI provider’s subscription plan. |
 | Evidence notebook | Stable evidence identifiers, target hashes, findings, and Markdown export |
 
 An MCP-capable agent can be configured to call the available inspection tools. Claude Code, Codex, and Grok Build were tested on the development laptop; Gemini CLI and OpenCode follow their published command lines. Desktop-only functionality is not necessarily exposed through MCP.
@@ -495,12 +495,15 @@ Static inspection reads local bytes without executing the target. Network-depend
 
 Linux executable observation uses optional bubblewrap/strace with explicit approval, a time limit, and networking disabled by default. Clean-room restrictions and forensic evidence preservation serve different purposes and are not substitutes for full containment of untrusted code.
 
-### Protective Feature: Your Keys Stay Yours
+### Protective Feature: Key Protection and Isolation
 
-Keys are frequently stolen from AI-written software: a package the AI installs, or code it writes, reads the keys stored on the computer and sends them elsewhere. Our team found a way to harden File Lens against this:
+Malicious software dependencies designed to steal stored API keys, access tokens, and authentication credentials represent a well-documented security risk. The September 2025 Shai-Hulud software supply chain attack, documented by the Cybersecurity and Infrastructure Security Agency (CISA), demonstrated how compromised npm packages could harvest and expose sensitive developer credentials. File Lens incorporates credential isolation and protective safeguards specifically designed to mitigate these threats.
 
-- **Each AI builder receives only its own sign-in key.** Codex receives its OpenAI key, Grok Build its xAI key, Gemini CLI its Google key, and Claude Code its Anthropic key. Every other key on your computer, including cloud, payment, GitHub, database, and other AI provider keys, is kept away from the builder and from everything it writes and installs.
-- **Each AI builder is sealed off from your computer's private files (Linux).** The builder runs in a sealed space where your home folder is replaced by an empty one. It contains only the project, the builder's own sign-in, and your programming tools. SSH and GPG keys, the SSH key agent, cloud and GitHub logins, browser profiles, the desktop keychain, other AI programs' logins, File Lens's saved keys, your documents, and other projects are simply not there to read, for the AI or for any package or code it installs. The project folder is the only place it can change. Each build's activity log states that the seal is on.
+**Source:** [CISA — Widespread Supply Chain Compromise Impacting npm Ecosystem](https://content.govdelivery.com/accounts/USDHSCISA/bulletins/3f408db)
+
+
+- **Each AI builder receives only its own sign-in key.** Codex receives its OpenAI key, Grok Build its xAI key, Gemini CLI its Google key, and Claude Code its Anthropic key. Every other key on your computer, including cloud, payment, GitHub, database, and other AI provider keys, is kept away from the builder and from the code generated by File Lens and the software dependencies installed during development.
+- **Each AI builder operates within an isolated environment, away from your computer's private files (Linux).** The builder runs in an isolated space where your home folder is replaced by an empty one. It contains only the project, the builder's own sign-in, and your programming tools. SSH and GPG keys, the SSH key agent, cloud and GitHub logins, browser profiles, the desktop keychain, other AI programs' logins, File Lens's saved keys, your documents, and other projects are simply not there to read, for the AI or for any package or code it installs. The project folder is the only place it can change. Each build's activity log states that isolation is active.
 - **Picture and 3D keys never reach the AI.** File Lens's own picture tool uses them, and the builder can only ask that tool for a picture. The tool reads its one-time key file the moment it starts and deletes it before the builder can run anything.
 - **Keys you save in the app are encrypted** with your computer's keychain and are never displayed in full. Save your keys in the app rather than in a plain `keys.env` file, which any program you run can read.
 - **File Lens itself contains no secrets.** Both repositories are scanned for secrets, and GitHub push protection is enabled.
@@ -526,13 +529,13 @@ Keys are frequently stolen from AI-written software: a package the AI installs, 
 
 ## Download and Install
 
-**New to File Lens? Start with the [Getting Started Guide](docs/USER-GUIDE.md).** It covers installation, connecting your AI (Claude, Codex, Grok, Gemini, OpenCode, or OpenRouter), opening something, asking about it, and building a copy.
+**New to File Lens? Start with the [Getting Started Guide](docs/USER-GUIDE.md).** It covers installation, connecting your AI (Claude, Codex, Grok, Gemini, OpenCode, or OpenRouter), opening something, analyzing it and reconstruction.
 
 Get File Lens 0.2.1 from the **[Releases page](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest)**, or choose a file directly:
 
 | System | Download | Status |
 |---|---|---|
-| Linux (any, 64-bit) | [FileLens-0.2.1-x86_64.AppImage](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/FileLens-0.2.1-x86_64.AppImage) | Tested. Run `chmod +x`, then start it; no installation is needed. |
+| Linux (x86-64) | [FileLens-0.2.1-x86_64.AppImage](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/FileLens-0.2.1-x86_64.AppImage) | Tested. Run `chmod +x`, then start it; no installation is needed. |
 | Linux (Debian/Ubuntu) | [filelens_0.2.1_amd64.deb](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/filelens_0.2.1_amd64.deb) | `sudo apt install ./filelens_0.2.1_amd64.deb`; installs to `/opt/File Lens`. |
 | Windows 10/11 (64-bit) | [FileLens-Setup-0.2.1.exe](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/FileLens-Setup-0.2.1.exe) | **Untested on a real Windows PC.** Not code-signed yet, so SmartScreen will warn: *More info → Run anyway*. |
 | macOS, Apple Silicon | [FileLens-0.2.1-mac-arm64.zip](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/FileLens-0.2.1-mac-arm64.zip) | **Untested on a Mac.** Not signed: unzip, move to Applications, then run `xattr -cr "/Applications/File Lens.app"` once. |

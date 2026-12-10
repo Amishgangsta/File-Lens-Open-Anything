@@ -113,6 +113,7 @@ export function Workbench({ children }: { children: ReactNode }) {
   useEffect(() => { void window.electron?.getSettings?.().then((s) => setReadModeState(s.readMode === 'clean' ? 'clean' : 'deep')).catch(() => {}); }, []);
   const setReadMode = (m: 'deep' | 'clean') => { setReadModeState(m); void window.electron?.setSettings?.({ readMode: m }); };
   const [aiOpen, setAiOpen] = useState(false);
+  const [aiSeen, setAiSeen] = useState(false);  // once opened, the AI window stays mounted (hidden) so what was typed is kept
   const [commandsByOwner, setCommandsByOwner] = useState<Record<string, Command[]>>({});
   const [evEl, setEvEl] = useState<HTMLElement | null>(null);
   const [nbEl, setNbEl] = useState<HTMLElement | null>(null);
@@ -197,11 +198,11 @@ export function Workbench({ children }: { children: ReactNode }) {
                 {readMode === 'deep' ? '◉ Deep' : '◌ Clean room'}
               </button>
             )}
-            {window.electron && <button onClick={() => setAiOpen(true)} title="Which AI tears targets down and which puts them back together (your Claude, Codex, Grok, Gemini or OpenCode subscription, or the extra slot), and ask the AI about this target.">✦ AI</button>}
+            {window.electron && <button onClick={() => { setAiSeen(true); setAiOpen(true); }} title="Which AI tears targets down and which puts them back together (your Claude, Codex, Grok, Gemini or OpenCode subscription, or the extra slot), and ask the AI about this target.">✦ AI</button>}
             <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title="Darkroom / Daylight">◐ {theme === 'dark' ? 'Daylight' : 'Darkroom'}</button>
           </div>
         </header>
-        {aiOpen && <AiPanel target={caseInfo?.path} onClose={() => setAiOpen(false)} />}
+        {aiSeen && <AiPanel open={aiOpen} target={caseInfo?.path} onClose={() => setAiOpen(false)} />}
 
         <nav className="wb-rail" aria-label="Plates">
           {GROUP_ORDER.map((g) => {

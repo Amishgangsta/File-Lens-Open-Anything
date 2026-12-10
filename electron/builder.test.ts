@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { builderArgs, builderEnv, builderPrompt, copyReferences, parentInstructionFiles, parseStreamLine, startBuild, type BuildRequest } from './builder';
+import { builderArgs, builderEnv, builderPrompt, builderRules, copyReferences, parentInstructionFiles, parseStreamLine, startBuild, type BuildRequest } from './builder';
 
 const req: BuildRequest = { projectDir: '/tmp/x', appName: 'Studio 73', stack: 'web', briefMarkdown: '# Build brief' };
 
@@ -166,5 +166,12 @@ describe('rebuilding websites and programs', () => {
     expect(no).toContain('Do not substitute a design of your own');
     expect(no).toContain('neutral placeholders');
     expect(builderPrompt({ ...base, permission: true })).toContain('Use its logos, brand names and exact words');
+  });
+  it('tells every builder the original is the design', () => {
+    const r = builderRules({ fidelity: 'close' });
+    expect(r).toContain('The original is the design');
+    expect(r).toContain('frontend-app-builder');
+    expect(r).toContain('neutral placeholders');
+    expect(builderRules({ fidelity: 'close', permission: true })).toContain('Use its logos, brand names and exact words');
   });
 });

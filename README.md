@@ -122,7 +122,6 @@ Pick how deep to look, and File Lens shows everything the site has in one table,
 
 Each row of the table is a section of the site: pages, one-off or shared design, sign-in, languages, companies, size, API calls, design check and the pages the full inspection will visit. Translations are folded into their pages, not counted as new ones. The summary shows total pages, languages and the time and disk a full inspection of the ticked rows will take. Tick what you want and press **Scan these**. Surveys are saved and can be reopened.
 
-On one of our tested web sites, the survey found **4,831 pages**: about 350 in English, the rest translations, in 49 kinds of page (40 one-off pages and 9 groups sharing a design, every design checked). Level 1 took 2 seconds; level 4, with every kind of page opened and the back end read, took 4 minutes 36 seconds. A full copy needs 63 visits, not 4,831.
 
 ### 2. Inspect every chosen page, and press every control
 
@@ -137,7 +136,7 @@ The **Back end** tab (and BACKEND.md) shows what runs behind the site:
 - the **AI providers and models** named in its code, with their routes, costs and whether each is switched on;
 - its **plans, prices and coin packs**, and what it is built with.
 
-On one of our tested web sites this found 45 kinds of API call in 21 groups, 5 payment companies, 16 AI models across several AI providers and the site's own servers, and every subscription plan with its sale prices. Every item names the file and the place it was found. What runs inside the company's servers, out of sight, is not visible to anyone from outside, and File Lens says so.
+ Every item names the file and the place it was found. What runs inside the company's servers, out of sight, is not visible to anyone from outside, and File Lens says so.
 
 ### 4. Rebuild it, front and back
 

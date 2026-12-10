@@ -29,6 +29,7 @@ export function BuildAppSection({ briefMarkdown, sourceKind, references, origina
   const [folderTouched, setFolderTouched] = useState(false);
   const [notes, setNotes] = useState('');
   const [makeAssets, setMakeAssets] = useState(false);
+  const [permission, setPermission] = useState(false);
   type Stack = 'web' | 'apple' | 'rust' | 'godot' | 'unity' | 'unreal';
   const [stack, setStack] = useState<Stack>('web');
   const [engines, setEngines] = useState<import('../../../../electron/engines').EngineFound[]>([]);
@@ -102,7 +103,7 @@ export function BuildAppSection({ briefMarkdown, sourceKind, references, origina
     setResult(null);
     setSteps([]);
     setStartedAt(Date.now());
-    const r = await api!.builderStart({ projectDir: folder, appName: appName.trim(), stack, fidelity, briefMarkdown, notes: notes.trim() || undefined, sourceKind, references, assets: makeAssets ? { avoidNames: [] } : undefined });
+    const r = await api!.builderStart({ projectDir: folder, appName: appName.trim(), stack, fidelity, briefMarkdown, notes: notes.trim() || undefined, permission, sourceKind, references, assets: makeAssets ? { avoidNames: [] } : undefined });
     if (r.ok) setStatus('running');
     else { setStatus('idle'); setError(r.error ?? 'Could not start the build.'); }
   }
@@ -191,6 +192,10 @@ export function BuildAppSection({ briefMarkdown, sourceKind, references, origina
           Anything else? (optional)
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} disabled={running} rows={2} placeholder="For example: keep it simple, dark theme, focus on rooms and chat"
             className="mt-1 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none" />
+        </label>
+        <label className="flex items-start gap-2 text-xs text-slate-200 md:col-span-2">
+          <input type="checkbox" className="mt-0.5" checked={permission} onChange={(e) => setPermission(e.target.checked)} disabled={running} />
+          <span><span className="font-semibold">Permission Given</span> — I own this or have the owner's permission to copy it exactly (look and words). The builder is told so, and it is written in the build's REQUEST.json.</span>
         </label>
       </div>
 

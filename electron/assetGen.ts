@@ -22,7 +22,7 @@
  * prices as estimates. There is no limit unless the person sets one themselves (limit_usd).
  * Files are only written inside the project's app/ folder.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, extname, isAbsolute, join, normalize, relative, resolve, sep } from 'node:path';
 
@@ -45,14 +45,17 @@ const BASES = {
   xai: () => process.env.FILELENS_XAI_BASE ?? 'https://api.x.ai',
 };
 
+let buildKeys: Keys | undefined;
 /** Keys from the environment (FAL_KEY, OPENAI_API_KEY, MESHY_API_KEY) or ~/.config/filelens/keys.env. */
 export function keysFromEnvironment(env: NodeJS.ProcessEnv = process.env): Keys {
   const file: Record<string, string> = {};
   const p = join(homedir(), '.config', 'filelens', 'keys.env');
   if (existsSync(p)) for (const line of readFileSync(p, 'utf8').split('\n')) { const m = /^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/.exec(line); if (m) file[m[1]] = m[2].replace(/^["']|["']$/g, ''); }
   // A build's generation server gets its keys in a private file named by FILELENS_KEYS_FILE.
+  // It is read once and deleted at once, so the builder AI (same user) cannot find it while the build runs.
+  if (env.FILELENS_KEYS_FILE && buildKeys) return buildKeys;
   if (env.FILELENS_KEYS_FILE && existsSync(env.FILELENS_KEYS_FILE)) {
-    try { const k = JSON.parse(readFileSync(env.FILELENS_KEYS_FILE, 'utf8')) as Keys; return { fal: k.fal || undefined, openai: k.openai || undefined, meshy: k.meshy || undefined, openrouter: k.openrouter || undefined, xai: k.xai || undefined }; } catch { /* fall through */ }
+    try { const k = JSON.parse(readFileSync(env.FILELENS_KEYS_FILE, 'utf8')) as Keys; try { rmSync(env.FILELENS_KEYS_FILE, { force: true }); } catch { /* removed after the build */ } return buildKeys = { fal: k.fal || undefined, openai: k.openai || undefined, meshy: k.meshy || undefined, openrouter: k.openrouter || undefined, xai: k.xai || undefined }; } catch { /* fall through */ }
   }
   const get = (k: string) => env[k] || file[k] || undefined;
   return { fal: get('FAL_KEY'), openai: get('OPENAI_API_KEY'), meshy: get('MESHY_API_KEY'), openrouter: get('OPENROUTER_API_KEY'), xai: get('XAI_API_KEY') };

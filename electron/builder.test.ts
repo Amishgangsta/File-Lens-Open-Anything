@@ -57,7 +57,19 @@ describe('builder', () => {
 
   it('drops Claude Code session variables from the builder environment', () => {
     const env = builderEnv({ PATH: '/bin', HOME: '/home/x', CLAUDECODE: '1', CLAUDE_PID: '9', CLAUDE_CODE_SESSION_ID: 's', ANTHROPIC_API_KEY: 'k' });
-    expect(env).toEqual({ PATH: '/bin', HOME: '/home/x', ANTHROPIC_API_KEY: 'k' });
+    expect(env).toEqual({ PATH: '/bin', HOME: '/home/x' });
+  });
+
+  it('gives an AI program only its own sign-in key, never the person\'s other keys', () => {
+    const all = { PATH: '/bin', HOME: '/h', LANG: 'en_US.UTF-8', DISPLAY: ':0', OPENAI_API_KEY: 'o', ANTHROPIC_API_KEY: 'a', FAL_KEY: 'f', OPENROUTER_API_KEY: 'r', XAI_API_KEY: 'x', GEMINI_API_KEY: 'g', AWS_SECRET_ACCESS_KEY: 's', GITHUB_TOKEN: 't', DATABASE_URL: 'd', STRIPE_SECRET_KEY: 'p' };
+    const base = { PATH: '/bin', HOME: '/h', LANG: 'en_US.UTF-8', DISPLAY: ':0' };
+    expect(builderEnv(all, 'codex')).toEqual({ ...base, OPENAI_API_KEY: 'o' });
+    expect(builderEnv(all, 'grok')).toEqual({ ...base, XAI_API_KEY: 'x' });
+    expect(builderEnv(all, 'gemini')).toEqual({ ...base, GEMINI_API_KEY: 'g' });
+    expect(builderEnv(all, 'opencode')).toEqual(base);
+    expect(builderEnv(all, 'extra')).toEqual(base);
+    expect(builderEnv(all, 'claude')).toEqual({ ...base, ANTHROPIC_API_KEY: 'a' });
+    expect(builderEnv({ ...all, CLAUDE_CODE_USE_BEDROCK: '1' }, 'claude')).toMatchObject({ AWS_SECRET_ACCESS_KEY: 's' });
   });
 
   it('refuses a folder that already has other files', () => {

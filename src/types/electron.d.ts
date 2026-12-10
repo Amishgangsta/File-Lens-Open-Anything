@@ -125,7 +125,11 @@ interface ElectronApi {
   targetReadFile: (path: string) => Promise<ElectronApkFile | null>;
   targetReadRange: (path: string, start: number, length: number) => Promise<{ size: number; bytes: Uint8Array } | null>;
   pathForFile: (file: File) => string | null;
-  websiteCapture: (url: string, maxPages: number, maxDepth: number) => Promise<IpcResult<import('../core/website').WebsiteCapture>>;
+  websiteCapture: (url: string, maxPages: number, maxDepth: number, urls?: string[]) => Promise<IpcResult<import('../core/website').WebsiteCapture>>;
+  surveyRun: (url: string, level: number) => Promise<IpcResult<import('../core/survey').Survey>>;
+  surveyList: () => Promise<IpcResult<Array<{ folder: string; startUrl: string; level: 1 | 2 | 3 | 4; at: string; totalPages: number }>>>;
+  surveyLoad: (folder: string) => Promise<IpcResult<import('../core/survey').Survey>>;
+  onSurveyProgress: (cb: (p: { stage: string; done: number; total: number }) => void) => () => void;
   websiteCaptures: () => Promise<IpcResult<Array<{ name: string; startUrl: string; startedAt: string; pages: number; folder: string }>>>;
   websiteCompare: (a: string, b: string, tolerance?: number) => Promise<IpcResult<import('../core/captureCompare').CaptureCompare & { folder: string; notes: string[]; screenshots: Array<{ page: string; view: string; kind: string; report: import('../core/pictureCompare').PictureCompare; diffFile: string }>; pictures: Array<{ page: string; view: string; kind: string; dataUrl: string }> }>>;
   ledgerForCapture: (folder: string) => Promise<IpcResult<ReturnType<typeof import('../../agent/ledger').ledgerShow> | null>>;

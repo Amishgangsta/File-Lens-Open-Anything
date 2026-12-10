@@ -263,9 +263,27 @@ export function finish(st: ParseState, code: number | null): AiEvent[] {
 // ── Running a job ─────────────────────────────────────────────────────────────
 
 /** Variables that tie a process to an existing Claude Code session (set when File Lens itself runs inside one). */
-export function cleanEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const out: NodeJS.ProcessEnv = {};
-  for (const [k, v] of Object.entries(env)) { if (k === 'CLAUDECODE' || k === 'CLAUDE_PID' || k === 'CLAUDE_EFFORT' || k.startsWith('CLAUDE_CODE_')) continue; out[k] = v; }
+/** What any program needs to run: paths, user, language, display, temp folders, proxies, certificates (never keys). */
+const ENV_ALLOWED = /^(PATH|PATHEXT|HOME|USER|USERNAME|LOGNAME|SHELL|LANG|LANGUAGE|LC_\w+|TZ|TERM|COLORTERM|TMPDIR|TMP|TEMP|DISPLAY|WAYLAND_DISPLAY|XAUTHORITY|XDG_\w+|DBUS_SESSION_BUS_ADDRESS|SSH_AUTH_SOCK|HTTPS?_PROXY|https?_proxy|NO_PROXY|no_proxy|ALL_PROXY|all_proxy|SSL_CERT_FILE|SSL_CERT_DIR|NODE_EXTRA_CA_CERTS|NVM_DIR|NVM_BIN|VOLTA_HOME|BUN_INSTALL|PNPM_HOME|COREPACK_HOME|CARGO_HOME|RUSTUP_HOME|GOPATH|GOROOT|JAVA_HOME|ANDROID_HOME|ANDROID_SDK_ROOT|PYENV_ROOT|VIRTUAL_ENV|CONDA_PREFIX|SYSTEMROOT|SystemRoot|WINDIR|windir|COMSPEC|ComSpec|APPDATA|LOCALAPPDATA|USERPROFILE|HOMEDRIVE|HOMEPATH|PROGRAMDATA|ProgramData|PROGRAMFILES|ProgramFiles|PROGRAMFILES\(X86\)|ProgramFiles\(x86\)|ProgramW6432|CommonProgramFiles|PUBLIC|OS|PROCESSOR_\w+|NUMBER_OF_PROCESSORS|CODEX_HOME|CLAUDE_CONFIG_DIR|GEMINI_CLI_HOME|OPENCODE_CONFIG|OPENCODE_CONFIG_DIR|GROK_HOME|ELECTRON_RUN_AS_NODE)$/;
+/** The sign-in a program may use instead of a subscription login: only that program's own key passes. */
+const ENV_LOGIN: Partial<Record<AiChoice['harness'], RegExp>> = {
+  claude: /^(ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|ANTHROPIC_BASE_URL|ANTHROPIC_MODEL|CLAUDE_CODE_USE_BEDROCK|CLAUDE_CODE_USE_VERTEX|AWS_\w+|CLOUD_ML_REGION|ANTHROPIC_VERTEX_PROJECT_ID)$/,
+  codex: /^(OPENAI_API_KEY|CODEX_API_KEY|OPENAI_BASE_URL)$/,
+  grok: /^(XAI_API_KEY|GROK_API_KEY)$/,
+  gemini: /^(GEMINI_API_KEY|GOOGLE_API_KEY|GOOGLE_CLOUD_PROJECT|GOOGLE_CLOUD_LOCATION|GOOGLE_GENAI_USE_VERTEXAI|GOOGLE_APPLICATION_CREDENTIALS)$/,
+};
+/**
+ * The environment an AI program starts with: only what it needs to run, plus its own sign-in key when it uses one.
+ * Every other key the person has set (OPENAI_API_KEY, FAL_KEY, OPENROUTER_API_KEY, cloud and database keys…) stays
+ * out, so neither the AI nor the code it writes and installs can read them. Without a harness only the run basics pass.
+ */
+export function cleanEnv(env: NodeJS.ProcessEnv, harness?: AiChoice['harness']): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = {}; const login = harness ? ENV_LOGIN[harness] : undefined;
+  for (const [k, v] of Object.entries(env)) {
+    // Amazon keys only when Claude Code signs in through Amazon Bedrock.
+    if (k.startsWith('AWS_') && !env.CLAUDE_CODE_USE_BEDROCK) continue;
+    if (ENV_ALLOWED.test(k) || login?.test(k)) out[k] = v;
+  }
   return out;
 }
 export interface RunningAi { child: ChildProcess; stop: () => void; done: Promise<{ code: number | null; signal: string | null; result: Extract<AiEvent, { type: 'result' }> | null; stderr: string }> }
@@ -273,7 +291,7 @@ export interface RunningAi { child: ChildProcess; stop: () => void; done: Promis
 export function runAi(choice: AiChoice, job: AiJob, onEvent: (e: AiEvent) => void, o: { extra?: ExtraSlot; env?: NodeJS.ProcessEnv; command?: string } = {}): RunningAi {
   const l = launchFor(choice, job, o.extra);
   for (const [f, text] of Object.entries(l.files)) { const p = join(job.cwd, f); mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, text); }
-  const env = { ...cleanEnv(o.env ?? process.env), ...l.env } as NodeJS.ProcessEnv;
+  const env = { ...cleanEnv(o.env ?? process.env, choice.harness), ...l.env } as NodeJS.ProcessEnv;
   const child = spawn(o.command ?? l.command, l.args, { cwd: job.cwd, shell: false, stdio: ['ignore', 'pipe', 'pipe'], env, detached: process.platform !== 'win32' });
   const st = parseState(choice.harness); let result: Extract<AiEvent, { type: 'result' }> | null = null;
   const emit = (e: AiEvent) => { if (e.type === 'result') result = e; onEvent(e); };

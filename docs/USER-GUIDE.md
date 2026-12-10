@@ -86,7 +86,9 @@ On the first screen (**Open a study**):
 
 You can also drag a file onto the window. File Lens says what it is and opens the right view for it. Everything it finds is listed on the right under **Evidence**.
 
-For a website, click **Run full inspection**. You watch it live: the page as File Lens sees it, the step it is on, and each page ticking off. On every page File Lens presses each button, tab, switch and menu to see what it does (never sign-out, delete, buy or pay, and it never sends forms), so the copy can do the same.
+For a website, start with the **survey** at the top of the screen. Pick a level (1 Quick look, 2 Standard, 3 Deep, 4 Everything) and click **Run survey**. You get a table of every kind of page the site has: how many pages, whether they share one design, sign-in, languages, the companies each loads, and at level 3 and up the back end (API calls, AI providers and models, prices). The recommended rows are ticked; change the ticks if you like, then click **Scan these**. Surveys are saved: pick one from **Open a saved survey** to come back to it.
+
+Or skip the survey and click **Run full inspection** to follow links up to the page limit. You watch it live: the page as File Lens sees it, the step it is on, and each page ticking off. On every page File Lens presses each button, tab, switch and menu to see what it does (never sign-out, delete, buy or pay, and it never sends forms), so the copy can do the same.
 
 When it finishes, the **Back end** tab shows what runs behind the site: its servers, every API call it made and what each answered, the outside companies it uses (payments, sign-in, age check, storage, tracking), the AI providers and models named in its code with their routes and costs, and its prices. It is saved as BACKEND.md in the scan folder, and the build uses it to give your copy a working local back end, not just the look.
 
@@ -113,7 +115,7 @@ The AI only reads. It does not change your file. Earlier questions and answers a
 3. Give the build a **name**, add any **notes**, and click **Start building**.
 4. **Build progress** shows the AI's plan with ticks and the copy running live next to the original. Use **Overlay** with the see-through slider to lay the original on top.
 5. When it finishes, File Lens opens **your new version in your browser** by itself. **Open it in the browser** opens it again.
-6. **Check a build** measures the copy against the original (text, pixels, layout). **Match the original** keeps fixing and re-checking in rounds. The copy is built to work like the original, not just look like it: every control the scan pressed must do the same thing.
+6. **Check a build** measures the copy against the original (text, pixels, layout). **Match the original** keeps correcting and re-checking in rounds. The copy is built to work like the original, not just look like it: every control the scan pressed must do the same thing.
 
 **Pictures and 3D models (optional).** If you have a fal.ai, OpenAI, OpenRouter, xAI or Meshy key, add it on the build panel and tick **Let the builder make pictures and 3D models with these keys**.
 

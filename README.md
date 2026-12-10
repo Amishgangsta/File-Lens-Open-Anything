@@ -122,11 +122,11 @@ Select the desired depth of analysis, and File Lens catalogs all discoverable we
 
 Each row of the results table represents a distinct website section. It shows the number of pages, whether they share a design, whether sign-in is required, languages, external services, size, API calls, structural design validation, and the pages the full inspection will visit. Translations are grouped with the pages they translate rather than counted as new pages. A summary shows the total number of pages, the languages, and the time and disk space a full inspection of the selected rows will need. Select the rows you want and click **Scan these**. Surveys are saved and can be reopened at any time.
 
-On one of our tested websites, the survey found **4,831 pages**: about 350 in the main language and the remainder consisting of translated pages, organized into 49 distinct page types (40 individual pages and 9 groups that share a design, each design independently validated). Level 1 finished in 2 seconds. Level 4, which opened every distinct page type and read the back end, completed in 4 minutes and 36 seconds. A complete copy requires 63 page visits, not 4,831.
+On one of our tested websites, the survey found **4,831 pages**: about 350 in the main language and the remainder consisting of translated pages, organized into 49 distinct page types (40 individual pages and 9 groups that share a design, each design independently validated). Level 1 finished in 2 seconds. Level 4, which opened every distinct page type and analyzed the observable back-end architecture, completed in 4 minutes and 36 seconds. A complete copy requires 63 page visits, not 4,831.
 
 ### 2. Inspect Every Selected Page and Explore Every Usable Option
 
-File Lens records desktop and mobile screenshots, exact layout measurements, every network request and response, scripts, fonts, and cookies. On every page, File Lens activates each eligible interactive control (button, tab, switch, and menu) and documents the resulting application behavior. Sign-out, deletion, purchasing, and payment controls are excluded from automated interaction, and forms are never submitted. You can watch the entire process live.
+File Lens records desktop and mobile screenshots, exact layout measurements, every network request and response, scripts, fonts, and cookies. On every selected page, File Lens activates each eligible interactive control (button, tab, switch, and menu) and documents the resulting application behavior. Sign-out, deletion, purchasing, and payment controls are excluded from automated interaction, and forms are never submitted. You can watch the entire process live.
 
 ### 3. Map the Back End
 
@@ -196,7 +196,7 @@ Game Enhancement is part of the File Lens platform: a workflow for preserving, r
 
 ### Remaster, Not Just Upscale
 
-Upscaling makes the same game bigger. Remastering changes the game: its code, its controls, its assets, and how it runs. File Lens first rebuilt the game's own program byte for byte, then applied the remastering, so every change is made to code you can read, rebuild, and check against the original.
+Game remastering extends beyond conventional resolution enhancement to encompass program logic, controller responsiveness, asset modernization, and runtime optimization. File Lens establishes byte-identical program reconstruction as a foundation for these enhancements, with individual modifications subject to implementation and validation.
 
 | Enhancement | Current Documented Status |
 |:--|:--|
@@ -253,7 +253,7 @@ The same functions are available to agents and on the command line: `filelens ga
 
 ### From Software Research to Commercial Deployment on Google Play
 
-File Lens extends beyond conventional reverse engineering into commercial application development. File Lens contributed to the research and development of **Lock Witness**, an original commercial Android application for device owners that records failed-unlock incidents and preserves evidence locally.
+File Lens extends beyond conventional reverse engineering into commercial application development. The platform contributed to the research and development of **Lock Witness**, an original commercial Android application for device owners that records failed-unlock incidents and preserves evidence locally.
 
 <table>
   <tr>
@@ -409,7 +409,7 @@ Byte-identical assembly reconstruction is not equivalent to recovery of the orig
 
 ## Deep Lens — Forensics, Built In
 
-File Lens investigates and reconstructs software. **Deep Lens**, now part of File Lens as its own **Deep Lens** tab, extends the same workflow into evidence preservation, drive analysis, data recovery, and forensic auditing. A single, integrated software distribution: the desktop tab, the `filelens deep` command line, and the Deep Lens MCP tools are included within the File Lens distribution.
+File Lens investigates and reconstructs software. **Deep Lens**, now part of File Lens as its own **Deep Lens** tab, extends the same workflow into evidence preservation, drive analysis, data recovery, and forensic auditing. The desktop interface, `filelens deep` command line, and Deep Lens MCP tools are delivered through a unified software distribution.
 
 <table>
   <tr>
@@ -473,7 +473,7 @@ File Lens combines a visual desktop workbench with a command-line interface and 
 | Desktop | Interactive inspection, build briefs, website capture, reconstruction verification, and game X-ray |
 | CLI | Repeatable analysis and machine-readable output |
 | MCP | 250 tools, including 10 Deep Lens forensic tools and 5 Game Enhancement tools; each is also available as a CLI command |
-| AI Agent Integration | Two separate selections, as in REA and Craft: an AI agent for software analysis, which analyzes the target, and an AI agent for software reconstruction, which reconstructs it. Use your own Claude Code, Codex, Grok Build, Gemini CLI, or OpenCode subscription, or an additional provider configuration (OpenRouter or any Anthropic-compatible API address with your key). File Lens imposes no spending limits; usage and spending are governed solely by the limits you configure or those associated with your AI provider’s subscription plan. |
+| AI Agent Integration | File Lens provides independent AI agent selection for software analysis and reconstruction, supporting existing subscriptions and compatible API providers. File Lens imposes no spending limits; usage and expenditure are governed by user-configured limits and applicable provider subscription or billing arrangements. |
 | Evidence notebook | Stable evidence identifiers, target hashes, findings, and Markdown export |
 
 An MCP-capable agent can be configured to call the available inspection tools. Claude Code, Codex, and Grok Build were tested on the development laptop; Gemini CLI and OpenCode follow their published command lines. Desktop-only functionality is not necessarily exposed through MCP.
@@ -503,7 +503,7 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 
 
 - **Each AI builder receives only its own authentication credentials.** Codex receives its OpenAI key, Grok Build its xAI key, Gemini CLI its Google key, and Claude Code its Anthropic key. Every other key on your computer, including cloud, payment, GitHub, database, and other AI provider keys, is isolated from the development agent and from the code generated by File Lens and the software dependencies installed during development.
-- **Each AI builder operates within an isolated environment, with restricted access to private system files on Linux.** The builder runs in an isolated space where your home folder is replaced by an empty one. It contains only the project, the builder's own sign-in, and your programming tools. SSH and GPG keys, the SSH key agent, cloud and GitHub logins, browser profiles, the desktop keychain, other AI programs' logins, File Lens's saved keys, your documents, and other projects remain inaccessible within the isolated environment, for the AI or for any package or code it installs. Write access is restricted to the designated project directory. Each build's activity log states that isolation is active.
+- **Each AI builder operates within an isolated environment, with restricted access to private system files on Linux.** The development agent operates within an isolated environment using an empty substitute for the user's home directory. It contains only the project, the builder's own sign-in, and your programming tools. SSH and GPG keys, the SSH key agent, cloud and GitHub logins, browser profiles, the desktop keychain, other AI programs' logins, File Lens's saved keys, your documents, and other projects remain inaccessible within the isolated environment, including the development agent, generated code, and installed software dependencies. Write access is restricted to the designated project directory. Each build's activity log states that isolation is active.
 - **Image-generation and 3D service credentials never reach the AI.** The integrated File Lens image-generation service uses them, and the builder can only submit image-generation requests through the integrated service. The service reads its one-time key file the moment it starts and deletes it before development agent execution.
 - **Credentials stored within File Lens are encrypted** with your computer's keychain and are never displayed in full. Store authentication credentials within File Lens rather than in a plain `keys.env` file, which any program you run can read.
 - **The File Lens source repository contains no embedded credentials.** It is scanned for secrets, and GitHub push protection is enabled.
@@ -535,7 +535,7 @@ Get File Lens 0.2.1 from the **[Releases page](https://github.com/Amishgangsta/F
 
 | System | Download | Status |
 |---|---|---|
-| Linux (x86-64) | [FileLens-0.2.1-x86_64.AppImage](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/FileLens-0.2.1-x86_64.AppImage) | Tested. Run `chmod +x`, then start it; no installation is needed. |
+| Linux (x86-64) | [FileLens-0.2.1-x86_64.AppImage](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/FileLens-0.2.1-x86_64.AppImage) | Tested. Run `chmod +x FileLens-0.2.1-x86_64.AppImage`, then start it; no installation is needed. |
 | Linux (Debian/Ubuntu) | [filelens_0.2.1_amd64.deb](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/filelens_0.2.1_amd64.deb) | `sudo apt install ./filelens_0.2.1_amd64.deb`; installs to `/opt/File Lens`. |
 | Windows 10/11 (64-bit) | [FileLens-Setup-0.2.1.exe](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/FileLens-Setup-0.2.1.exe) | **Not yet validated on physical Windows hardware.** Not code-signed yet, so SmartScreen will warn: *More info → Run anyway*. |
 | macOS, Apple Silicon | [FileLens-0.2.1-mac-arm64.zip](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/FileLens-0.2.1-mac-arm64.zip) | **Untested on a Mac.** Not signed: unzip, move to Applications, then run `xattr -cr "/Applications/File Lens.app"` once. |
@@ -607,4 +607,4 @@ The core APK, DEX, binary XML, and resource-table parsers and the native code en
 
 [MIT](LICENSE). Copyright (c) 2026 Randy Vickers.
 
-Use it, change it, build on it, and share it, including commercially. Keep the copyright notice and the license with it. When you build on it, please credit the source: **File Lens by Randy Vickers**, https://github.com/Amishgangsta/File-Lens-Open-Anything.
+File Lens is distributed under the MIT License, permitting use, modification, redistribution, and commercial application, subject to preservation of the original copyright and license notices; attribution to [**File Lens by Randy Vickers**](https://github.com/Amishgangsta/File-Lens-Open-Anything) is encouraged.

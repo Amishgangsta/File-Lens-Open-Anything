@@ -111,6 +111,10 @@ trackers, security headers, mixed content and insecure forms.
   x86-64, ARM/Thumb, ARM64, MIPS, PowerPC and RISC-V; records references to code, data and strings; recognises import
   stubs and functions that never return; reads switch jump tables; and draws each function's **control-flow map**
   (blocks, branches, loops, exits, complexity: `filelens flow-map`). rizin can be chosen instead in the code view.
+- **File Lens's own decompiler** (x86 and x86-64, no outside program needed): C-like code for any function, instantly:
+  if/else, while and do-while loops, switch statements read from jump tables, `&&`/`||` conditions, calls with their
+  arguments, strings, parameters and stack variables (`filelens decompile`; a whole program as one .c file per function
+  in seconds with `filelens decompile-folder`). Ghidra can be chosen for a second opinion and for other processors.
 - **Windows** (EXE/DLL): version info, icon, manifest, exploit protections, sections and entropy,
   imports/exports, resources, installers and packers, menus, dialogs and string tables, and Authenticode
   verification.
@@ -124,7 +128,8 @@ trackers, security headers, mixed content and insecure forms.
   the program's own code apart from libraries.
 - **Ethereum contracts (EVM), Solana programs (sBPF), Linux eBPF, V8 code caches, GPU code (CUDA/HIP)** and **AI
   model files** (GGUF, safetensors).
-- **Code view**: every function with disassembly, callers, a call tree, and C-like code via Ghidra.
+- **Code view**: every function with disassembly, callers, a call tree, and C-like code from File Lens's own decompiler
+  (x86 and x86-64) or Ghidra.
 - **Compare versions**: what changed between two versions of any file or folder.
 
 ### Running and watching (only after you confirm)

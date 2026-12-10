@@ -126,6 +126,7 @@ contextBridge.exposeInMainWorld('electron', {
   codeBookmark: (addr: number, label: string | null) => ipcRenderer.invoke('code:bookmark', addr, label),
   codeCallPath: (from: string, to: string) => ipcRenderer.invoke('code:callPath', from, to),
   codeDecompile: (addrs: number[] | null) => ipcRenderer.invoke('code:decompile', addrs),
+  codeBuiltinC: (addr: number) => ipcRenderer.invoke('code:builtinC', addr),
   codeStopGhidra: () => ipcRenderer.invoke('code:stopGhidra'),
   codeClose: () => ipcRenderer.invoke('code:close'),
   onCodeProgress: (listener: (p: unknown) => void) => {

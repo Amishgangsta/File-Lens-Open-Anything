@@ -51,7 +51,7 @@ function loadLib(name: string): unknown {
 }
 type Iced = typeof import('iced-x86');
 let iced: Iced | undefined;
-const icedLib = (): Iced => (iced ??= loadLib('iced-x86') as Iced);
+export const icedLib = (): Iced => (iced ??= loadLib('iced-x86') as Iced);
 type Cs = { Capstone: new (arch: number, mode: number) => { disasm(b: Uint8Array | number[], addr: number, max?: number): { address: number; size: number; mnemonic: string; op_str: string; bytes: number[] }[]; close(): void }; [k: string]: unknown };
 let cs: Cs | undefined; let csLoading: Promise<Cs> | undefined;
 /** Capstone starts asynchronously (WebAssembly); call once before decoding non-x86 code. */
@@ -94,7 +94,7 @@ function decodeX86(mode: DecodeMode, bytes: Uint8Array, addr: number, max: numbe
         case FlowControl.Exception: flow = 'stop'; break;
         default: flow = 'next';
       }
-      const text = f.format(ins); const mnemonic = text.split(' ')[0];
+      const text = f.format(ins); const mnemonic = text.split(' ').find((w) => !/^(notrack|bnd|lock|xacquire|xrelease)$/.test(w)) ?? text;
       if (mnemonic === 'hlt' || mnemonic === 'ud2' || (mnemonic === 'int3' && flow !== 'stop')) flow = 'stop';
       const x: Insn = { addr: a, size, bytes: bytes.subarray(a - addr, a - addr + size), mnemonic, text, flow };
       if ((flow === 'jump' || flow === 'cond' || flow === 'call') && ins.opCount > 0) {
@@ -105,7 +105,7 @@ function decodeX86(mode: DecodeMode, bytes: Uint8Array, addr: number, max: numbe
         const k = ins.opKind(i);
         // RIP/EIP-relative and absolute memory: iced gives the final address as the displacement.
         if (k === OpKind.Memory && ins.memoryIndex === Register.None && (ins.memoryBase === Register.None || ins.memoryBase === Register.RIP || ins.memoryBase === Register.EIP)) { x.ref = Number(BigInt.asUintN(mode.bits, ins.memoryDisplacement)); break; }
-        if (k === OpKind.Memory && flow === 'ijump' && ins.memoryIndex !== Register.None && ins.memoryBase === Register.None) { x.table = { addr: Number(BigInt.asUintN(mode.bits, ins.memoryDisplacement)), scale: ins.memoryIndexScale }; break; }
+        if (k === OpKind.Memory && ins.memoryIndex !== Register.None && ins.memoryBase === Register.None && ins.memoryDisplacement >= 0x1000n) { x.table = { addr: Number(BigInt.asUintN(mode.bits, ins.memoryDisplacement)), scale: ins.memoryIndexScale }; break; }
         if (k === OpKind.Immediate32 || k === OpKind.Immediate64 || k === OpKind.Immediate32to64) { const v = Number(BigInt.asUintN(mode.bits, ins.immediate(i))); if (v >= 0x1000) { x.ref = v; break; } }
       }
       out.push(x);

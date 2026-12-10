@@ -369,7 +369,7 @@ An overview follows. Every area is described in detail in the [full capability l
 | Websites | Whole-site survey (4 levels, every page grouped by design), back-end map (API calls and responses, outside companies, AI providers, models and costs, and prices), every control pressed, desktop and mobile browser capture, layout measurement, visible content, network requests, scripts, public source maps, cookies, trackers, security headers, and mixed-content findings |
 | Windows PE | EXE/DLL structure, resources, manifests, imports/exports, sections, entropy, hardening, packer indicators, and Authenticode verification |
 | Linux ELF | Libraries, build ID, compiler indicators, PIE, NX, RELRO, canary, and FORTIFY |
-| Native code | **File Lens's own built-in engine, with no outside program needed:** function finding (symbols, exports, unwind tables, and calls), disassembly for x86, x86-64, ARM, ARM64, MIPS, PowerPC, and RISC-V, references, call trees, and control-flow maps that follow switch tables; rizin optional; Ghidra C-like pseudocode |
+| Native code | **File Lens's own built-in engine, with no outside program needed:** function finding (symbols, exports, unwind tables, and calls), disassembly for x86, x86-64, ARM, ARM64, MIPS, PowerPC, and RISC-V, references, call trees, control-flow maps that follow switch tables, and **C-like code from File Lens's own decompiler** for x86 and x86-64 programs (if/else, loops, switch, calls with their arguments, strings; a whole program in seconds); rizin and Ghidra optional (Ghidra also decompiles ARM and other processors) |
 | .NET | Types, metadata, P/Invoke, resources, and C# decompilation using ILSpy |
 | Java | JAR/class inspection, packages, methods, and Java decompilation using Vineflower |
 | Android | APK manifest, permissions, components, resources, DEX, smali, signing certificates, and security findings |
@@ -593,10 +593,10 @@ npm run lint           # ESLint
 | Manifest decoding | Custom TypeScript (Android binary XML, UTF-8/UTF-16 string pools, typed values) |
 | Resource decoding | Custom TypeScript (`resources.arsc` table format) |
 | Java decompilation | JADX (bundled) |
-| Native code engine | File Lens built-in engine: its own program loader and analysis, with the iced-x86 and Capstone decoders compiled in (WebAssembly) |
+| Native code engine | File Lens built-in engine: its own program loader, analysis, and decompiler, with the iced-x86 and Capstone decoders compiled in (WebAssembly) |
 | Tests | Vitest |
 
-The core APK, DEX, binary XML, and resource-table parsers and the native code engine are implemented in TypeScript. Java decompilation is provided by JADX; other optional engines are listed above.
+The core APK, DEX, binary XML, and resource-table parsers and the native code engine and decompiler are implemented in TypeScript. Java decompilation is provided by JADX; other optional engines are listed above.
 
 ---
 

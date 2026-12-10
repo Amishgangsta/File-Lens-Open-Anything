@@ -169,6 +169,7 @@ interface ElectronApi {
   codeFeature: (query: string) => Promise<IpcResult<import('../../electron/featureFind').FeatureReport>>;
   codeCallPath: (from: string, to: string) => Promise<IpcResult<import('../../electron/featureFind').CallPathReport>>;
   codeDecompile: (addrs: number[] | null) => Promise<IpcResult<import('../core/code').DecompileCache>>;
+  codeBuiltinC: (addr: number) => Promise<IpcResult<{ addr: number; name: string; code: string; params: number; blocks: number; gotos: number; notes: string[] }>>;
   codeStopGhidra: () => Promise<{ ok: boolean }>;
   codeClose: () => Promise<{ ok: boolean }>;
   onCodeProgress: (listener: (p: { tool: string; stage: string }) => void) => () => void;

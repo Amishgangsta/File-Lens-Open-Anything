@@ -448,6 +448,14 @@ ipcMain.handle('builder:previewStart', (_e, projectDir: string) => {
   return startPreview(projectDir);
 });
 ipcMain.handle('builder:previewStop', () => { stopPreview(); return { ok: true }; });
+// A finished copy: start it on this computer and open it in the person's own browser.
+ipcMain.handle('builder:openCopy', async (_e, projectDir: string) => {
+  if (typeof projectDir !== 'string' || !isAbsolute(projectDir) || !existsSync(projectDir)) return { ok: false, error: 'The build folder is not available.' };
+  const p = await startPreview(projectDir);
+  if (!p.ok) return { ok: false, error: p.error ?? p.waiting ?? 'The copy could not be started.' };
+  await shell.openExternal(p.url);
+  return { ok: true, url: p.url };
+});
 // The original laid over the copy's live preview (only File Lens's own local preview addresses).
 ipcMain.handle('builder:overlay', (e, previewUrl: string, state: OverlayState, original?: string) => {
   if (typeof previewUrl !== 'string' || !/^http:\/\/(127\.0\.0\.1|localhost):\d+\//.test(previewUrl)) return { ok: false, error: 'Not a File Lens preview.' };
@@ -730,7 +738,7 @@ ipcMain.handle('website:capture', async (e, url: string, maxPages: number, maxDe
       maxDepth: Math.max(0, Math.min(5, Number(maxDepth) || 2)),
       outRoot: join(app.getPath('userData'), 'website-captures'),
       clean: readMode() === 'clean',
-    }, (p) => { if (!sender.isDestroyed()) sender.send('website:progress', p); });
+    }, (p) => { if (!sender.isDestroyed()) sender.send('website:progress', p); }, (f) => { if (!sender.isDestroyed()) sender.send('website:frame', f); });
     return { ok: true, result: capture };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };

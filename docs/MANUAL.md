@@ -61,6 +61,8 @@ File Lens first reads only the start of a file (64 KB) and its fingerprint, then
 
 1. Type the address and press **Inspect website**.
 2. Choose how many **Pages** and how deep (**Link depth**) to go, then **Run full inspection**.
+   - **Watch it live**: while it runs you see the page as File Lens's hidden browser draws it (desktop and phone size), the step it is on, a clock, and every page with a tick when done.
+   - **It presses every control**: on each page File Lens presses each button, tab, switch, menu and folding section, one at a time, and writes down what happened (what opened, what changed, where it went), putting the page back after each. It never presses sign-out, delete, buy or pay, and never sends forms. The results go into the Build Brief ("What each control did when pressed") so the copy works the same.
 3. The plate fills with tabs:
    - **How it's put together** — pages, sections, reusable parts, layout rules, interactions, services, build order.
    - **Findings**, **Pages**, **Network**, **Scripts**, **Cookies**.
@@ -84,6 +86,8 @@ On a website's **Build Brief** tab:
 
 1. **Build a copy** — give it a name (used for its folder) and any notes (for example, where stand-in pictures are). The look is "Match the original pixel by pixel and word by word". Press **Start building**.
    - The builder is the AI you chose for putting it back together (the **✦ AI** button at the top, or the choice under the build panel's heading): your Claude Code, Codex, Grok Build, Gemini CLI or OpenCode subscription, or the extra slot (OpenRouter or any address that speaks the Anthropic API, with your key). File Lens sets no spending limit.
+   - The copy must be **fully interactive** like the original: every control the scan pressed has to do the same in the copy.
+   - When the build finishes, File Lens starts the copy on this computer and **opens it in your browser** (**Open it in the browser** opens it again).
    - **Build progress** shows the builder's plan with ticks, the time so far, and the copy running live next to the original.
    - **Original on top** — lay the original over the live copy: **Overlay** (with a see-through slider) or **Difference** (matching parts turn black). **Wide view** gives the comparison the whole width.
 2. **Check a build** — builds the copy, opens it in a hidden browser and measures it exactly like the original. The result (LAYOUT-DIFF.md in the build folder) has, per page:

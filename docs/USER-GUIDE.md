@@ -5,7 +5,6 @@ ORIGINAL SOFTWARE
 Creator: Randy Vickers
 Software Architect: Randy Vickers
 Copyright (c) 2026 Randy Vickers
-
 License: MIT
 Free to use, copy, change and share, including commercially,
 as long as this copyright notice and the MIT license are kept.
@@ -86,6 +85,8 @@ On the first screen (**Open a study**):
 
 You can also drag a file onto the window. File Lens says what it is and opens the right view for it. Everything it finds is listed on the right under **Evidence**.
 
+For a website, click **Run full inspection**. You watch it live: the page as File Lens sees it, the step it is on, and each page ticking off. On every page File Lens presses each button, tab, switch and menu to see what it does (never sign-out, delete, buy or pay, and it never sends forms), so the copy can do the same.
+
 ---
 
 ## 4. Ask the AI about it (tear down)
@@ -108,7 +109,8 @@ The AI only reads. It does not change your file. Earlier questions and answers a
 2. Check the line **Builder: …**. It shows which AI will build. Change it right there or in **✦ AI**.
 3. Give the build a **name**, add any **notes**, and click **Start building**.
 4. **Build progress** shows the AI's plan with ticks and the copy running live next to the original. Use **Overlay** with the see-through slider to lay the original on top.
-5. **Check a build** measures the copy against the original (text, pixels, layout). **Match the original** keeps fixing and re-checking in rounds.
+5. When it finishes, File Lens opens **your new version in your browser** by itself. **Open it in the browser** opens it again.
+6. **Check a build** measures the copy against the original (text, pixels, layout). **Match the original** keeps fixing and re-checking in rounds. The copy is built to work like the original, not just look like it: every control the scan pressed must do the same thing.
 
 **Pictures and 3D models (optional).** If you have a fal.ai, OpenAI, OpenRouter, xAI or Meshy key, add it on the build panel and tick **Let the builder make pictures and 3D models with these keys**.
 

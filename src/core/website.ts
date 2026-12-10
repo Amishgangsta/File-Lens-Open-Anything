@@ -59,7 +59,12 @@ export type CapturedPage = {
   error?: string;
   /** What the page did while it ran: listeners, WebMCP tools (recorded, never called), coverage. Not in Clean room. */
   runtime?: PageRuntime;
+  /** What each control did when File Lens pressed it (one at a time, the page put back after each). */
+  interactions?: PageInteraction[];
 };
+
+/** One control pressed during the scan and what was seen to happen. */
+export type PageInteraction = { label: string; kind: string; result: 'opened' | 'closed' | 'changed' | 'went to' | 'jumped to' | 'new window' | 'scrolled' | 'nothing seen'; appeared: string[]; disappeared: string[]; to?: string };
 
 export type CapturedScript = {
   /** Script address. Its contents were downloaded again through the inspection session. */

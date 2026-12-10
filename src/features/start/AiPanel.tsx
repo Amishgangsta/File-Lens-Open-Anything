@@ -97,29 +97,65 @@ export function AiSettings({ compact, onChanged }: { compact?: 'build' | 'inspec
   );
 }
 
+type Step = { at: number; kind: 'tool' | 'text'; text: string; detail?: string };
+const clock = (ms: number) => { const t = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; };
+
+/** What the AI is doing, live: clock, steps, its plan with ticks, and every step with its time. */
+function Progress({ steps, plan, started, ended, busy }: { steps: Step[]; plan: Array<{ text: string; state: 'todo' | 'doing' | 'done' }>; started: number; ended: number | null; busy: boolean }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { if (!busy) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [busy]);
+  const end = useRef<HTMLDivElement | null>(null);
+  useEffect(() => { if (busy) end.current?.scrollIntoView({ block: 'nearest' }); }, [steps.length, busy]);
+  const tools = steps.filter((s) => s.kind === 'tool').length; const last = steps[steps.length - 1];
+  return (
+    <div className="rounded border border-slate-700 bg-slate-950 p-2">
+      <div className="flex flex-wrap items-center gap-x-3 text-[11px]">
+        {busy ? <span className="flex items-center gap-1 font-semibold text-cyan-300"><span className="inline-block h-2 w-2 animate-pulse rounded-full bg-cyan-400" />Working</span> : <span className="font-semibold text-emerald-300">Finished</span>}
+        <span className="font-mono text-slate-200">{clock((ended ?? now) - started)}</span>
+        <span className="text-slate-400">{tools} tool{tools === 1 ? '' : 's'} used · {steps.length} step{steps.length === 1 ? '' : 's'}</span>
+        {busy && last && <span className="truncate text-slate-300">now: {last.kind === 'tool' ? last.text : last.text.slice(0, 80)}</span>}
+        {busy && !last && <span className="text-slate-400">starting the AI and File Lens's tools…</span>}
+      </div>
+      {plan.length > 0 && <ul className="mt-2 space-y-0.5 text-[11px]">{plan.map((p, k) => <li key={k} className={p.state === 'done' ? 'text-emerald-300' : p.state === 'doing' ? 'text-cyan-200' : 'text-slate-400'}>{p.state === 'done' ? '✓' : p.state === 'doing' ? '▸' : '○'} {p.text}</li>)}</ul>}
+      <div className="mt-2 max-h-72 overflow-auto font-mono text-[11px]">
+        {steps.map((st, k) => <div key={k} className="flex gap-2"><span className="shrink-0 text-slate-600">{clock(st.at - started)}</span>
+          {st.kind === 'tool' ? <span className="text-amber-200">▸ {st.text}{st.detail ? <span className="text-slate-500"> {st.detail}</span> : null}</span> : <span className="whitespace-pre-wrap font-sans text-slate-300">{st.text}</span>}</div>)}
+        <div ref={end} />
+      </div>
+    </div>
+  );
+}
+
 /** Ask the AI chosen for inspecting to tear the target down with File Lens's tools and answer. */
-export function AskAi({ target }: { target?: string }) {
+export function AskAi({ target, onBusy }: { target?: string; onBusy?: (b: { busy: boolean; started: number; tools: number } | null) => void }) {
   const api = typeof window !== 'undefined' ? window.electron : undefined;
   const [path, setPath] = useState(target ?? ''); const [question, setQuestion] = useState('');
-  const [busy, setBusy] = useState(false); const [lines, setLines] = useState<string[]>([]); const [answer, setAnswer] = useState<AiAskEntry | null>(null); const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false); const [answer, setAnswer] = useState<AiAskEntry | null>(null); const [err, setErr] = useState('');
+  const [steps, setSteps] = useState<Step[]>([]); const [plan, setPlan] = useState<Array<{ text: string; state: 'todo' | 'doing' | 'done' }>>([]);
+  const [started, setStarted] = useState<number | null>(null); const [ended, setEnded] = useState<number | null>(null);
   const [history, setHistory] = useState<AiAskEntry[]>([]);
-  const end = useRef<HTMLDivElement | null>(null);
   useEffect(() => { void api?.aiAskHistory().then((h) => setHistory(h.slice(-20).reverse())); }, [api]);
-  useEffect(() => api?.onAiEvent((ev) => setLines((l) => [...l, ev.type === 'tool' ? `▸ ${ev.name}${ev.detail ? ` ${ev.detail}` : ''}` : ev.type === 'activity' ? ev.text : ev.type === 'plan' ? `plan: ${ev.steps.map((s) => s.text).join(' · ')}` : ''].filter(Boolean).slice(-200))), [api]);
-  useEffect(() => { end.current?.scrollIntoView({ block: 'nearest' }); }, [lines.length]);
+  useEffect(() => api?.onAiEvent((ev) => {
+    if (ev.type === 'plan') { setPlan(ev.steps); return; }
+    if (ev.type === 'tool') setSteps((l) => [...l, { at: Date.now(), kind: 'tool' as const, text: ev.name.replace(/^mcp__filelens__/, ''), detail: ev.detail }].slice(-500));
+    else if (ev.type === 'activity' && ev.text.trim()) setSteps((l) => [...l, { at: Date.now(), kind: 'text' as const, text: ev.text.trim() }].slice(-500));
+  }), [api]);
+  const toolCount = steps.filter((s) => s.kind === 'tool').length;
+  useEffect(() => { onBusy?.(busy && started ? { busy, started, tools: toolCount } : null); }, [busy, started, toolCount, onBusy]);
   if (!api) return null;
   const ask = async () => {
-    setBusy(true); setErr(''); setLines([]); setAnswer(null);
+    const t = Date.now(); setBusy(true); setErr(''); setSteps([]); setPlan([]); setAnswer(null); setStarted(t); setEnded(null);
     const r = await api.aiAsk(path.trim(), question.trim());
-    setBusy(false); if (r.ok) { setAnswer(r.result); setHistory((h) => [r.result, ...h].slice(0, 20)); } else setErr(r.error);
+    setBusy(false); setEnded(Date.now()); if (r.ok) { setAnswer(r.result); setHistory((h) => [r.result, ...h].slice(0, 20)); } else setErr(r.error);
   };
   return (
     <div className="space-y-2 text-xs text-slate-300">
       <label className="block">Target (full path or website address)<input className={`${field} mt-1 w-full font-mono`} value={path} onChange={(e) => setPath(e.target.value)} disabled={busy} /></label>
       <label className="block">Question<textarea className={`${field} mt-1 w-full`} rows={2} value={question} onChange={(e) => setQuestion(e.target.value)} disabled={busy} placeholder="What does this program do? Which servers does it talk to? How does the % key work?" /></label>
       <button className="rounded bg-cyan-500 px-3 py-1 text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-40" disabled={busy || !path.trim() || question.trim().length < 3} onClick={() => void ask()}>{busy ? 'Tearing it down…' : 'Ask'}</button>
-      {err && <p className="text-[11px] text-red-300">{err}</p>}
-      {(busy || lines.length > 0) && !answer && <div className="max-h-40 overflow-auto rounded bg-slate-950 p-2 font-mono text-[11px] text-slate-400">{lines.map((l, i) => <div key={i}>{l}</div>)}<div ref={end} /></div>}
+      {err && <p className="select-text text-[11px] text-red-300">{err}</p>}
+      {started && (busy ? <Progress steps={steps} plan={plan} started={started} ended={ended} busy={busy} />
+        : <details open={!answer}><summary className="cursor-pointer text-[11px] text-slate-400">What the AI did ({steps.length} steps, {clock((ended ?? started) - started)})</summary><div className="mt-1"><Progress steps={steps} plan={plan} started={started} ended={ended} busy={false} /></div></details>)}
       {answer && <div className="rounded border border-slate-700 p-2"><p className="text-[11px] text-slate-500">{answer.ai}{answer.model ? ` · ${answer.model}` : ''} · {answer.seconds} s</p><p className="mt-1 whitespace-pre-wrap text-slate-100">{answer.answer}</p></div>}
       {history.length > 0 && <details><summary className="cursor-pointer text-[11px] text-slate-400">Earlier questions ({history.length})</summary>
         {history.map((h) => <div key={h.id} className="mt-2 border-t border-slate-800 pt-1"><p className="text-[11px] text-slate-500">{h.at.slice(0, 16).replace('T', ' ')} · {h.ai}{h.model ? ` · ${h.model}` : ''} · {h.target}</p><p className="text-slate-200">Q: {h.question}</p><p className="whitespace-pre-wrap text-slate-300">A: {h.answer}</p></div>)}</details>}
@@ -128,7 +164,7 @@ export function AskAi({ target }: { target?: string }) {
 }
 
 /** The AI window: the choices and the Ask box. */
-export function AiPanel({ target, onClose, open = true }: { target?: string; onClose: () => void; open?: boolean }) {
+export function AiPanel({ target, onClose, open = true, onBusy }: { target?: string; onClose: () => void; open?: boolean; onBusy?: (b: { busy: boolean; started: number; tools: number } | null) => void }) {
   // Closes only on a click that starts and ends outside the window, so dragging to select text never closes it.
   const downOutside = useRef(false);
   useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose, open]);
@@ -141,7 +177,7 @@ export function AiPanel({ target, onClose, open = true }: { target?: string; onC
         <div className="mt-3"><AiSettings /></div>
         <h3 className="mt-4 text-sm font-semibold text-slate-100">Ask the AI to tear it down</h3>
         <p className="text-[11px] text-slate-400">The AI chosen for tearing down uses every File Lens tool on the target and answers with the evidence. It only reads.</p>
-        <div className="mt-2"><AskAi key={target ?? ''} target={target} /></div>
+        <div className="mt-2"><AskAi key={target ?? ''} target={target} onBusy={onBusy} /></div>
       </div>
     </div>
   );

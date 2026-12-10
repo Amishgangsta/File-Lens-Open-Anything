@@ -39,6 +39,11 @@ export function BuildAppSection({ briefMarkdown, sourceKind, references, origina
   const [keys, setKeys] = useState<Record<AssetProvider, boolean> | null>(null);
   const [keyDraft, setKeyDraft] = useState<{ provider: AssetProvider; key: string }>({ provider: 'fal', key: '' });
   const [status, setStatus] = useState<'idle' | 'running' | 'done' | 'failed' | 'stopped'>('idle');
+  // When the build finishes, the copy is started on this computer and opened in the browser, like Craft.
+  const [opened, setOpened] = useState<{ url?: string; error?: string; busy?: boolean } | null>(null);
+  const openCopy = async () => { if (!api || !folder) return; setOpened({ busy: true }); const r = await api.builderOpenCopy(folder); setOpened(r.ok ? { url: r.url } : { error: r.error }); };
+  const autoOpened = useRef(false);
+  useEffect(() => { if (status === 'running') autoOpened.current = false; if (status === 'done' && !autoOpened.current) { autoOpened.current = true; void openCopy(); } }, [status]); // eslint-disable-line react-hooks/exhaustive-deps
   const [log, setLog] = useState<LogLine[]>([]);
   const [result, setResult] = useState<{ ok: boolean; costUsd?: number; turns?: number; durationMs?: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -210,6 +215,14 @@ export function BuildAppSection({ briefMarkdown, sourceKind, references, origina
       </div>
       {error && <p className="mt-2 rounded bg-red-950/40 px-3 py-2 text-xs text-red-300">{error}</p>}
 
+      {status === 'done' && folder && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded border border-emerald-700/60 bg-emerald-950/30 px-3 py-2 text-xs">
+          <span className="font-semibold text-emerald-300">Your copy is built.</span>
+          <button className="rounded bg-emerald-500 px-3 py-1 font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-40" disabled={opened?.busy} onClick={() => void openCopy()}>{opened?.busy ? 'Starting it…' : 'Open it in the browser'}</button>
+          {opened?.url && <span className="text-slate-300">Opened at <span className="select-text font-mono">{opened.url}</span> (runs while File Lens is open)</span>}
+          {opened?.error && <span className="select-text text-amber-300">{opened.error}</span>}
+        </div>
+      )}
       {status !== 'idle' && folder && <BuildProgress folder={folder} running={running} startedAt={startedAt} steps={steps} original={original?.[0]?.desktop} />}
 
       {log.length > 0 && (

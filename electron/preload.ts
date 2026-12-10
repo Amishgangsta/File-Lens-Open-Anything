@@ -88,6 +88,11 @@ contextBridge.exposeInMainWorld('electron', {
   standinOpen: (id: string) => ipcRenderer.invoke('standin:open', id),
   standinShow: (id: string) => ipcRenderer.invoke('standin:show', id),
   standinStop: (id: string) => ipcRenderer.invoke('standin:stop', id),
+  onWebsiteFrame: (listener: (f: unknown) => void) => {
+    const handler = (_e: unknown, f: unknown) => listener(f);
+    ipcRenderer.on('website:frame', handler);
+    return () => { ipcRenderer.removeListener('website:frame', handler); };
+  },
   onWebsiteProgress: (listener: (p: unknown) => void) => {
     const handler = (_e: unknown, p: unknown) => listener(p);
     ipcRenderer.on('website:progress', handler);
@@ -224,6 +229,7 @@ contextBridge.exposeInMainWorld('electron', {
   builderStart: (req: unknown) => ipcRenderer.invoke('builder:start', req),
   builderStop: () => ipcRenderer.invoke('builder:stop'),
   builderPreviewStart: (projectDir: string) => ipcRenderer.invoke('builder:previewStart', projectDir),
+  builderOpenCopy: (projectDir: string) => ipcRenderer.invoke('builder:openCopy', projectDir),
   builderPreviewStop: () => ipcRenderer.invoke('builder:previewStop'),
   builderOverlay: (previewUrl: string, state: unknown, original?: string) => ipcRenderer.invoke('builder:overlay', previewUrl, state, original),
   aiStatus: () => ipcRenderer.invoke('ai:status'),

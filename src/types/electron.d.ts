@@ -138,6 +138,7 @@ interface ElectronApi {
   standinShow: (id: string) => Promise<IpcResult<ReturnType<typeof import('../../agent/standin').showStandins>[number] & { blocked: string[] }>>;
   standinStop: (id: string) => Promise<IpcResult<Array<{ id: string; url: string; answered: number; unanswered: number }>>>;
   onWebsiteProgress: (listener: (p: { stage: string; page?: string; done: number; total: number }) => void) => () => void;
+  onWebsiteFrame: (listener: (f: { page: string; view: 'desktop' | 'phone'; data: string }) => void) => () => void;
   codeTools: () => Promise<{ rizin: string | null; ghidra: string | null }>;
   /** Starts (once) the Deep Lens page on 127.0.0.1 and returns its link with the one-time key. */
   deepLensOpen: () => Promise<IpcResult<string>>;
@@ -249,6 +250,7 @@ interface ElectronApi {
   builderStart: (req: BuilderStartRequest) => Promise<{ ok: boolean; projectDir?: string; error?: string }>;
   builderStop: () => Promise<{ ok: boolean }>;
   builderPreviewStart: (projectDir: string) => Promise<import('../../electron/preview').PreviewState>;
+  builderOpenCopy: (projectDir: string) => Promise<{ ok: true; url: string } | { ok: false; error: string }>;
   builderPreviewStop: () => Promise<{ ok: boolean }>;
   xrayRead: (path: string) => Promise<{ ok: true; result: import('../../electron/xray').XrayResult } | { ok: false; error: string }>;
   xrayExtract: (path: string, which: 'all' | 'program' | string[], chooseFolder?: boolean) => Promise<{ ok: true; result: { dir: string; files: number; bytes: number; written: string[] } } | { ok: false; error: string }>;

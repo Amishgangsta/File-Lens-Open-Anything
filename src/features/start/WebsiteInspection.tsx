@@ -34,6 +34,13 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
   const [maxDepth, setMaxDepth] = useState(2);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<string | null>(null);
+  // Live view: the page as the hidden browser draws it, the step it is on, and every page with a tick.
+  const [frame, setFrame] = useState<{ page: string; view: 'desktop' | 'phone'; data: string } | null>(null);
+  const [stage, setStage] = useState<{ stage: string; page?: string; done: number; total: number } | null>(null);
+  const [visited, setVisited] = useState<Array<{ url: string; state: 'doing' | 'done' | 'failed' }>>([]);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { if (!running) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [running]);
   const [error, setError] = useState<string | null>(null);
   const [capture, setCapture] = useState<WebsiteCapture | null>(null);
   const [tab, setTab] = useState<'assembly' | 'findings' | 'pages' | 'network' | 'scripts' | 'behaviour' | 'cookies' | 'compare' | 'offline' | 'ledger' | 'build'>('assembly');
@@ -44,13 +51,23 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
 
   useEffect(() => {
     if (!api) return;
-    return api.onWebsiteProgress((p) => setProgress(`${p.stage}${p.page ? `: ${p.page}` : ''} (${p.done} of ${p.total} pages)`));
+    const offF = api.onWebsiteFrame((f) => setFrame(f));
+    const offP = api.onWebsiteProgress((p) => {
+      setProgress(`${p.stage}${p.page ? `: ${p.page}` : ''} (${p.done} of ${p.total} pages)`); setStage(p);
+      if (p.page) setVisited((v) => {
+        const state = p.stage === 'Page done' ? 'done' as const : p.stage === 'Page failed' ? 'failed' as const : 'doing' as const;
+        const i = v.findIndex((x) => x.url === p.page || (x.state === 'doing' && p.stage !== 'Loading'));
+        if (i < 0) return [...v, { url: p.page!, state }];
+        const n = [...v]; n[i] = { url: p.page!, state }; return n;
+      });
+    });
+    return () => { offF(); offP(); };
   }, [api]);
 
   if (!api) return null;
 
   async function run() {
-    setRunning(true); setError(null); setCapture(null);
+    setRunning(true); setError(null); setCapture(null); setFrame(null); setStage(null); setVisited([]); setStartedAt(Date.now());
     const r = await api!.websiteCapture(target.path ?? target.name, maxPages, maxDepth);
     setRunning(false); setProgress(null);
     if (!r.ok) { setError(r.error); return; }
@@ -73,7 +90,30 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
         <button className={primary} onClick={run} disabled={running}>{running ? 'Inspecting…' : capture ? 'Inspect again' : 'Run full inspection'}</button>
         {capture && <button className={btn} onClick={() => window.electron?.builderOpenFolder(capture.folder)}>Open capture folder</button>}
       </div>
-      {progress && <p className="mt-2 text-xs text-slate-400">{progress}</p>}
+      {running && (
+        <div className="mt-3 grid gap-3 rounded border border-slate-700 bg-slate-950 p-3 md:grid-cols-[minmax(0,1fr)_18rem]">
+          <div>
+            <div className="flex flex-wrap items-center gap-x-3 text-[11px]">
+              <span className="flex items-center gap-1 font-semibold text-cyan-300"><span className="inline-block h-2 w-2 animate-pulse rounded-full bg-cyan-400" />Inspecting live</span>
+              {startedAt && <span className="font-mono text-slate-200">{Math.floor((now - startedAt) / 60000)}:{String(Math.floor((now - startedAt) / 1000) % 60).padStart(2, '0')}</span>}
+              {stage && <span className="text-slate-300">{stage.stage}</span>}
+              {stage && <span className="text-slate-500">{stage.done} of {stage.total} pages</span>}
+            </div>
+            {stage && stage.total > 0 && <div className="mt-1 h-1 rounded bg-slate-800"><div className="h-1 rounded bg-cyan-500 transition-all" style={{ width: `${Math.min(100, (stage.done / stage.total) * 100)}%` }} /></div>}
+            <div className="mt-2 flex min-h-48 items-start justify-center overflow-hidden rounded bg-black">
+              {frame ? <img src={frame.data} alt={`What the browser shows now: ${frame.page}`} className={frame.view === 'phone' ? 'max-h-[28rem]' : 'w-full'} /> : <p className="p-6 text-xs text-slate-500">Opening the site…</p>}
+            </div>
+            {frame && <p className="mt-1 truncate font-mono text-[10px] text-slate-500">{frame.view === 'phone' ? 'Phone size · ' : 'Desktop · '}{frame.page}</p>}
+          </div>
+          <ol className="max-h-[30rem] space-y-1 overflow-auto text-[11px]">
+            {visited.map((v, i) => <li key={v.url + i} className={v.state === 'done' ? 'text-emerald-300' : v.state === 'failed' ? 'text-red-300' : 'text-cyan-200'}>
+              {v.state === 'done' ? '✓' : v.state === 'failed' ? '✕' : '▸'} <span className="break-all">{v.url.replace(/^https?:\/\//, '')}</span>
+              {v.state === 'doing' && stage && <span className="block pl-3 text-slate-400">{stage.stage}</span>}</li>)}
+            {stage && !stage.page && <li className="text-cyan-200">▸ {stage.stage}</li>}
+          </ol>
+        </div>
+      )}
+      {progress && !running && <p className="mt-2 text-xs text-slate-400">{progress}</p>}
       {error && <p className="mt-2 rounded bg-red-950/40 px-3 py-2 text-xs text-red-300">{error}</p>}
 
       {capture && (

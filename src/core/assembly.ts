@@ -1,3 +1,15 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// Free to use, copy, change and share, including commercially,
+// as long as this copyright notice and the MIT license are kept.
+// See the LICENSE file.
+// ============================================================
 /**
  * "How it's put together": a plain-language account of how a website is assembled — its pages and how
  * you move between them, the frame every page shares, each page's sections top to bottom, the parts it
@@ -241,7 +253,20 @@ export function buildAssembly(c: WebsiteCapture, layouts: Array<PageLayouts | un
   if (once.length) out.push(`- Things move into place as the page shows: ${once.slice(0, 4).map((m) => `${m.what} (${m.durationMs}ms${m.delayMs ? ` after ${m.delayMs}ms` : ''}, ${m.easing})`).join('; ')}.`);
   const loops = motion.filter((m) => m.repeats === 'endless');
   if (loops.length) out.push(`- Things that keep moving: ${loops.slice(0, 4).map((m) => `${m.what} every ${m.durationMs}ms`).join('; ')}.`);
-  if (!navCount && !forms.length && !motion.length) out.push('- Nothing interactive was seen beyond links.');
+  const pressed = pages.flatMap((p, i) => (p.interactions ?? []).filter((x) => x.result !== 'nothing seen').map((x) => ({ ...x, page: i + 1 })));
+  if (pressed.length) {
+    out.push('', '### What each control did when pressed (seen by File Lens)', '', 'Make each one do the same in the copy.', '');
+    const q = (t: string[]) => t.slice(0, 4).map((x) => `"${x}"`).join(', ');
+    for (const x of pressed.slice(0, 80)) {
+      const what = x.result === 'went to' || x.result === 'new window' || x.result === 'jumped to' ? `${x.result} ${x.to ?? ''}`.trim()
+        : x.result === 'scrolled' ? 'scrolled the page'
+        : [x.result, x.appeared.length ? `showed ${q(x.appeared)}` : '', x.disappeared.length ? `hid ${q(x.disappeared)}` : ''].filter(Boolean).join('; ');
+      out.push(`- Page ${x.page}: **${x.label}** (${x.kind}) — ${what}.`);
+    }
+    const quiet = pages.reduce((n, p) => n + (p.interactions ?? []).filter((x) => x.result === 'nothing seen').length, 0);
+    if (quiet) out.push(`- ${quiet} other control(s) showed no visible change when pressed (they may need typing first, or react only to hover).`);
+  }
+  if (!navCount && !forms.length && !motion.length && !pressed.length) out.push('- Nothing interactive was seen beyond links.');
   out.push('');
 
   const services = serviceLines(c);

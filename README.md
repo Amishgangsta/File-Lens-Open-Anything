@@ -124,7 +124,7 @@ Select the desired depth of analysis, and File Lens catalogs all discoverable we
 
 Each row of the results table represents a distinct website section. It shows the number of pages, whether they share a design, whether sign-in is required, languages, external services, size, API calls, structural design validation, and the pages the full inspection will visit. Translations are grouped with the pages they translate rather than counted as new pages. A summary shows the total number of pages, the languages, and the time and disk space a full inspection of the selected rows will need. Select the rows you want and click **Scan these**. Surveys are saved and can be reopened at any time.
 
-On one of our tested websites, the survey found **4,831 pages**: about 350 in the main language and the remainder consisting of translated pages, organized into 49 distinct page types (40 individual pages and 9 groups that share a design, each design independently validated). Level 1 finished in 2 seconds. Level 4, which opened every distinct page type and analyzed the observable back-end architecture, completed in 4 minutes and 36 seconds. A complete copy requires 63 page visits, not 4,831.
+On one of our tested websites, the survey found **4,831 pages**: about 350 in the main language and the remainder consisting of translated pages, organized into 49 distinct page types (40 individual pages and 9 groups that share a design, each design independently validated). Level 1 finished in 2 seconds. Level 4, which opened every distinct page type and analyzed the observable back-end architecture, completed in 4 minutes and 36 seconds.
 
 ### 2. Inspect Every Selected Page and Explore Every Usable Option
 
@@ -215,7 +215,7 @@ Game remastering extends beyond conventional resolution enhancement to encompass
 
 ### Private by Design
 
-- **Your games stay yours.** Discs, saves, and rebuilt programs are read and written on your computer. Nothing is uploaded.
+- **Your games stay yours.** Original discs are accessed locally, while save data and reconstructed programs are stored on local hardware. Nothing is uploaded.
 - **The original is never changed.** Enhancements are applied when the game runs; reconstructed files are stored in a separate directory.
 - **Nothing is distributed.** File Lens distributes no original game files; you bring your own copy.
 
@@ -368,7 +368,7 @@ An overview follows. Every area is described in detail in the [full capability l
 
 | Domain | Supported Inspection and Reconstruction |
 |:--|:--|
-| Websites | Complete site survey (4 levels, every page grouped by design), back-end map (API calls and responses, external services, AI providers, models and costs, and prices), every usable option explored, desktop and mobile browser capture, layout measurement, visible content, network requests, scripts, public source maps, cookies, trackers, security headers, and mixed-content findings |
+| Websites | Complete site survey (4 levels, discoverable pages grouped by structural design), back-end map (API calls and responses, external services, AI providers, models and costs, and prices), every usable option explored, desktop and mobile browser capture, layout measurement, visible content, network requests, scripts, public source maps, cookies, trackers, security headers, and mixed-content findings |
 | Windows PE | EXE/DLL structure, resources, manifests, imports/exports, sections, entropy, hardening, packer indicators, and Authenticode verification |
 | Linux ELF | Libraries, build ID, compiler indicators, PIE, NX, RELRO, canary, and FORTIFY |
 | Native code | **File Lens's integrated native analysis engine. No external program required:** function identification (symbols, exports, unwind tables, and calls), disassembly for x86, x86-64, ARM, ARM64, MIPS, PowerPC, and RISC-V, references, call trees, control-flow maps that follow switch tables, and **C-like pseudocode from File Lens's own decompiler** for x86 and x86-64 programs (if/else, loops, switch, calls with their arguments, strings; rapid full-program analysis); rizin and Ghidra optional (Ghidra also decompiles ARM and other processors) |
@@ -384,7 +384,7 @@ An overview follows. Every area is described in detail in the [full capability l
 | Comparison | Changes between supported versions of files or application folders |
 | Controlled Linux execution | Optional bubblewrap and strace observation with explicit approval |
 
-For websites, File Lens surveys every page, maps the externally observable back-end architecture (API calls and their responses, external services, AI providers and models, and prices) and reconstructs the observed functionality as a local implementation. Code and data that exist only inside the company's servers are not visible externally and are not recovered.
+For websites, File Lens surveys all discoverable pages, maps the externally observable back-end architecture (API calls and their responses, external services, AI providers and models, and prices) and reconstructs the observed functionality as a local implementation. Code and data that exist only inside the company's servers are not visible externally and are not recovered.
 
 ### X-Ray: Games and Software Preservation
 
@@ -505,8 +505,8 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 
 
 - **Each AI builder receives only its own authentication credentials.** Codex receives its OpenAI key, Grok Build its xAI key, Gemini CLI its Google key, and Claude Code its Anthropic key. Every other key on your computer, including cloud, payment, GitHub, database, and other AI provider keys, is isolated from the development agent and from the code generated by File Lens and the software dependencies installed during development.
-- **Each AI builder operates within an isolated environment, with restricted access to private system files on Linux.** The development agent operates within an isolated environment using an empty substitute for the user's home directory. It contains only the project, the builder's own sign-in, and your programming tools. SSH and GPG keys, the SSH key agent, cloud and GitHub logins, browser profiles, the desktop keychain, other AI programs' logins, File Lens's saved keys, your documents, and other projects remain inaccessible within the isolated environment to the development agent, generated code, and installed software dependencies. Write access is restricted to the designated project directory. Each build's activity log states that isolation is active.
-- **Image-generation and 3D service credentials never reach the AI.** The integrated File Lens image-generation service uses them, and the builder can only submit image-generation requests through the integrated service. The service reads its one-time key file the moment it starts and deletes it before development agent execution.
+- **Each AI builder operates within an isolated environment, with restricted access to private system files on Linux.** The development agent operates within an isolated environment using an empty substitute for the user's home directory. The isolated environment contains only the designated project, authorized authentication credentials, and required development tools. SSH and GPG keys, the SSH key agent, cloud and GitHub logins, browser profiles, the desktop keychain, other AI programs' logins, File Lens's saved keys, your documents, and other projects remain inaccessible within the isolated environment to the development agent, generated code, and installed software dependencies. Write access is restricted to the designated project directory. Each build's activity log states that isolation is active.
+- **Image-generation and 3D service credentials never reach the AI.** The integrated File Lens image-generation service uses them, and the builder can only submit image-generation requests through the integrated service. The service reads and deletes the temporary credential file at initialization, prior to development agent execution.
 - **Credentials stored within File Lens are encrypted** with your computer's keychain and are never displayed in full. Store authentication credentials within File Lens rather than in a plain `keys.env` file, which any program you run can read.
 - **The File Lens source repository contains no embedded credentials.** It is scanned for secrets, and GitHub push protection is enabled.
 
@@ -585,7 +585,7 @@ npm run lint           # ESLint
 
 ## Technology Stack
 
-| Concern | Library / Tool |
+| Component | Library / Tool |
 |---|---|
 | UI framework | React 19 |
 | Language | TypeScript 5.9 |
@@ -598,7 +598,7 @@ npm run lint           # ESLint
 | Manifest decoding | Custom TypeScript (Android binary XML, UTF-8/UTF-16 string pools, typed values) |
 | Resource decoding | Custom TypeScript (`resources.arsc` table format) |
 | Java decompilation | JADX (bundled) |
-| Native code engine | File Lens built-in engine: its own program loader, analysis, and decompiler, with the iced-x86 and Capstone decoders compiled in (WebAssembly) |
+| Native code engine | File Lens integrated native analysis engine: its own program loader, analysis, and decompiler, with the iced-x86 and Capstone decoders compiled in (WebAssembly) |
 | Tests | Vitest |
 
 The core APK, DEX, binary XML, and resource-table parsers and the native code engine and decompiler are implemented in TypeScript. Java decompilation is provided by JADX; other optional engines are listed above.

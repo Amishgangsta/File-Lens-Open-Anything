@@ -1,0 +1,137 @@
+<!--
+============================================================
+ORIGINAL SOFTWARE
+
+Creator: Randy Vickers
+Software Architect: Randy Vickers
+Copyright (c) 2026 Randy Vickers
+
+License: MIT
+Free to use, copy, change and share, including commercially,
+as long as this copyright notice and the MIT license are kept.
+See the LICENSE file.
+============================================================
+-->
+
+# File Lens — getting started
+
+This guide covers the basics: install File Lens, connect your AI, open something, ask about it, and build a copy.
+Everything else is in the full [manual](MANUAL.md).
+
+---
+
+## 1. Install File Lens
+
+Download the file for your computer from the [Releases page](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest).
+
+| Computer | What to do |
+|---|---|
+| Linux (any) | Download the `.AppImage`. Make it runnable (right-click → Properties → *Allow executing*, or `chmod +x FileLens-*.AppImage`) and double-click it. |
+| Linux (Ubuntu, Debian, Mint) | Download the `.deb` and run `sudo apt install ./filelens_*_amd64.deb`. File Lens appears in the app menu. |
+| Windows 10/11 | Run `FileLens-Setup-*.exe`. Windows will warn because the installer is not signed yet: click **More info → Run anyway**. |
+| Mac | Unzip, drag **File Lens** into Applications, then run this once in Terminal: `xattr -cr "/Applications/File Lens.app"`. |
+
+> The Windows and Mac versions have not been tested on real Windows or Mac computers yet. If something goes wrong, please [open an issue](https://github.com/Amishgangsta/File-Lens-Open-Anything/issues).
+
+> The AI choice described in section 2 arrives in the release after 0.2.0. Until then it is available when you build File Lens from source (see the README).
+
+---
+
+## 2. Connect your AI (do this first)
+
+File Lens does not include an AI of its own. It uses an AI program you already have and are signed in to. It uses your own subscription, and File Lens adds no charges and sets no limits.
+
+### Step 1: Install and sign in to at least one AI program
+
+Pick any of these. You only need one, but you can have several.
+
+| AI program | Subscription it uses | Install | Sign in (in a terminal) |
+|---|---|---|---|
+| **Claude Code** | Claude Pro / Max, or an Anthropic key | `npm install -g @anthropic-ai/claude-code` | `claude auth login` |
+| **Codex** | ChatGPT Plus / Pro, or an OpenAI key | `npm install -g @openai/codex` | `codex login` |
+| **Grok Build** | SuperGrok or X Premium+, or an xAI key | from xAI's Grok Build page | `grok login` |
+| **Gemini CLI** | a Google account, or a Gemini key | `npm install -g @google/gemini-cli` | run `gemini` once and choose *Sign in with Google* |
+| **OpenCode** | OpenCode Zen / Go, or any provider you add to it | `npm install -g opencode-ai` | `opencode auth login` |
+| **Extra slot** | an **OpenRouter** key, or any service that speaks the Anthropic API | needs Claude Code installed (it runs through it) | no sign-in, you paste your key into File Lens |
+
+The `npm` commands need [Node.js](https://nodejs.org) installed. Each program's own website also has other ways to install it.
+
+### Step 2: Choose your AI in File Lens
+
+1. Open File Lens and click **✦ AI** at the top right (next to **DEEP** and **DAYLIGHT**).
+2. Look at **Your AI programs**. Each AI is listed as *installed / not installed* and *signed in / not signed in*. If you just installed or signed in to one, click **Look again**.
+3. **Tear down / inspect with**: pick the AI that takes things apart and studies them.
+4. **Put it back together with**: pick the AI that builds the copy. It can be the same AI or a different one.
+5. **Model** (next to each choice): leave it **empty** to use that AI's normal model. Or click the box and pick a suggestion, or type any model name the AI knows and press **Enter**.
+
+Choices save immediately. There is no Save button.
+
+### Using OpenRouter (or another service) through the extra slot
+
+1. In the **✦ AI** window, find the **Extra slot** box.
+2. **Address** is already set to `https://openrouter.ai/api`. Change it only if you use another service that speaks the Anthropic API.
+3. **Model**: type the model's name as that service writes it, for example `anthropic/claude-opus-5-5`, `x-ai/grok-4` or `deepseek/deepseek-v4`. Click outside the box to save.
+4. **Key**: paste your key and click **Save**. It is stored encrypted on your computer. **Remove** deletes it.
+5. In **Tear down / inspect with** or **Put it back together with**, choose **Extra slot**.
+
+---
+
+## 3. Open something
+
+On the first screen (**Open a study**):
+
+- **Open file…** for a program, app, game, document or archive,
+- **Open folder…** for a whole folder,
+- or type a **website address** and click **Inspect website**.
+
+You can also drag a file onto the window. File Lens says what it is and opens the right view for it. Everything it finds is listed on the right under **Evidence**.
+
+---
+
+## 4. Ask the AI about it (tear down)
+
+1. With something open, click **✦ AI**.
+2. Scroll to **Ask the AI to tear it down**. The **Target** is already filled in with what you opened. You can also type another full path or a website address.
+3. Type a question, for example:
+   - *What does this program do?*
+   - *Which servers does it talk to?*
+   - *How is the save file written?*
+4. Click **Ask**. While the AI works you see which tools it is using. Then the answer appears, with the evidence it found.
+
+The AI only reads. It does not change your file. Earlier questions and answers are kept under **Earlier questions**.
+
+---
+
+## 5. Build a copy (put it back together)
+
+1. Open a website or app, then go to **BUILD** (top bar) or the **Build Brief** tab.
+2. Check the line **Builder: …**. It shows which AI will build. Change it right there or in **✦ AI**.
+3. Give the build a **name**, add any **notes**, and click **Start building**.
+4. **Build progress** shows the AI's plan with ticks and the copy running live next to the original. Use **Overlay** with the see-through slider to lay the original on top.
+5. **Check a build** measures the copy against the original (text, pixels, layout). **Match the original** keeps fixing and re-checking in rounds.
+
+**Pictures and 3D models (optional).** If you have a fal.ai, OpenAI, OpenRouter, xAI or Meshy key, add it on the build panel and tick **Let the builder make pictures and 3D models with these keys**.
+
+---
+
+## 6. Deep or Clean room
+
+The **DEEP** switch in the top bar decides how far File Lens may look:
+
+- **◉ Deep**: everything, including reading inside programs (code, decompiling).
+- **◌ Clean room**: only what is visible from outside (screens, words, layout, behaviour). Builds started in Clean room are told to work only from that.
+
+---
+
+## 7. When something doesn't work
+
+| What you see | What to do |
+|---|---|
+| The AI says *not installed* | Install it (section 2), then click **Look again** in **✦ AI**. |
+| The AI says *not signed in* | Run its sign-in command from the table in section 2, then click **Look again**. |
+| Extra slot says *no key yet* | Paste your key in the **Extra slot** box and click **Save**. |
+| A feature says a helper is missing | Open **Tools & helpers** (left side). It lists what is missing and what it is for. Everything else still works. |
+| Windows warns about the installer | **More info → Run anyway** (the installer is not signed yet). |
+| Mac says the app is damaged | Run `xattr -cr "/Applications/File Lens.app"` once. |
+
+Still stuck? [Open an issue](https://github.com/Amishgangsta/File-Lens-Open-Anything/issues) and say what you clicked and what you saw.

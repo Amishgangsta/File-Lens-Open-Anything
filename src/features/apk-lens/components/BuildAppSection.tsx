@@ -1,0 +1,220 @@
+import { useEffect, useRef, useState } from 'react';
+import { Card } from '../../../components/Card';
+import { RebuildCheck, type OriginalPage } from '../../start/RebuildCheck';
+import { BuildProgress, type PlanStep } from './BuildProgress';
+
+type Props = { briefMarkdown: string; originalName: string; sourceKind?: string; references?: Array<{ from: string; name: string }>; original?: OriginalPage[] };
+
+type LogLine = { kind: 'activity' | 'tool' | 'result' | 'error' | 'info'; text: string };
+
+/** Desktop only: hands the build brief to Claude Code to build a copy of the original. */
+export function BuildAppSection({ briefMarkdown, sourceKind, references, original }: Props) {
+  const api = typeof window !== 'undefined' ? window.electron : undefined;
+  const [claude, setClaude] = useState<{ ok: boolean; version?: string; error?: string } | null>(null);
+  const [appName, setAppName] = useState('');
+  const [folder, setFolder] = useState('');
+  const [folderTouched, setFolderTouched] = useState(false);
+  const [notes, setNotes] = useState('');
+  const [budget, setBudget] = useState(15);
+  const [assetBudget, setAssetBudget] = useState(0);
+  type Stack = 'web' | 'apple' | 'rust' | 'godot' | 'unity' | 'unreal';
+  const [stack, setStack] = useState<Stack>('web');
+  const [engines, setEngines] = useState<import('../../../../electron/engines').EngineFound[]>([]);
+  useEffect(() => { void window.electron?.builderEngines?.().then(setEngines).catch(() => {}); }, []);
+  const engine = engines.find((e) => e.id === stack);
+  const [fidelity, setFidelity] = useState<'close' | 'own'>('close');
+  const [keys, setKeys] = useState<{ fal: boolean; openai: boolean; meshy: boolean } | null>(null);
+  const [keyDraft, setKeyDraft] = useState<{ provider: 'fal' | 'openai' | 'meshy'; key: string }>({ provider: 'fal', key: '' });
+  const [status, setStatus] = useState<'idle' | 'running' | 'done' | 'failed' | 'stopped'>('idle');
+  const [log, setLog] = useState<LogLine[]>([]);
+  const [result, setResult] = useState<{ ok: boolean; costUsd?: number; turns?: number; durationMs?: number } | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [steps, setSteps] = useState<PlanStep[]>([]);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const logEnd = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!api) return;
+    let alive = true;
+    api.builderCheck().then((r) => { if (alive) setClaude(r); });
+    api.assetKeys().then((k) => { if (alive) setKeys(k); });
+    const off = api.onBuilderEvent((ev) => {
+      setLog((prev) => {
+        const next = [...prev];
+        if (ev.type === 'activity') next.push({ kind: 'activity', text: ev.text });
+        else if (ev.type === 'tool') next.push({ kind: 'tool', text: `${ev.name}${ev.detail ? `: ${ev.detail}` : ''}` });
+        else if (ev.type === 'error') next.push({ kind: 'error', text: ev.message });
+        else if (ev.type === 'started') next.push({ kind: 'info', text: `Started in ${ev.projectDir}` });
+        else if (ev.type === 'result') next.push({ kind: 'result', text: ev.text });
+        return next.slice(-400);
+      });
+      if (ev.type === 'plan') setSteps(ev.steps);
+      if (ev.type === 'started') { setStartedAt((t) => t ?? Date.now()); setStatus((s) => (s === 'idle' ? 'running' : s)); }
+      if (ev.type === 'result') setResult(ev);
+      if (ev.type === 'exit') setStatus((s) => (s === 'stopped' ? 'stopped' : ev.code === 0 ? 'done' : 'failed'));
+    });
+    return () => { alive = false; off(); };
+  }, [api]);
+
+  useEffect(() => {
+    if (!api || folderTouched) return;
+    let alive = true;
+    api.builderDefaultFolder(appName || 'new-app').then((f) => { if (alive) setFolder(f); });
+    return () => { alive = false; };
+  }, [api, appName, folderTouched]);
+
+  useEffect(() => { logEnd.current?.scrollIntoView({ block: 'nearest' }); }, [log.length]);
+
+  if (!api) {
+    return (
+      <Card className="p-4">
+        <h3 className="text-sm font-semibold text-slate-100">Build a copy</h3>
+        <p className="mt-1 text-xs text-slate-400">Available in the File Lens desktop app.</p>
+      </Card>
+    );
+  }
+
+  const nameProblem = !appName.trim()
+    ? 'Give the app a name (used for its folder).'
+    : null;
+
+  async function start() {
+    setError(null);
+    setLog([]);
+    setResult(null);
+    setSteps([]);
+    setStartedAt(Date.now());
+    const r = await api!.builderStart({ projectDir: folder, appName: appName.trim(), stack, fidelity, briefMarkdown, notes: notes.trim() || undefined, maxBudgetUsd: budget > 0 ? budget : undefined, sourceKind, references, assets: assetBudget > 0 ? { budgetUsd: assetBudget, avoidNames: [] } : undefined });
+    if (r.ok) setStatus('running');
+    else { setStatus('idle'); setError(r.error ?? 'Could not start the build.'); }
+  }
+
+  async function stop() {
+    setStatus('stopped');
+    await api!.builderStop();
+  }
+
+  const running = status === 'running';
+
+  return (
+    <Card className="p-4">
+      <h3 className="text-sm font-semibold text-slate-100">Build a copy</h3>
+      <p className="mt-1 max-w-3xl text-xs text-slate-400">
+        Hands this brief to Claude Code on this computer. It builds a copy of the original — same screens, words, layout
+        and features — in the folder below, and writes FEATURES.md listing what was built. It may only edit files in that folder and
+        run the build tools for the kind of app chosen. This uses your Claude Code plan or API account.
+      </p>
+      <div className="mt-2 max-w-3xl border-l-2 border-amber-400 bg-slate-900 px-3 py-2 text-xs text-slate-300">
+        <p className="font-semibold text-slate-100">Scope: front end only</p>
+        <p className="mt-1">File Lens reproduces what the original presents on screen — layout, appearance and behaviour — measured precisely and rebuilt to match. Server-side components (application code, APIs, AI prompts and model providers, stored data) are never delivered to the browser, so they cannot be observed or reproduced. Where File Lens detects them (service addresses, provider names), they are listed, and the copy substitutes working stand-ins with sample data.</p>
+      </div>
+      {claude && !claude.ok && <p className="mt-2 rounded bg-red-950/40 px-3 py-2 text-xs text-red-300">{claude.error}</p>}
+      {claude?.ok && <p className="mt-1 text-[11px] text-slate-500">Builder: Claude Code {claude.version}</p>}
+
+      <div className="mt-3 grid gap-3 md:grid-cols-2">
+        <label className="text-xs text-slate-300">
+          New app name
+          <input value={appName} onChange={(e) => setAppName(e.target.value)} disabled={running} placeholder="For example: Studio 73"
+            className="mt-1 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none" />
+        </label>
+        <label className="text-xs text-slate-300">
+          Spending cap (USD, for accounts billed per use)
+          <input type="number" min={0} step={1} value={budget} onChange={(e) => setBudget(Number(e.target.value))} disabled={running}
+            className="mt-1 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none" />
+        </label>
+        <label className="text-xs text-slate-300 md:col-span-2">
+          Kind of app
+          <select value={stack} onChange={(e) => setStack(e.target.value as Stack)} disabled={running}
+            className="mt-1 block w-full rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none">
+            <option value="web">Web app (React + Vite + TypeScript) — runs and is checked on this computer</option>
+            <option value="apple">iPhone and Mac app (SwiftUI) — compiled on a Mac or by the included GitHub workflow</option>
+            <option value="godot">Godot 4 (scenes and GDScript)</option>
+            <option value="unity">Unity (C#)</option>
+            <option value="unreal">Unreal Engine 5 (C++)</option>
+            <option value="rust">Rust (desktop app or game)</option>
+          </select>
+          {engine && <span className={`mt-1 block text-[11px] ${engine.found ? 'text-emerald-300' : 'text-amber-300'}`}>{engine.found ? `Found on this computer${engine.version ? `: ${engine.version}` : ''}. The builder builds and checks the project with it.` : `Not on this computer. ${engine.get} Without it the builder still writes the whole project, but cannot compile or run it here.`}</span>}
+          {stack === 'apple' && <span className="mt-1 block text-[11px] text-slate-400">The builder writes a SwiftUI app for iPhone and Mac with an XcodeGen project. {navigator.platform.startsWith('Mac') ? 'On this Mac it compiles it with Xcode.' : 'This computer cannot compile Swift for Apple, so the folder also gets .github/workflows/apple-build.yml: push the folder to a GitHub repository and run that workflow to compile it for the iPhone simulator and the Mac and get a screenshot.'}</span>}
+        </label>
+        <label className="text-xs text-slate-300 md:col-span-2">
+          Look
+          <select value={fidelity} onChange={(e) => setFidelity(e.target.value as 'close' | 'own')} disabled={running}
+            className="mt-1 block w-full rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none">
+            <option value="close">Match the original pixel by pixel and word by word (pictures in the same frames)</option>
+            <option value="own">Own design with a similar feel (same pages and navigation)</option>
+          </select>
+        </label>
+        <label className="text-xs text-slate-300 md:col-span-2">
+          Folder (must be new or empty)
+          <div className="mt-1 flex gap-2">
+            <input value={folder} onChange={(e) => { setFolder(e.target.value); setFolderTouched(true); }} disabled={running}
+              className="w-full rounded border border-slate-600 bg-slate-900 px-2 py-1.5 font-mono text-xs text-slate-100 focus:border-cyan-500 focus:outline-none" />
+            <button disabled={running} onClick={async () => { const f = await api.builderChooseFolder(); if (f) { setFolder(f); setFolderTouched(true); } }}
+              className="shrink-0 rounded border border-slate-600 px-3 text-xs text-slate-100 hover:bg-slate-800 disabled:opacity-50">Choose…</button>
+          </div>
+        </label>
+        <div className="rounded border border-slate-700/60 p-2 text-xs text-slate-300 md:col-span-2">
+          <p className="font-semibold text-slate-200">Pictures and 3D models (optional)</p>
+          <p className="mt-0.5 text-[11px] text-slate-400">With your own fal.ai, OpenAI or Meshy key, the builder can make original pictures (about $0.08–0.15 each) and 3D models (about $0.40–0.50 each) for the new app. Keys are stored encrypted on this computer and given only to File Lens's generation tool during a build.</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <span className="text-[11px] text-slate-400">Saved keys: {keys ? (Object.entries(keys).filter(([, v]) => v).map(([k]) => (k === 'fal' ? 'fal.ai' : k === 'openai' ? 'OpenAI' : 'Meshy')).join(', ') || 'none') : '…'}</span>
+            <select value={keyDraft.provider} onChange={(e) => setKeyDraft({ provider: e.target.value as 'fal' | 'openai' | 'meshy', key: '' })} disabled={running} className="rounded border border-slate-600 bg-slate-900 px-1 py-1 text-xs text-slate-100">
+              <option value="fal">fal.ai (pictures and 3D)</option><option value="openai">OpenAI (pictures)</option><option value="meshy">Meshy (3D)</option>
+            </select>
+            <input type="password" value={keyDraft.key} onChange={(e) => setKeyDraft({ ...keyDraft, key: e.target.value })} disabled={running} placeholder="API key" autoComplete="off"
+              className="w-56 rounded border border-slate-600 bg-slate-900 px-2 py-1 font-mono text-xs text-slate-100 focus:border-cyan-500 focus:outline-none" />
+            <button disabled={running || !keyDraft.key.trim()} onClick={async () => { const r = await api.assetSetKey(keyDraft.provider, keyDraft.key); if (r.ok) { setKeys(r.result); setKeyDraft({ ...keyDraft, key: '' }); } else setError(r.error); }}
+              className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-100 hover:bg-slate-800 disabled:opacity-40">Save key</button>
+            {keys?.[keyDraft.provider] && <button disabled={running} onClick={async () => { const r = await api.assetSetKey(keyDraft.provider, null); if (r.ok) setKeys(r.result); }} className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-100 hover:bg-slate-800">Remove key</button>}
+          </div>
+          <label className="mt-2 flex items-center gap-2">Spending limit for pictures and models (USD, 0 = none)
+            <input type="number" min={0} max={100} step={1} value={assetBudget} onChange={(e) => setAssetBudget(Number(e.target.value))} disabled={running || !keys || !Object.values(keys).some(Boolean)}
+              className="w-20 rounded border border-slate-600 bg-slate-900 px-2 py-1 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none disabled:opacity-50" />
+          </label>
+        </div>
+        <label className="text-xs text-slate-300 md:col-span-2">
+          Anything else? (optional)
+          <textarea value={notes} onChange={(e) => setNotes(e.target.value)} disabled={running} rows={2} placeholder="For example: keep it simple, dark theme, focus on rooms and chat"
+            className="mt-1 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none" />
+        </label>
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {!running ? (
+          <button onClick={start} disabled={!!nameProblem || !folder || !claude?.ok}
+            className="rounded bg-cyan-500 px-4 py-1.5 text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-40">Start building</button>
+        ) : (
+          <button onClick={stop} className="rounded bg-red-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-red-500">Stop</button>
+        )}
+        {status !== 'idle' && folder && (
+          <button onClick={() => api.builderOpenFolder(folder)} className="rounded border border-slate-600 px-3 py-1.5 text-xs text-slate-100 hover:bg-slate-800">Open folder</button>
+        )}
+        {nameProblem && !running && <span className="text-[11px] text-amber-300">{nameProblem}</span>}
+        <span className="text-[11px] text-slate-400">
+          {status === 'running' && 'Building…'}
+          {status === 'done' && 'Finished.'}
+          {status === 'failed' && 'The build ended with an error.'}
+          {status === 'stopped' && 'Stopped.'}
+          {result && ` ${result.turns ?? '?'} steps · ${result.durationMs ? Math.round(result.durationMs / 60000) : '?'} min${result.costUsd !== undefined ? ` · cost estimate $${result.costUsd.toFixed(2)}` : ''}`}
+        </span>
+      </div>
+      {error && <p className="mt-2 rounded bg-red-950/40 px-3 py-2 text-xs text-red-300">{error}</p>}
+
+      {status !== 'idle' && folder && <BuildProgress folder={folder} running={running} startedAt={startedAt} steps={steps} original={original?.[0]?.desktop} />}
+
+      {log.length > 0 && (
+        <div className="mt-3 max-h-80 overflow-y-auto rounded border border-slate-700 bg-slate-950 p-2 font-mono text-[11px] leading-5">
+          {log.map((l, i) => (
+            <div key={i} className={
+              l.kind === 'tool' ? 'text-slate-500' : l.kind === 'error' ? 'text-red-300' : l.kind === 'result' ? 'text-emerald-300' : l.kind === 'info' ? 'text-cyan-300' : 'whitespace-pre-wrap text-slate-200'
+            }>
+              {l.kind === 'tool' ? `› ${l.text}` : l.text}
+            </div>
+          ))}
+          <div ref={logEnd} />
+        </div>
+      )}
+      <RebuildCheck initialFolder={folder} original={original} />
+    </Card>
+  );
+}

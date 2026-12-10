@@ -1,0 +1,679 @@
+Activity Resolver Table:
+  Full MIME Types:
+      message/*:
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 11986f6
+          Action: "android.intent.action.SEND"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "message"
+          StaticType: "multipart"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+      application/*:
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 11986f6
+          Action: "android.intent.action.SEND"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "message"
+          StaticType: "multipart"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 7419af7
+          Action: "android.intent.action.VIEW"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+      text/*:
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 11986f6
+          Action: "android.intent.action.SEND"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "message"
+          StaticType: "multipart"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 7419af7
+          Action: "android.intent.action.VIEW"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+      audio/*:
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 11986f6
+          Action: "android.intent.action.SEND"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "message"
+          StaticType: "multipart"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 7419af7
+          Action: "android.intent.action.VIEW"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+      video/*:
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 11986f6
+          Action: "android.intent.action.SEND"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "message"
+          StaticType: "multipart"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 7419af7
+          Action: "android.intent.action.VIEW"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+      multipart/*:
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 11986f6
+          Action: "android.intent.action.SEND"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "message"
+          StaticType: "multipart"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+      image/*:
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 11986f6
+          Action: "android.intent.action.SEND"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "message"
+          StaticType: "multipart"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 7419af7
+          Action: "android.intent.action.VIEW"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+
+  Wild MIME Types:
+      multipart:
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 11986f6
+          Action: "android.intent.action.SEND"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "message"
+          StaticType: "multipart"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+      text:
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 11986f6
+          Action: "android.intent.action.SEND"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "message"
+          StaticType: "multipart"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 7419af7
+          Action: "android.intent.action.VIEW"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+      audio:
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 11986f6
+          Action: "android.intent.action.SEND"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "message"
+          StaticType: "multipart"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 7419af7
+          Action: "android.intent.action.VIEW"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+      image:
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 11986f6
+          Action: "android.intent.action.SEND"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "message"
+          StaticType: "multipart"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 7419af7
+          Action: "android.intent.action.VIEW"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+      video:
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 11986f6
+          Action: "android.intent.action.SEND"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "message"
+          StaticType: "multipart"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 7419af7
+          Action: "android.intent.action.VIEW"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+      message:
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 11986f6
+          Action: "android.intent.action.SEND"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "message"
+          StaticType: "multipart"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+      application:
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 11986f6
+          Action: "android.intent.action.SEND"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "message"
+          StaticType: "multipart"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 7419af7
+          Action: "android.intent.action.VIEW"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+
+  Non-Data Actions:
+      android.intent.action.MAIN:
+        1bad0cc com.termux/.app.TermuxActivity filter 1f13f15
+          Action: "android.intent.action.MAIN"
+          Category: "android.intent.category.LAUNCHER"
+        1bad0cc com.termux/.app.TermuxActivity filter 42e722a
+          Action: "android.intent.action.MAIN"
+          Category: "android.intent.category.LEANBACK_LAUNCHER"
+        50b981b com.termux/.HomeActivity filter e2a2db8
+          Action: "android.intent.action.MAIN"
+          Category: "android.intent.category.IOT_LAUNCHER"
+          Category: "android.intent.category.DEFAULT"
+
+  MIME Typed Actions:
+      android.intent.action.SEND:
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 11986f6
+          Action: "android.intent.action.SEND"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "message"
+          StaticType: "multipart"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+      android.intent.action.VIEW:
+        633b791 com.termux/.filepicker.TermuxFileReceiverActivity filter 7419af7
+          Action: "android.intent.action.VIEW"
+          Category: "android.intent.category.DEFAULT"
+          StaticType: "application"
+          StaticType: "audio"
+          StaticType: "image"
+          StaticType: "text"
+          StaticType: "video"
+          mPriority=0, mOrder=0, mHasStaticPartialTypes=true, mHasDynamicPartialTypes=false
+
+Service Resolver Table:
+  Non-Data Actions:
+      com.termux.RUN_COMMAND:
+        cf1c82 com.termux/.app.RunCommandService filter 16aef93 permission com.termux.permission.RUN_COMMAND
+          Action: "com.termux.RUN_COMMAND"
+
+Provider Resolver Table:
+  Non-Data Actions:
+      android.content.action.DOCUMENTS_PROVIDER:
+        6306d64 com.termux/.filepicker.TermuxDocumentsProvider filter 34b3bcd
+          Action: "android.content.action.DOCUMENTS_PROVIDER"
+
+Domain verification status:
+
+Permissions:
+  Permission [com.termux.permission.RUN_COMMAND] (56ab0bd):
+    sourcePackage=com.termux
+    uid=10003 gids=[] type=0 prot=dangerous
+    perm=PermissionInfo{cb2bf54 com.termux.permission.RUN_COMMAND}
+
+Registered ContentProviders:
+  com.termux/.app.TermuxOpenReceiver$ContentProvider:
+    Provider{d5f3efd com.termux/.app.TermuxOpenReceiver$ContentProvider}
+  com.termux/.filepicker.TermuxDocumentsProvider:
+    Provider{6306d64 com.termux/.filepicker.TermuxDocumentsProvider}
+
+ContentProvider Authorities:
+  [com.termux.files]:
+    Provider{d5f3efd com.termux/.app.TermuxOpenReceiver$ContentProvider}
+      applicationInfo=ApplicationInfo{f7506b2 com.termux}
+  [com.termux.documents]:
+    Provider{6306d64 com.termux/.filepicker.TermuxDocumentsProvider}
+      applicationInfo=ApplicationInfo{c8a4603 com.termux}
+
+Key Set Manager:
+  [com.termux]
+      Signing KeySets: 249
+
+Packages:
+  Package [com.termux] (90d05c1):
+    userId=10003
+    sharedUser=SharedUserSetting{f267cc0 com.termux/10003}
+    pkg=Package{9e5cdf9 com.termux}
+    codePath=/data/app/~~b0EPV5mJM2M-FbZ0W2-SOQ==/com.termux-vAQqkur37jWaS5ACIYLueA==
+    resourcePath=/data/app/~~b0EPV5mJM2M-FbZ0W2-SOQ==/com.termux-vAQqkur37jWaS5ACIYLueA==
+    legacyNativeLibraryDir=/data/app/~~b0EPV5mJM2M-FbZ0W2-SOQ==/com.termux-vAQqkur37jWaS5ACIYLueA==/lib
+    extractNativeLibs=true
+    primaryCpuAbi=arm64-v8a
+    secondaryCpuAbi=null
+    cpuAbiOverride=null
+    versionCode=1002 minSdk=24 targetSdk=28
+    minExtensionVersions=[]
+    versionName=0.118.3
+    usesNonSdkApi=false
+    splits=[base]
+    apkSigningVersion=3
+    applicationInfo=PackageImpl{9e5cdf9 com.termux}
+    flags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]
+    privateFlags=[ PRIVATE_FLAG_ACTIVITIES_RESIZE_MODE_RESIZEABLE_VIA_SDK_VERSION PRIVATE_FLAG_REQUEST_LEGACY_EXTERNAL_STORAGE PRIVATE_FLAG_ALLOW_NATIVE_HEAP_POINTER_TAGGING ]
+    forceQueryable=false
+    queriesPackages=[]
+    dataDir=/data/user/0/com.termux
+    supportsScreens=[small, medium, large, xlarge, resizeable, anyDensity]
+    usesLibraries:
+      android.test.base
+    usesOptionalLibraries:
+      androidx.window.extensions
+      androidx.window.sidecar
+    usesLibraryFiles:
+      /system/framework/android.test.base.jar
+    timeStamp=2026-11-26 21:05:39
+    firstInstallTime=2026-11-26 21:05:40
+    lastUpdateTime=2026-11-26 21:05:40
+    signatures=PackageSignatures{330c13e version:3, signatures:[7c3fcce], past signatures:[]}
+    installPermissionsFixed=false
+    pkgFlags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]
+    declared permissions:
+      com.termux.permission.RUN_COMMAND: prot=dangerous, INSTALLED
+    requested permissions:
+      android.permission.ACCESS_NETWORK_STATE
+      android.permission.INTERNET
+      android.permission.WRITE_EXTERNAL_STORAGE
+      android.permission.MANAGE_EXTERNAL_STORAGE
+      android.permission.WAKE_LOCK
+      android.permission.VIBRATE
+      android.permission.FOREGROUND_SERVICE
+      android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+      android.permission.SYSTEM_ALERT_WINDOW
+      android.permission.READ_LOGS
+      android.permission.DUMP
+      android.permission.WRITE_SECURE_SETTINGS
+      android.permission.REQUEST_INSTALL_PACKAGES
+      android.permission.PACKAGE_USAGE_STATS
+      com.android.alarm.permission.SET_ALARM
+      android.permission.READ_EXTERNAL_STORAGE
+      android.permission.ACCESS_MEDIA_LOCATION
+    install permissions:
+      android.permission.FOREGROUND_SERVICE: granted=true
+      android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS: granted=true
+      com.android.alarm.permission.SET_ALARM: granted=true
+      android.permission.INTERNET: granted=true
+      android.permission.ACCESS_NETWORK_STATE: granted=true
+      android.permission.VIBRATE: granted=true
+      android.permission.WAKE_LOCK: granted=true
+    User 0: ceDataInode=983587 installed=true hidden=false suspended=false distractionFlags=0 stopped=false notLaunched=false enabled=0 instant=false virtual=false
+      overlay paths:
+        /system/system_ext/overlay/NavigationBarMode3Button/NavigationBarMode3ButtonOverlay.apk
+        /data/resource-cache/android-SemWT_G_MonetPalette-W247.frro
+      legacy overlay paths:
+        /system/system_ext/overlay/NavigationBarMode3Button/NavigationBarMode3ButtonOverlay.apk
+
+SkippingApks:
+  name : 100Game_PERSONAL_4x4_PF36_2009_2.0.2.apk
+  name : AccessTmobile_TMO.apk
+  name : Adalyst_ZTA.apk
+  name : AdvancedCalling.apk
+  name : AmazonMDIP_CAN.apk
+  name : AmazonMDIP_USA.apk
+  name : AmazonShopping_CAN.apk
+  name : AmazonShopping_USA.apk
+  name : AmazonVideo_SPR_stub.apk
+  name : Amazon_Shopping.apk
+  name : AppSelect_ATT.apk
+  name : AttCNN_vpl_ATT.apk
+  name : AttIqi_ATT.apk
+  name : AttSmartHelp_ATT.apk
+  name : BellMobileTV.apk
+  name : BellTVWidget.apk
+  name : BleacherReport_vpl_ATT.apk
+  name : CHENotification_4.1.apk
+  name : CLAROAPPS_STUB_1_0_0.apk
+  name : CallGuardian_uscc.apk
+  name : CallProtect_ATT.apk
+  name : CallingPlus.apk
+  name : CarrierDeviceManager.apk
+  name : Chameleon2.apk
+  name : ClaroContenedor_Stub.apk
+  name : DMAT_Stub.apk
+  name : Deezer.apk
+  name : DeviceCheckup_TLS.apk
+  name : DumpCollector.apk
+  name : EchoApp_TMO.apk
+  name : Entel_Peru_3.10.4.apk
+  name : GOTConquest_VPL_ATT.apk
+  name : HancomOfficeEditor_Hidden_Install.apk
+  name : HuxExtension.apk
+  name : Ignite-uscc.apk
+  name : IgniteVerizon.apk
+  name : Ignite_AIO.apk
+  name : JanskySettings.apk
+  name : LLKAgent.apk
+  name : LoginClientUnbranded.apk
+  name : LoginClientUnbranded_sku.apk
+  name : LookoutFull_SPR.apk
+  name : Lookout_ATT.apk
+  name : Lookout_TMO.apk
+  name : MDIP_phone_1.0.51.apk
+  name : MHSWrapperUSC.apk
+  name : MShopAndroidPhoneApp-16.5.0.100-build16.0.201246.0-patron-release-releasesigned.apk
+  name : MaftPreloadManagerAndroidApp-release-signed-tagged-TelefonicaLATAM.apk
+  name : MaftPreloadManagerAndroidApp-release-signed-tagged-movistarmx.apk
+  name : MeuTIM.apk
+  name : MiTigoBolivia.apk
+  name : MinhaOi.apk
+  name : MnoDmClient.apk
+  name : MnoDmViewer.apk
+  name : MobileID.apk
+  name : MobileInstaller.apk
+  name : MobileKey_ATT.apk
+  name : MobileSecurity_ATT.apk
+  name : MovitarPlayTGU_b_stub_v1.1_20180517.apk
+  name : MyATT_VPL_ATT.apk
+  name : MyAccount_FMC.apk
+  name : MyAccount_VMC.apk
+  name : MyBell.apk
+  name : MyCricket_AIO.apk
+  name : MyRogers.apk
+  name : MyTELUS.apk
+  name : MyVerizonMobile.apk
+  name : MyVerizonService.apk
+  name : NameIDVPL_TMO.apk
+  name : NaverV_N.apk
+  name : NextRadio_vpl_AIO.apk
+  name : OBDM_Permissions.apk
+  name : OiApps.apk
+  name : OiAppsClube.apk
+  name : OiRecarga.apk
+  name : OiWiFi.apk
+  name : OmadmSpr.apk
+  name : OmadmSprHm.apk
+  name : OneTalkDialer.apk
+  name : PhoneInfo2.apk
+  name : Push_To_Talk_BMC.apk
+  name : QoSIndicator_ATT.apk
+  name : RemoteSupport_ATT.apk
+  name : RogersNHL.apk
+  name : SDMHiddenMenu.apk
+  name : SNP_stub.apk
+  name : SamsungConcierge.apk
+  name : SamsungNACloudDreamNewIcon.apk
+  name : SecVVM_v3.apk
+  name : SelfCareMobile-6.0.3-prod-signed.apk
+  name : SimLock_TMO.apk
+  name : SmartHelp_ATT.apk
+  name : SmartWifi_Stub_ATT.apk
+  name : Smartapps.apk
+  name : SpectrumCM.apk
+  name : SprWfc.apk
+  name : SprintAndroidExtension2.apk
+  name : SprintCallerID.apk
+  name : SprintCallerID02.apk
+  name : SprintHub.apk
+  name : TIMBackup.apk
+  name : TIMmusic.apk
+  name : TelcelContenedorStub.apk
+  name : TheScoop_AIO.apk
+  name : TigoMoney.apk
+  name : TigoShop.apk
+  name : TigoSports.apk
+  name : TmoVVM.apk
+  name : TonosDeEspera_v2.0_20180123_omc_tgu_only.apk
+  name : UnifiedSettingService.apk
+  name : UnifiedVVM.apk
+  name : Upday.apk
+  name : UserManual.apk
+  name : VMS_stub.apk
+  name : VZWAPNService_VZW.apk
+  name : VZWAPNService_sku.apk
+  name : VisualVoiceMail_CHA_stub.apk
+  name : VisualVoiceMail_HUX_CCT_stub.apk
+  name : VisualVoiceMail_SE.apk
+  name : VisualVoiceMail_TFN_stub.apk
+  name : VisualVoiceMail_VZW_stub.apk
+  name : VisualVoicemailSpr.apk
+  name : VivoAppsClube.apk
+  name : VivoMaisApps.apk
+  name : Voicemail_AIO.apk
+  name : VzCloud.apk
+  name : VzwImsApiService.apk
+  name : amazon_shopping_16.4.0.100
+  name : appcloud_oobe_digicel-release_V2.17.3.apk
+  name : apps_brasil_signed_aligned.apk
+  name : bits_2-0-0.apk
+  name : canid_stub.apk
+  name : com.customermobile.preload.vzw.apk
+  name : entelPlay_20122016.apk
+  name : instagram-stub.apk
+  name : instagram-stub_27.2.0.apk
+  name : kolbi-3-13-2.apk
+  name : koodo.apk
+  name : messenger-stub.apk
+  name : messenger-stub_27.2.0.apk
+  name : miTelcel_Stub.apk
+  name : mySaskTel.apk
+  name : myflow-release6-1-118.apk
+  name : noticias_aro_52.apk
+  name : samsung_club_bo_4.3.4.apk
+  name : samsung_club_uy_access_release_v1_3.apk
+  name : samsung_concierge_argentina_stub.apk
+  name : samsungclub_py.apk
+  name : samsungclub_py_v3.3.4.apk
+  name : samsungclub_uy.apk
+  name : talkback.apk
+  name : tickantel_1-6-5.apk
+  name : veramas_1-15-5.apk
+  name : veratv_2-1-3.apk
+  name : videotron_usercentre_plus.apk
+  name : virginmobile_mybenefits.apk
+  name : wssyncmldm.apk
+  name : xtra_t_app.apk
+  name : SearchSelector.apk
+
+Queries:
+  system apps queryable: false
+  queries via package name:
+  queries via intent:
+    com.samsung.android.app.sharelive:
+      com.termux
+    com.samsung.android.email.provider:
+      com.termux
+    com.google.android.gm:
+      com.termux
+    com.facebook.katana:
+      com.termux
+    com.google.android.apps.maps:
+      com.termux
+    com.google.android.youtube:
+      com.termux
+    com.samsung.android.privateshare:
+      com.termux
+  queryable via interaction:
+    User 0:
+  queryable via uses-library:
+
+Shared users:
+  SharedUser [com.termux] (f267cc0):
+    userId=10003
+    Packages
+      PackageSetting{90d05c1 com.termux/10003}
+    install permissions:
+      android.permission.FOREGROUND_SERVICE: granted=true
+      android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS: granted=true
+      com.android.alarm.permission.SET_ALARM: granted=true
+      android.permission.INTERNET: granted=true
+      android.permission.ACCESS_NETWORK_STATE: granted=true
+      android.permission.VIBRATE: granted=true
+      android.permission.WAKE_LOCK: granted=true
+    User 0: 
+      gids=[3003]
+      runtime permissions:
+        android.permission.READ_EXTERNAL_STORAGE: granted=true, flags=[ REVOKE_WHEN_REQUESTED|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED|RESTRICTION_INSTALLER_EXEMPT]
+        android.permission.WRITE_EXTERNAL_STORAGE: granted=true, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED|RESTRICTION_INSTALLER_EXEMPT]
+        android.permission.ACCESS_MEDIA_LOCATION: granted=false, flags=[ REVOKE_WHEN_REQUESTED|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+
+Package Changes:
+  Sequence number=34
+  User 0:
+    seq=2, package=com.android.bluetooth
+    seq=3, package=com.samsung.android.peripheral.framework
+    seq=17, package=com.sec.unifiedwfc
+    seq=22, package=com.google.android.gms
+    seq=25, package=com.android.vending
+    seq=27, package=com.samsung.android.mdagent
+    seq=33, package=com.facebook.appmanager
+
+
+Dexopt state:
+  [com.termux]
+    path: /data/app/~~b0EPV5mJM2M-FbZ0W2-SOQ==/com.termux-vAQqkur37jWaS5ACIYLueA==/base.apk
+      arm64: [status=speed-profile] [reason=adcp]
+
+
+HeimdAllFS state:
+  HeimdAllFS does not supported.
+
+
+Compiler stats:
+  [com.termux]
+     base.apk - 885
+Snapshot statistics
+   Unrecorded-hits: 8369  Cork-level: 0
+   Summary stats               TotBlds     TotUsed     TotCork     BigBlds    ShortLvd     TotTime     MaxTime
+          0:24         now           0           0           0           0           0           0           0
+          1:24        0:24           0           0           0           0           0           0           0
+          2:24        1:24           0           0           0           0           0           0           0
+          3:24        2:24           0           0           0           0           0           0           0
+          4:24        3:24           0           0           0           0           0           0           0
+          5:24        4:24           0           0           0           0           0           0           0
+          6:24        5:24           0           0           0           0           0           0           0
+          7:24        6:24           0           0           0           0           0           0           0
+          8:24        7:24           0           0           0           0           0           0           0
+          9:24        8:24           0           0           0           0           0           0           0
+      01:04:24         now         433      685694           0           0          32         193           6
+
+   Build times                  <= 1ms      <= 2ms      <= 5ms     <= 10ms     <= 20ms     <= 50ms    <= 100ms     > 100ms
+          0:24         now           0           0           0           0           0           0           0           0
+          1:24        0:24           0           0           0           0           0           0           0           0
+          2:24        1:24           0           0           0           0           0           0           0           0
+          3:24        2:24           0           0           0           0           0           0           0           0
+          4:24        3:24           0           0           0           0           0           0           0           0
+          5:24        4:24           0           0           0           0           0           0           0           0
+          6:24        5:24           0           0           0           0           0           0           0           0
+          7:24        6:24           0           0           0           0           0           0           0           0
+          8:24        7:24           0           0           0           0           0           0           0           0
+          9:24        8:24           0           0           0           0           0           0           0           0
+      01:04:24         now         423           7           2           1           0           0           0           0
+
+   Use counters                   <= 1        <= 2        <= 5       <= 10       <= 20       <= 50      <= 100       > 100
+          0:24         now           0           0           0           0           0           0           0           0
+          1:24        0:24           0           0           0           0           0           0           0           0
+          2:24        1:24           0           0           0           0           0           0           0           0
+          3:24        2:24           0           0           0           0           0           0           0           0
+          4:24        3:24           0           0           0           0           0           0           0           0
+          5:24        4:24           0           0           0           0           0           0           0           0
+          6:24        5:24           0           0           0           0           0           0           0           0
+          7:24        6:24           0           0           0           0           0           0           0           0
+          8:24        7:24           0           0           0           0           0           0           0           0
+          9:24        8:24           0           0           0           0           0           0           0           0
+      01:04:24         now          21           2           8          16          11          41          42         291

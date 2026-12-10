@@ -1,0 +1,6 @@
+*.exe
+SCUS_*
+*.iso
+*.bin
+gt2.c
+gt2-native

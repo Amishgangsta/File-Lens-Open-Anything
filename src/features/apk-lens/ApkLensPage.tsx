@@ -1,0 +1,202 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// Free to use, copy, change and share, including commercially,
+// as long as this copyright notice and the MIT license are kept.
+// See the LICENSE file.
+// ============================================================
+import { useEffect, useState } from 'react';
+import { FlutterPanel } from '../start/FlutterPanel';
+import { usePlateTabs } from '../../app/Workbench';
+import { Button } from '../../components/Button';
+import { EmptyState } from '../../components/EmptyState';
+import { ErrorPanel } from '../../components/ErrorPanel';
+import { FileDropZone } from '../../components/FileDropZone';
+import { Tabs } from '../../components/Tabs';
+import { ApkCertificatesPanel } from './components/ApkCertificatesPanel';
+import { BuildBriefPanel } from './components/BuildBriefPanel';
+import { ApkComponentsPanel } from './components/ApkComponentsPanel';
+import { ApkDexPanel } from './components/ApkDexPanel';
+import { ApkFilesPanel } from './components/ApkFilesPanel';
+import { ApkManifestPanel } from './components/ApkManifestPanel';
+import { ApkNativeLibsPanel } from './components/ApkNativeLibsPanel';
+import { ApkOverviewPanel } from './components/ApkOverviewPanel';
+import { ApkPermissionsPanel } from './components/ApkPermissionsPanel';
+import { ApkResourcesPanel } from './components/ApkResourcesPanel';
+import { ApkSizeReportPanel } from './components/ApkSizeReportPanel';
+import { ManifestDecoderNotesPanel } from './components/ManifestDecoderNotesPanel';
+import { GlobalSearch } from './components/GlobalSearch';
+import { SecurityPanel } from './components/SecurityPanel';
+import { SettingsPanel } from './components/SettingsPanel';
+import { exportApkReportJson, exportApkReportMarkdown } from './lib/exportApkReport';
+import { exportUiSnapshotHtml } from './lib/exportUiSnapshot';
+import { formatBytes } from './lib/formatBytes';
+import { parseApk } from './lib/parseApk';
+import type { ApkReport } from './types/apkTypes';
+
+const tabs = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'manifest', label: 'Manifest' },
+  { id: 'decoder-notes', label: 'Decoder Notes' },
+  { id: 'permissions', label: 'Permissions' },
+  { id: 'components', label: 'Components' },
+  { id: 'security', label: 'Security' },
+  { id: 'resources', label: 'Resources' },
+  { id: 'files', label: 'Files' },
+  { id: 'dex', label: 'DEX' },
+  { id: 'native-libs', label: 'Native Libs' },
+  { id: 'flutter', label: 'Flutter' },
+  { id: 'certificates', label: 'Certificates' },
+  { id: 'size', label: 'Size Report' },
+  { id: 'build-brief', label: 'Build Brief' },
+  { id: 'settings', label: 'Settings' },
+];
+
+type ApkLensPageProps = {
+  /** An APK to open straight away: a desktop path, or a browser File. */
+  initial?: { path?: string; file?: File };
+};
+
+export function ApkLensPage({ initial }: ApkLensPageProps = {}) {
+  const [report, setReport] = useState<ApkReport | null>(null);
+  const [activeTab, setActiveTab] = useState('overview');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [apkPath, setApkPath] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isParsing, setIsParsing] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [jumpToFilePath, setJumpToFilePath] = useState<string | null>(null);
+  // Inside the workbench the tabs are listed in the rail under the "Android app" plate.
+  const shownTabs = tabs.filter((t) => t.id !== 'flutter' || report?.flutter);
+  const inRail = usePlateTabs('apk', shownTabs.map((t) => ({ id: t.id, label: t.label })), activeTab, setActiveTab);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key === 'f' && report) {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [report]);
+
+  useEffect(() => {
+    if (!initial || (!initial.path && !initial.file)) return;
+    let alive = true;
+    (async () => {
+      if (initial.file) { void handleFileSelected(initial.file); return; }
+      const read = await window.electron?.targetReadFile(initial.path!);
+      if (!alive || !read) return;
+      void handleFileSelected(new File([new Uint8Array(read.buffer)], read.name, { type: 'application/zip' }), read.path);
+    })();
+    return () => { alive = false; };
+    // Opened once per initial target.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initial?.path, initial?.file]);
+
+  function handleSearchNavigate(tab: string, filePath?: string) {
+    setActiveTab(tab);
+    if (filePath) setJumpToFilePath(filePath);
+  }
+
+  async function handleFileSelected(file: File, nativePath?: string) {
+    setError(null);
+    setSelectedFile(file);
+    setApkPath(nativePath ?? null);
+    setReport(null);
+
+    if (!file.name.toLowerCase().endsWith('.apk')) {
+      setError('Invalid file type. Choose a local .apk file.');
+      return;
+    }
+
+    setIsParsing(true);
+    try {
+      const parsed = await parseApk(file);
+      setReport(parsed);
+      setActiveTab('overview');
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Unable to parse this APK as a ZIP archive.');
+    } finally {
+      setIsParsing(false);
+    }
+  }
+
+  function renderActiveTab() {
+    if (activeTab === 'settings') return <SettingsPanel />;
+    if (!report) return null;
+
+    switch (activeTab) {
+      case 'manifest':       return <ApkManifestPanel report={report} />;
+      case 'permissions':    return <ApkPermissionsPanel report={report} />;
+      case 'components':     return <ApkComponentsPanel report={report} />;
+      case 'decoder-notes':  return <ManifestDecoderNotesPanel report={report} />;
+      case 'security':       return <SecurityPanel report={report} />;
+      case 'resources':      return <ApkResourcesPanel report={report} />;
+      case 'files':          return <ApkFilesPanel report={report} jumpToPath={jumpToFilePath} />;
+      case 'dex':            return <ApkDexPanel report={report} apkPath={apkPath} />;
+      case 'native-libs':    return <ApkNativeLibsPanel report={report} />;
+      case 'flutter':        return report.flutter ? <FlutterPanel app={report.flutter} /> : null;
+      case 'certificates':   return <ApkCertificatesPanel report={report} />;
+      case 'size':           return <ApkSizeReportPanel report={report} />;
+      case 'build-brief':    return <BuildBriefPanel report={report} />;
+      default:               return <ApkOverviewPanel report={report} />;
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      {searchOpen && report && (
+        <GlobalSearch
+          report={report}
+          onNavigate={handleSearchNavigate}
+          onClose={() => setSearchOpen(false)}
+        />
+      )}
+      {!(inRail && report) && <FileDropZone onFileSelected={handleFileSelected} />}
+
+      {selectedFile ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-700 bg-slate-950 p-4">
+          <div>
+            <p className="break-all text-sm font-semibold text-slate-50">{selectedFile.name}</p>
+            <p className="text-sm text-slate-400">{formatBytes(selectedFile.size)}</p>
+          </div>
+          {report ? (
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={() => exportApkReportJson(report)}>
+                Export JSON
+              </Button>
+              <Button variant="secondary" onClick={() => exportApkReportMarkdown(report)}>
+                Export Markdown
+              </Button>
+              <Button onClick={() => exportUiSnapshotHtml(report)}>
+                Export Current UI as Editable HTML Snapshot
+              </Button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
+      {error ? <ErrorPanel message={error} /> : null}
+      {isParsing ? <p className="text-sm text-slate-400">Parsing APK archive locally…</p> : null}
+
+      <div className="space-y-4">
+        {!inRail && <Tabs tabs={shownTabs} activeTab={activeTab} onChange={setActiveTab} />}
+        {report || activeTab === 'settings' ? (
+          renderActiveTab()
+        ) : (
+          <EmptyState
+            title="No APK loaded"
+            body="Open a local APK to inspect its archive structure, key folders, DEX files, native libraries, and size profile."
+          />
+        )}
+      </div>
+    </div>
+  );
+}

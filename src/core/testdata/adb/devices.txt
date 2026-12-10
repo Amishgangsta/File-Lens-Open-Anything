@@ -1,0 +1,3 @@
+List of devices attached
+TESTSERIAL01            device usb:3-1.2.4.3 product:beyond1qlteue model:SM_G973U1 device:beyond1q transport_id:6
+

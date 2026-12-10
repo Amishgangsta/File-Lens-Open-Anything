@@ -1,0 +1,17 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Rules test</title>
+<style>
+body{margin:0;font-family:Arial,sans-serif;color:#111}
+.wrap{max-width:1200px;margin:0 auto}
+nav{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:16px 24px;background:#fafafa}
+nav a{display:block;padding:8px 16px;border-radius:8px;background:#e8f0ff;color:#123;transition:background-color .2s ease-in-out}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;padding:48px 24px}
+.card{height:200px;border-radius:16px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.1);padding:16px}
+.card h3{margin:0;font-size:20px;font-weight:700}
+@keyframes up{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+.card{animation:up .6s ease-out .1s both}
+@media (max-width:900px){.cards{grid-template-columns:1fr 1fr}}
+@media (max-width:600px){.cards{grid-template-columns:1fr}nav{flex-direction:column}}
+</style></head><body><div class="wrap">
+<nav><b>Name</b><a>One</a><a>Two</a><a>Three</a></nav>
+<section class="cards"><div class="card"><h3>Card one</h3></div><div class="card"><h3>Card two</h3></div><div class="card"><h3>Card three</h3></div></section>
+</div></body></html>

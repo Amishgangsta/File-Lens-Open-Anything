@@ -41,6 +41,7 @@ See the LICENSE file.
 <p align="center"><strong><a href="docs/USER-GUIDE.md">Getting started guide</a></strong> · <a href="#download-and-install">Download</a> · <a href="docs/MANUAL.md">Full manual</a></p>
 
 <p align="center">
+  <a href="#websites-the-most-in-depth-knowledge-base-available-at-this-time">Websites</a> ·
   <a href="#flagship-metroid-prime-2-echoes--remastered-not-just-upscaled">Metroid Prime 2</a> ·
   <a href="#commercial-proof-lock-witness">Commercial proof</a> ·
   <a href="#head-to-head-benchmark">Benchmarks</a> ·
@@ -101,6 +102,46 @@ See the LICENSE file.
 </table>
 
 <p align="center"><sub>Developer-recorded benchmark and reconstruction results; details and limitations below. Tool count includes Deep Lens.</sub></p>
+
+---
+
+## Websites: the most in-depth knowledge base available at this time
+
+File Lens does not just take a picture of a website. It maps the whole site, front to back, and shows where every fact came from.
+
+### 1. Survey the whole site first
+
+Pick how deep to look, and File Lens shows everything the site has in one table, so you choose what to copy instead of guessing a page limit.
+
+| Level | What it finds | Time |
+|---|---|---|
+| **1. Quick look** | Every page from the site's own page list (sitemaps) and links, grouped into sections that share a design; languages; areas behind sign-in | under a minute |
+| **2. Standard** | Plus one example of each kind of page opened: title, size and the outside companies it loads (payments, AI, sign-in, age check, tracking) | a few minutes |
+| **3. Deep** | Plus the back end, read from the site's scripts: API calls, AI providers, models, routes and costs, plans, prices and coin packs | a few minutes |
+| **4. Everything** | Plus a design check (two pages of each group compared) and every page's buttons, tabs and switches counted | about 5 minutes |
+
+Each row of the table is a section of the site: pages, one-off or shared design, sign-in, languages, companies, size, API calls, design check and the pages the full inspection will visit. Translations are folded into their pages, not counted as new ones. The summary shows total pages, languages and the time and disk a full inspection of the ticked rows will take. Tick what you want and press **Scan these**. Surveys are saved and can be reopened.
+
+On one of our tested web sites, the survey found **4,831 pages**: about 350 in English, the rest translations, in 49 kinds of page (40 one-off pages and 9 groups sharing a design, every design checked). Level 1 took 2 seconds; level 4, with every kind of page opened and the back end read, took 4 minutes 36 seconds. A full copy needs 63 visits, not 4,831.
+
+### 2. Inspect every chosen page, and press every control
+
+Desktop and phone screenshots, exact layout measurements, every network request and answer, scripts, fonts and cookies. On every page File Lens presses each button, tab, switch and menu and records what happened (never sign-out, delete, buy or pay, and it never sends forms). You watch it live.
+
+### 3. Map the back end
+
+The **Back end** tab (and BACKEND.md) shows what runs behind the site:
+
+- its own servers, and every API call it made, grouped (tRPC, GraphQL, REST), with each answer's shape and an example (personal values hidden);
+- the outside companies it uses: payments, sign-in, age check, bot check, storage, hosting, analytics, monitoring;
+- the **AI providers and models** named in its code, with their routes, costs and whether each is switched on;
+- its **plans, prices and coin packs**, and what it is built with.
+
+On one of our tested web sites this found 45 kinds of API call in 21 groups, 5 payment companies, 16 AI models across several AI providers and the site's own servers, and every subscription plan with its sale prices. Every item names the file and the place it was found. What runs inside the company's servers, out of sight, is not visible to anyone from outside, and File Lens says so.
+
+### 4. Rebuild it, front and back
+
+The build brief carries the layout, every control's behaviour and the back-end map. The AI builder you choose (Claude Code, Codex, Grok Build, Gemini CLI, OpenCode, or any OpenRouter model) is told the original is the design, and builds a local stand-in back end with the same API calls, answers, prices and AI model list, with one setting to plug in real AI providers. The finished copy opens in your browser.
 
 ---
 
@@ -253,7 +294,7 @@ On December 2, 2026, all three platforms were tasked with reconstructing the sam
 | Elements within 4 px — mobile | 84 | **115** | 23 |
 | Total working time | 14m 34s | **12m 18s** | 2h 45m 56s |
 | Model input tokens | **3.9M** | 7.5M | 98.9M |
-| Check-and-fix rounds | 1 | 1 continuous session | 19 |
+| Check-and-correct rounds | 1 | 1 continuous session | 19 |
 | Original wording | Preserved | Preserved | Partially reworded |
 | Assets taken from original | None | Logo font file | Not recorded |
 
@@ -325,7 +366,7 @@ The overview below; every area in detail is in the [full capability list](docs/C
 
 | Domain | Supported inspection and reconstruction |
 |:--|:--|
-| Websites | Desktop/mobile browser capture, layout measurement, visible content, network requests, scripts, public source maps, cookies, trackers, security headers and mixed-content findings |
+| Websites | Whole-site survey (4 levels, every page grouped by design), back-end map (API calls and answers, outside companies, AI providers, models and costs, prices), every control pressed, desktop/mobile browser capture, layout measurement, visible content, network requests, scripts, public source maps, cookies, trackers, security headers and mixed-content findings |
 | Windows PE | EXE/DLL structure, resources, manifests, imports/exports, sections, entropy, hardening, packer indicators and Authenticode verification |
 | Linux ELF | Libraries, build ID, compiler indicators, PIE, NX, RELRO, canary and FORTIFY |
 | Native code | Function enumeration, disassembly, references, call trees and Ghidra C-like pseudocode |
@@ -341,7 +382,7 @@ The overview below; every area in detail is in the [full capability list](docs/C
 | Comparison | Changes between supported versions of files or application folders |
 | Controlled Linux execution | Optional bubblewrap and strace observation with explicit approval |
 
-For websites, reconstruction targets the visible front end; unavailable server-side code, APIs and data are not recovered and may be represented by working stand-ins.
+For websites, File Lens surveys every page, maps the back end it can see (API calls and their answers, outside companies, AI providers and models, prices) and rebuilds it as a working local stand-in. Code and data that exist only inside the company's servers are not visible from outside and are not recovered.
 
 ### X-ray: games and software preservation
 
@@ -453,6 +494,15 @@ resources/agent/filelens-agent mcp
 Static inspection reads local bytes without executing the target. Network-dependent features, including website observation and AI-assisted building, are used when requested; those features may transmit relevant data to their configured services.
 
 Linux executable observation uses optional bubblewrap/strace with explicit approval, a time limit and network disabled by default. Clean-room restrictions and forensic evidence preservation serve different purposes and are not substitutes for full containment of untrusted code.
+
+### Protective feature: your keys stay yours
+
+AI-written software is a common place for keys to be stolen: a package the AI installs, or code it writes, reads the keys on the computer and sends them away. Our team found a way to harden File Lens against this:
+
+- **Each AI builder gets only its own sign-in key.** Codex gets its OpenAI key, Grok Build its xAI key, Gemini CLI its Google key, Claude Code its Anthropic key. Every other key on your computer (cloud, payment, GitHub, database, other AI providers) is kept away from the builder and from everything it writes and installs.
+- **Picture and 3D keys never reach the AI.** File Lens's own picture tool uses them; the builder only asks it for a picture. The tool's key file is deleted the moment the tool has read it.
+- **Keys you save in the app are encrypted** with your computer's keychain, and are never shown in full. Save keys there rather than in a plain `keys.env` file, which any program you run can read.
+- **Nothing secret is in File Lens itself.** Both repositories are scanned for secrets, with GitHub push protection on.
 
 [Security policy](SECURITY.md)
 

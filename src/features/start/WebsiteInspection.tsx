@@ -23,6 +23,7 @@ import { MarkdownView } from '../../components/MarkdownView';
 import { WebsiteComparePanel } from './WebsiteComparePanel';
 import { WebsiteStandinPanel } from './WebsiteStandinPanel';
 import { WebsiteLedgerPanel } from './WebsiteLedgerPanel';
+import { WebsiteSurvey } from './WebsiteSurvey';
 
 const btn = 'rounded border border-slate-600 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-slate-800 disabled:opacity-40';
 const primary = 'rounded bg-cyan-500 px-4 py-1.5 text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-40';
@@ -66,9 +67,9 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
 
   if (!api) return null;
 
-  async function run() {
+  async function run(urls?: string[]) {
     setRunning(true); setError(null); setCapture(null); setFrame(null); setStage(null); setVisited([]); setStartedAt(Date.now());
-    const r = await api!.websiteCapture(target.path ?? target.name, maxPages, maxDepth);
+    const r = await api!.websiteCapture(target.path ?? target.name, maxPages, maxDepth, urls);
     setRunning(false); setProgress(null);
     if (!r.ok) { setError(r.error); return; }
     setCapture(r.result);
@@ -78,6 +79,7 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
 
   return (
     <Card className="p-5">
+      <WebsiteSurvey url={target.path ?? target.name} busy={running} onScan={(urls) => void run(urls)} />
       <h3 className="text-sm font-semibold text-slate-100">Full website inspection</h3>
       <p className="mt-1 max-w-3xl text-xs text-slate-400">
         Opens the site in a hidden, sandboxed browser with its own temporary cookies, visits pages on the same address,
@@ -87,7 +89,7 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
       <div className="mt-3 flex flex-wrap items-end gap-3 text-xs text-slate-300">
         <label>Pages (max 50)<input type="number" min={1} max={50} value={maxPages} disabled={running} onChange={(e) => setMaxPages(Number(e.target.value))} className="ml-2 w-16 rounded border border-slate-600 bg-slate-900 px-2 py-1" /></label>
         <label>Link depth<input type="number" min={0} max={5} value={maxDepth} disabled={running} onChange={(e) => setMaxDepth(Number(e.target.value))} className="ml-2 w-14 rounded border border-slate-600 bg-slate-900 px-2 py-1" /></label>
-        <button className={primary} onClick={run} disabled={running}>{running ? 'Inspecting…' : capture ? 'Inspect again' : 'Run full inspection'}</button>
+        <button className={primary} onClick={() => void run()} disabled={running}>{running ? 'Inspecting…' : capture ? 'Inspect again' : 'Run full inspection'}</button>
         {capture && <button className={btn} onClick={() => window.electron?.builderOpenFolder(capture.folder)}>Open capture folder</button>}
       </div>
       {running && (

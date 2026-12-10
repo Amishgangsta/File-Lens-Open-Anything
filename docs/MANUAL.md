@@ -63,6 +63,7 @@ File Lens first reads only the start of a file (64 KB) and its fingerprint, then
 2. Choose how many **Pages** and how deep (**Link depth**) to go, then **Run full inspection**.
    - **Watch it live**: while it runs you see the page as File Lens's hidden browser draws it (desktop and phone size), the step it is on, a clock, and every page with a tick when done.
    - **It presses every control**: on each page File Lens presses each button, tab, switch, menu and folding section, one at a time, and writes down what happened (what opened, what changed, where it went), putting the page back after each. It never presses sign-out, delete, buy or pay, and never sends forms. The results go into the Build Brief ("What each control did when pressed") so the copy works the same.
+   - **Survey first** (top of the website screen): four levels. 1 Quick look reads robots.txt, every sitemap and the home page links and groups the pages into one-off pages and groups sharing a design (translations fold into their pages; sections that exist only in translations are marked and left unticked; areas that probably need sign-in are marked and left unticked). 2 Standard opens one example of each kind of page (title, size, outside companies). 3 Deep reads the scripts those pages loaded and maps the back end. 4 Everything opens a second example of each group to check the design is shared (if not, more examples are ticked) and counts each page's controls. The table's ticked rows go to the full inspection with **Scan these**, which visits exactly those pages. Saved as survey.json and SURVEY.md under website-surveys.
    - **It maps the back end** (the **Back end** tab and BACKEND.md): the site's own servers; every API call it made, grouped (tRPC, GraphQL, REST), with each answer's shape and an example (personal values hidden); the outside companies it uses (payments, sign-in, age check, bot check, storage, hosting, analytics, monitoring); the AI providers, models, routes and costs named in its scripts; and its plans, prices and coin packs. Every item names the file and place it came from. The Build Brief carries it, and the builder makes a local stand-in server with the same calls, answers, prices and AI model list (one provider setting for real keys). For an older scan: `filelens backend <capture>`.
 3. The plate fills with tabs:
    - **How it's put together** — pages, sections, reusable parts, layout rules, interactions, services, build order.
@@ -92,12 +93,12 @@ On a website's **Build Brief** tab:
    - **Build progress** shows the builder's plan with ticks, the time so far, and the copy running live next to the original.
    - **Original on top** — lay the original over the live copy: **Overlay** (with a see-through slider) or **Difference** (matching parts turn black). **Wide view** gives the comparison the whole width.
 2. **Check a build** — builds the copy, opens it in a hidden browser and measures it exactly like the original. The result (LAYOUT-DIFF.md in the build folder) has, per page:
-   - **Text, line by line** — every line that is missing, extra, broken differently, out of place or in the wrong type, with the exact fix.
+   - **Text, line by line** — every line that is missing, extra, wrapped differently, out of place or in the wrong type, with the exact correction.
    - **Pixels** (pictures hidden on both) — the share of pixels that differ and the worst regions, each with a side-by-side picture.
-   - **Boxes** — elements out of place and the fix ("move 12px up").
+   - **Boxes** — elements out of place and the correction ("move 12px up").
    - **Movement** — carousels that move differently from the original's.
    - The page's result is the lowest of these.
-3. **Match the original** — check, fix, check again in rounds. It stops at your target, when a round no longer improves things, or at the round limit. A round that makes the copy worse is undone. Time and tokens are shown for every round (MATCH-ROUNDS.md).
+3. **Match the original** — check, correct, check again in rounds. It stops at your target, when a round no longer improves things, or at the round limit. A round that makes the copy worse is undone. Time and tokens are shown for every round (MATCH-ROUNDS.md).
 
 Build targets (the **Build** list): web app (React), iPhone and Mac (SwiftUI), **Godot 4**, **Unity**, **Unreal Engine 5** and **Rust**. File Lens finds each engine on this computer (Tools & helpers lists them); when one is found the builder builds and checks the project with it, and when it is missing the panel says how to get it and the builder still writes the whole project.
 

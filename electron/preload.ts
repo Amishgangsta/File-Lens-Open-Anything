@@ -74,7 +74,11 @@ contextBridge.exposeInMainWorld('electron', {
   pathForFile: (file: File) => { try { return webUtils.getPathForFile(file) || null; } catch { return null; } },
 
   // Website inspection
-  websiteCapture: (url: string, maxPages: number, maxDepth: number) => ipcRenderer.invoke('website:capture', url, maxPages, maxDepth),
+  websiteCapture: (url: string, maxPages: number, maxDepth: number, urls?: string[]) => ipcRenderer.invoke('website:capture', url, maxPages, maxDepth, urls),
+  surveyRun: (url: string, level: number) => ipcRenderer.invoke('survey:run', url, level),
+  surveyList: () => ipcRenderer.invoke('survey:list'),
+  surveyLoad: (folder: string) => ipcRenderer.invoke('survey:load', folder),
+  onSurveyProgress: (cb: (p: { stage: string; done: number; total: number }) => void) => { const h = (_e: unknown, p: { stage: string; done: number; total: number }) => cb(p); ipcRenderer.on('survey:progress', h); return () => { ipcRenderer.removeListener('survey:progress', h); }; },
   websiteCaptures: () => ipcRenderer.invoke('website:captures'),
   websiteCompare: (a: string, b: string, tolerance?: number) => ipcRenderer.invoke('website:compare', a, b, tolerance),
   ledgerForCapture: (folder: string) => ipcRenderer.invoke('ledger:forCapture', folder),

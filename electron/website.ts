@@ -37,7 +37,8 @@ import {
 } from '../src/core/website';
 
 /** clean: Clean room — the site's scripts are not downloaded or read (no script contents, secrets scan or source maps). */
-export type CaptureOptions = { url: string; maxPages: number; maxDepth: number; outRoot: string; clean?: boolean };
+/** urls: visit exactly these pages (from a survey) instead of following links. */
+export type CaptureOptions = { url: string; maxPages: number; maxDepth: number; outRoot: string; clean?: boolean; urls?: string[] };
 export type CaptureProgress = { stage: string; page?: string; done: number; total: number };
 /** A picture of the page as the hidden browser draws it, for watching the inspection live. */
 export type CaptureFrame = { page: string; view: 'desktop' | 'phone'; data: string };
@@ -256,8 +257,11 @@ export async function captureWebsite(opts: CaptureOptions, onProgress: (p: Captu
   const scripts = new Map<string, CapturedScript>();
   let scriptBytes = 0;
   let networkFile: WebsiteCapture['network'];
-  const queue: Array<{ url: string; depth: number }> = [{ url: startUrl, depth: 0 }];
-  const seen = new Set<string>([startUrl]);
+  // From a survey: exactly the chosen pages, links not followed (depth already at the limit).
+  const listed = opts.urls?.length ? [...new Set(opts.urls)] : undefined;
+  if (listed) { opts = { ...opts, maxPages: listed.length }; }
+  const queue: Array<{ url: string; depth: number }> = listed ? listed.map((u) => ({ url: u, depth: opts.maxDepth })) : [{ url: startUrl, depth: 0 }];
+  const seen = new Set<string>(listed ?? [startUrl]);
 
   async function shoot(view: 'desktop' | 'phone', index: number, scrollHeight: number, watchedRows?: MovingRow[] | null): Promise<CapturedPage['screenshots'][number]> {
     const size = view === 'desktop' ? DESKTOP : PHONE;

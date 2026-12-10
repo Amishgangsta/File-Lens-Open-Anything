@@ -43,6 +43,7 @@ import type { IqFormat } from '../src/core/iq';
 import { compareWalkthroughs, desktopPictures, listDesktopApps, listWalkthroughs, loadWalkthrough, parseUiSteps, readDesktopUi, recordWalkthrough } from '../agent/desktopUi';
 import type { Compression } from '../src/core/kernelImage';
 import { basename, join, dirname, isAbsolute, resolve, sep } from 'path';
+import { listSurveys, loadSurvey, runSurvey } from './survey';
 import { fileURLToPath } from 'url';
 import { readSettings, writeSettings, assetKeyStatus, setAssetKey, assetKeys, setExtraKey, extraKey } from './settings.js';
 import { aiChoice, aiModels, aiModelSet, extraSlot, settingsSet } from '../agent/settingsStore';
@@ -728,7 +729,21 @@ ipcMain.handle('standin:open', async (_e, id: string) => {
 ipcMain.handle('standin:show', async (_e, id: string) => { try { const [s] = showStandins({ id: String(id), limit: 300 }); return { ok: true, result: { ...s, blocked: standinWindows.get(s.id)?.blocked ?? [] } }; } catch (err) { return fail(err); } });
 ipcMain.handle('standin:stop', async (_e, id: string) => { try { const w = standinWindows.get(String(id)); if (w?.win && !w.win.isDestroyed()) w.win.close(); standinWindows.delete(String(id)); return { ok: true, result: await stopStandins(String(id)) }; } catch (err) { return fail(err); } });
 app.on('will-quit', () => { void stopStandins().catch(() => undefined); });
-ipcMain.handle('website:capture', async (e, url: string, maxPages: number, maxDepth: number) => {
+const surveyRoot = () => join(app.getPath('userData'), 'website-surveys');
+let surveyRunning = false;
+ipcMain.handle('survey:run', async (e, url: string, level: number) => {
+  if (surveyRunning) return { ok: false, error: 'A survey is already running.' };
+  surveyRunning = true; const sender = e.sender;
+  try {
+    const lv = Math.max(1, Math.min(4, Math.round(Number(level) || 1))) as 1 | 2 | 3 | 4;
+    return { ok: true, result: await runSurvey(normaliseUrl(String(url ?? '')), lv, surveyRoot(), (p) => { if (!sender.isDestroyed()) sender.send('survey:progress', p); }) };
+  } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) }; } finally { surveyRunning = false; }
+});
+ipcMain.handle('survey:list', async () => { try { return { ok: true, result: listSurveys(surveyRoot()) }; } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) }; } });
+ipcMain.handle('survey:load', async (_e, folder: string) => {
+  try { const f = resolve(String(folder)); if (!f.startsWith(surveyRoot() + sep)) throw new Error('Not a saved survey.'); return { ok: true, result: loadSurvey(f) }; } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) }; }
+});
+ipcMain.handle('website:capture', async (e, url: string, maxPages: number, maxDepth: number, urls?: string[]) => {
   if (websiteCaptureRunning) return { ok: false, error: 'A website inspection is already running.' };
   websiteCaptureRunning = true;
   const sender = e.sender;
@@ -739,6 +754,7 @@ ipcMain.handle('website:capture', async (e, url: string, maxPages: number, maxDe
       maxDepth: Math.max(0, Math.min(5, Number(maxDepth) || 2)),
       outRoot: join(app.getPath('userData'), 'website-captures'),
       clean: readMode() === 'clean',
+      urls: Array.isArray(urls) ? urls.filter((u) => typeof u === 'string' && /^https?:\/\//.test(u)).slice(0, 300) : undefined,
     }, (p) => { if (!sender.isDestroyed()) sender.send('website:progress', p); }, (f) => { if (!sender.isDestroyed()) sender.send('website:frame', f); });
     return { ok: true, result: capture };
   } catch (err) {

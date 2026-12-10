@@ -1,0 +1,43 @@
+# Builds File Lens for macOS (Apple silicon and Intel) on GitHub's macOS machines.
+# Started by hand only (Actions → "Build for macOS" → Run workflow): macOS minutes count 10x
+# on private repositories. The app is not signed or notarized; on first launch macOS asks the
+# person to confirm (right-click → Open).
+name: Build for macOS
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to build
+        required: false
+        default: dev
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-14
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Build the app and the agent, then package
+        run: npm run dist:mac
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Check the agent runs with the app's own Node
+        run: |
+          app="$(ls -d release/mac-arm64/*.app | head -1)"
+          "$app/Contents/Resources/agent/filelens-agent" --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: file-lens-macos
+          path: |
+            release/*.dmg
+            release/*.zip
+          retention-days: 14

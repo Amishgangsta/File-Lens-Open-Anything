@@ -1,0 +1,38 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// Free to use, copy, change and share, including commercially,
+// as long as this copyright notice and the MIT license are kept.
+// See the LICENSE file.
+// ============================================================
+/** Entry point: `filelens mcp` runs the MCP server, `filelens mcp-assets --project <dir>` the builder's
+ * generation server; anything else is the command line. */
+if (process.argv[2] === 'mcp') {
+  const { serve, listOnlyEssentials } = await import('./mcp');
+  if (process.argv.includes('--essentials') || process.env.FILELENS_TOOLSETS === 'essentials') listOnlyEssentials();
+  serve();
+} else if (process.argv[2] === 'mcp-assets') {
+  const { serve } = await import('./mcp');
+  const { assetTools } = await import('./assetTools');
+  const arg = (k: string) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : undefined; };
+  const projectDir = arg('project');
+  if (!projectDir) { process.stderr.write('mcp-assets needs --project <build folder>\n'); process.exit(2); }
+  const { resolve } = await import('node:path');
+  serve(assetTools({
+    projectDir: resolve(projectDir), avoidNames: (arg('avoid') ?? '').split('|').filter(Boolean),
+    imageProvider: arg('image-provider') as 'fal' | 'openai' | undefined, modelProvider: arg('model-provider') as 'fal' | 'meshy' | undefined,
+  }), { name: 'filelens_assets', title: 'File Lens assets', instructions: 'Makes original pictures (PNG) and 3D models (GLB) for the app being built, within a spending limit. Use them only where a picture or model makes the app better; prefer CSS, SVG or code-drawn shapes for simple things. Check asset_budget first.' });
+} else if (process.argv[2] === 'deep') {
+  // Deep Lens (the Deep Lens tab's forensic cases) from the command line: filelens deep <command> …
+  process.argv.splice(2, 1);
+  await import('../electron/deeplens/cli');
+} else {
+  const { main } = await import('./cli');
+  process.exitCode = await main(process.argv.slice(2));
+}
+export {};

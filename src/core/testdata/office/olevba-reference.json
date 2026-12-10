@@ -1,0 +1,58 @@
+{
+ "sample_with_vba.ppt": {
+  "modules": [
+   {
+    "name": "Module1.bas",
+    "code": "Attribute VB_Name = \"Module1\"\r\nSub Action_Click()\r\n  MsgBox \"The action button clicked!\"\r\nEnd Sub\r\n\r\n"
+   }
+  ],
+  "xlm_formulas": []
+ },
+ "oleform-PR314.docm": {
+  "modules": [
+   {
+    "name": "ThisDocument.cls",
+    "code": "Attribute VB_Name = \"ThisDocument\"\r\nAttribute VB_Base = \"1Normal.ThisDocument\"\r\nAttribute VB_GlobalNameSpace = False\r\nAttribute VB_Creatable = False\r\nAttribute VB_PredeclaredId = True\r\nAttribute VB_Exposed = True\r\nAttribute VB_TemplateDerived = True\r\nAttribute VB_Customizable = True\r\n"
+   },
+   {
+    "name": "UserFormTEST1.frm",
+    "code": "Attribute VB_Name = \"UserFormTEST1\"\r\nAttribute VB_Base = \"0{6CAEBC20-86AE-4E71-A812-637257AB66FA}{132E3DFC-465C-4AE7-A290-A8F0BC8F030B}\"\r\nAttribute VB_GlobalNameSpace = False\r\nAttribute VB_Creatable = False\r\nAttribute VB_PredeclaredId = True\r\nAttribute VB_Exposed = False\r\nAttribute VB_TemplateDerived = False\r\nAttribute VB_Customizable = False\r\n\r\nPrivate Sub Frame1_Click()\r\n\r\nEnd Sub\r\n\r\nPrivate Sub ListBox1_Click()\r\n\r\nEnd Sub\r\n\r\nPrivate Sub TabStrip1_Change()\r\n\r\nEnd Sub\r\n\r\nPrivate Sub TextBox2_Change()\r\n\r\nEnd Sub\r\n"
+   },
+   {
+    "name": "UserFormTest2.frm",
+    "code": "Attribute VB_Name = \"UserFormTest2\"\r\nAttribute VB_Base = \"0{47A6EE23-2886-46EA-9454-DAFEC4CDB333}{4C37527B-A53F-46AD-9041-856BD6D74A39}\"\r\nAttribute VB_GlobalNameSpace = False\r\nAttribute VB_Creatable = False\r\nAttribute VB_PredeclaredId = True\r\nAttribute VB_Exposed = False\r\nAttribute VB_TemplateDerived = False\r\nAttribute VB_Customizable = False\r\n\r\nPrivate Sub UserForm_Click()\r\n\r\nEnd Sub\r\n"
+   },
+   {
+    "name": "NewMacros.bas",
+    "code": "Attribute VB_Name = \"NewMacros\"\r\nSub a()\r\n'\r\n' a Macro\r\n'\r\n'\r\n\r\nEnd Sub\r\n"
+   }
+  ],
+  "xlm_formulas": []
+ },
+ "excel4_sample_macro_excel5_format.xls": {
+  "modules": [],
+  "xlm_formulas": [
+   [
+    "A1",
+    "<ERROR>"
+   ],
+   [
+    "A2",
+    "HALT()"
+   ]
+  ]
+ },
+ "excel4_sample_macro.xls": {
+  "modules": [],
+  "xlm_formulas": [
+   [
+    "A1",
+    "ALERT(\"This is a sample Excel 4 macro\")"
+   ],
+   [
+    "A2",
+    "HALT()"
+   ]
+  ]
+ }
+}

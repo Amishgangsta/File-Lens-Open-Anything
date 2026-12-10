@@ -1,0 +1,17 @@
+node_modules/
+dist/
+dist-electron/
+dist-agent/
+release/
+release
+.vite/
+*.log
+*.pid
+*.tsbuildinfo
+node_modules/.tmp/
+vendor/
+electron/frida/trace.bundle.js
+scripts/frida-selftest/probe.bundle.js
+
+# Private notes live in the private notes repo (Amishgangsta/notes)
+/CLAUDE.md

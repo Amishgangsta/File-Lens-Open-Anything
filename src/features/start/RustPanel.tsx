@@ -1,0 +1,39 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// Free to use, copy, change and share, including commercially,
+// as long as this copyright notice and the MIT license are kept.
+// See the LICENSE file.
+// ============================================================
+import type { RustReport } from '../../core/rust';
+
+/** The Rust tab on Windows and Linux program screens: compiler, crates with versions, own code. */
+export function RustPanel({ r }: { r: RustReport }) {
+  return (
+    <div className="mt-3 space-y-3 text-xs text-slate-300">
+      <p>Compiler: <span className="font-mono text-slate-100">rustc {r.rustcVersion ?? 'version not recorded'}</span>{r.rustcCommits.length > 0 && <span className="font-mono text-slate-500"> · commit {r.rustcCommits.join(', ')}</span>} · symbols {r.symbols.v0.toLocaleString()} v0, {r.symbols.legacy.toLocaleString()} legacy</p>
+      {r.auditable && (
+        <div className="rounded border border-slate-700/60 p-3">
+          <p className="font-semibold text-slate-200">Dependency list embedded by cargo-auditable ({r.auditable.packages.length} packages)</p>
+          <ul className="mt-1 max-h-64 overflow-y-auto font-mono text-[11px]">{r.auditable.packages.map((p, i) => <li key={i}>{p.name} {p.version} <span className="text-slate-500">({p.kind}, {p.source}{p.root ? ', the program itself' : ''})</span></li>)}</ul>
+        </div>
+      )}
+      <div className="grid gap-3 md:grid-cols-2">
+        <div className="rounded border border-slate-700/60 p-3">
+          <p className="font-semibold text-slate-200">Crates from build paths ({r.crates.length})</p>
+          <ul className="mt-1 max-h-72 overflow-y-auto font-mono text-[11px]">{r.crates.map((c, i) => <li key={i}>{c.name} {c.version} <span className="text-slate-500">({c.source})</span></li>)}</ul>
+        </div>
+        <div className="rounded border border-slate-700/60 p-3">
+          <p className="font-semibold text-slate-200">The program's own code: {r.workspaceCrates.length ? `crates ${r.workspaceCrates.join(', ')}` : 'no workspace crates named'}, {r.ownSourceFiles.length} source files</p>
+          <ul className="mt-1 max-h-72 overflow-y-auto break-all font-mono text-[11px] text-slate-400">{r.ownSourceFiles.map((f, i) => <li key={i}>{f}</li>)}</ul>
+        </div>
+      </div>
+      {r.notes.map((n, i) => <p key={i} className="text-slate-500">{n}</p>)}
+    </div>
+  );
+}

@@ -313,7 +313,7 @@ Desktop viewport: 1366 × 900; mobile viewport: 390 × 844. Layout closeness is 
 
 The desktop clean-room guard restricts registered internal inspection actions; it is not an operating-system sandbox for an independent coding agent. Use authorized targets and appropriate agent permissions.
 
-[Full workbench manual](docs/MANUAL.md)
+[Full workbench manual](docs/MANUAL.md) · [Clean-room guard implementation](electron/readMode.ts)
 
 ---
 
@@ -436,12 +436,13 @@ File Lens combines a visual desktop workbench with a command-line interface and 
 An MCP-capable agent can be configured to call the available inspection tools; native builder integration and live testing of other agent backends are separate questions. Desktop-only functionality is not necessarily exposed through MCP.
 
 ```bash
+# From the source: npm install && npm run agent:build, then node dist-agent/filelens.mjs help
 # From an installed copy (Linux; on Windows use filelens-agent.cmd)
 resources/agent/filelens-agent help
 resources/agent/filelens-agent mcp
 ```
 
-[Full capability list](docs/CAPABILITIES.md) · [Manual](docs/MANUAL.md)
+[Agent tool inventory](agent/tools.ts) · [Full capability list](docs/CAPABILITIES.md) · [Manual](docs/MANUAL.md)
 
 ---
 
@@ -487,6 +488,38 @@ Get File Lens 0.2.0 from the **[Releases page](https://github.com/Amishgangsta/F
 JADX and the Ghidra script are bundled. The command-line agent ships inside every install at `resources/agent/` and runs on File Lens's own Node, so Node.js is not needed: `resources/agent/filelens-agent help` (Linux) or `resources\agent\filelens-agent.cmd help` (Windows); `... mcp` serves the MCP tools. Optional helpers stay separate installs and are found on the PATH: rizin (code view), Ghidra (C code), ILSpy `ilspycmd` (.NET source), Java + Vineflower (Java source), bubblewrap + strace (Linux sandbox).
 
 Found a problem, especially on Windows or Mac? Please [open an issue](https://github.com/Amishgangsta/File-Lens-Open-Anything/issues).
+
+---
+
+## Build from source
+
+**Prerequisites:** Node.js 20+, npm
+
+```bash
+npm install
+npm run dist:linux     # release/File Lens-0.2.0.AppImage and filelens_0.2.0_amd64.deb
+npm run dist:win       # release/File Lens Setup 0.2.0.exe (works on Linux too)
+```
+
+JADX is downloaded automatically by the pre-build script if not already present in `vendor/jadx/`. `npm run electron:build` only builds the app and the agent, without packaging.
+
+Building the Windows installer on Linux needs only 64-bit Wine (`apt install --no-install-recommends wine64 wine`): `scripts/after-pack.cjs` sets the program's icon and version details with resedit, and `scripts/build-windows.cjs` has electron-builder extract the NSIS uninstaller with its own JavaScript reader instead of running it under 32-bit Wine.
+
+**Development mode**
+
+```powershell
+npm run electron:dev
+```
+
+Launches the Electron shell with Vite HMR. The renderer hot-reloads on file changes; the main process requires a restart.
+
+**Other commands**
+
+```powershell
+npm run typecheck      # TypeScript type check, no emit
+npm test               # Vitest unit tests
+npm run lint           # ESLint
+```
 
 ---
 

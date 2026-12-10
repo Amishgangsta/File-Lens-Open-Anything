@@ -1,3 +1,15 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// Free to use, copy, change and share, including commercially,
+// as long as this copyright notice and the MIT license are kept.
+// See the LICENSE file.
+// ============================================================
 /**
  * Bounded fix rounds: check the copy against the original, then improve it a few times. Stops as
  * soon as it is close enough, when a round no longer helps, or at the round limit — so a better copy
@@ -141,7 +153,7 @@ export function restoreApp(projectDir: string): void {
 export function roundsMarkdown(r: MatchRoundsResult): string {
   const mins = (ms: number) => `${Math.floor(ms / 60000)}m ${Math.round((ms % 60000) / 1000)}s`;
   const k = (n: number) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n));
-  const out = ['# Matching rounds', '', `- Closeness: ${r.start ?? '?'}% → ${r.final ?? '?'}% (target ${r.limits.target}%, at most ${r.limits.maxRounds} rounds)`,
+  const out = ['# Matching rounds', '', `- Layout accuracy: ${r.start ?? '?'}% → ${r.final ?? '?'}% (target ${r.limits.target}%, at most ${r.limits.maxRounds} rounds)`,
     `- Stopped because: ${r.stoppedBecause}`, `- Time: ${mins(r.totalMs)}; tokens: ${k(r.inputTokens)} in, ${k(r.outputTokens)} out${r.costUsd ? `; about $${r.costUsd}` : ''}`, '',
     '| Round | Before | After | Kept | Builder time | Check time | Tokens in | Tokens out | Note |', '|---|---|---|---|---|---|---|---|---|'];
   for (const x of r.rounds) out.push(`| ${x.round} | ${x.before}% | ${x.after ?? '—'}${x.after !== null ? '%' : ''} | ${x.kept ? 'yes' : 'no'} | ${mins(x.durationMs)} | ${mins(x.checkMs)} | ${k(x.inputTokens)} | ${k(x.outputTokens)} | ${x.note} |`);

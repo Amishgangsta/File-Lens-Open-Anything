@@ -1,3 +1,15 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// Free to use, copy, change and share, including commercially,
+// as long as this copyright notice and the MIT license are kept.
+// See the LICENSE file.
+// ============================================================
 /**
  * Element-by-element comparison of two measured layouts (the original page and a rebuilt screen
  * at the same viewport width): which boxes moved, changed size, font, colour or corners, and
@@ -139,7 +151,7 @@ export function compareLayouts(original: LayoutSpec, copy: LayoutSpec, tolerance
 
 /** The differences as Markdown instructions for the builder (and for people). */
 export function differencesMarkdown(title: string, c: LayoutComparison, limit = 60): string {
-  const lines = [`### Boxes (position, size and style of every element)`, '', `${c.within} of ${c.compared} measured elements are in place (position and size within ${c.tolerance}px): ${c.score}%. ${c.styleDifferences} of those differ in style (font, colour or corners). Closeness ${c.closeness}% (100% = every element in place). ${c.differences.length} differ, ${c.extra.length} extra in the copy.`, ''];
+  const lines = [`### Boxes (position, size and style of every element)`, '', `${c.within} of ${c.compared} measured elements are in place (position and size within ${c.tolerance}px): ${c.score}%. ${c.styleDifferences} of those differ in style (font, color, or corners). Layout accuracy ${c.closeness}% (100% = every element in place). ${c.differences.length} differ, ${c.extra.length} extra in the copy.`, ''];
   void title;
   if (c.differences.length) {
     lines.push('| # | Element | Original (x, y, w×h) | Copy | Fix |', '|---|---|---|---|---|');

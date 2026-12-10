@@ -154,4 +154,9 @@ describe('rebuilding websites and programs', () => {
     expect(readFileSync(join(project, 'reference', 'evil_name.png'), 'utf8')).toBe('png');
     rmSync(dir, { recursive: true, force: true });
   });
+  it('tells the builder when permission was given', () => {
+    const base = { projectDir: '/tmp/x', appName: 'A', stack: 'web' as const, briefMarkdown: '' };
+    expect(builderPrompt({ ...base, permission: true })).toContain('Permission given');
+    expect(builderPrompt(base)).not.toContain('Permission given');
+  });
 });

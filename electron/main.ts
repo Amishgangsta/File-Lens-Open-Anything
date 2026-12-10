@@ -420,6 +420,7 @@ ipcMain.handle('builder:start', (e, req: BuildRequest) => {
       stack: req.stack,
       fidelity: req.fidelity === 'own' ? 'own' : 'close',
       cleanRoom: readMode() === 'clean',
+      permission: req.permission === true,
       refine: req.refine === true,
       briefMarkdown: req.briefMarkdown,
       notes: typeof req.notes === 'string' ? req.notes.slice(0, 2000) : undefined,
@@ -950,7 +951,7 @@ ipcMain.handle('rebuild:matchRounds', async (e, projectDir: string, limits: Part
         try {
           runningBuild = startBuild({
             projectDir, refine: true, appName: String(saved.appName ?? 'App'), stack: (['apple', 'rust', 'godot', 'unity', 'unreal'] as const).find((x) => x === saved.stack) ?? 'web',
-            fidelity: saved.fidelity === 'own' ? 'own' : 'close', cleanRoom: readMode() === 'clean', briefMarkdown: '', sourceKind: saved.sourceKind,
+            fidelity: saved.fidelity === 'own' ? 'own' : 'close', cleanRoom: readMode() === 'clean', permission: saved.permission === true, briefMarkdown: '', sourceKind: saved.sourceKind,
             ai: buildChoice(saved.ai, saved.model), extra: extraSlot(extraKey()),
           }, (ev) => {
             send('builder:event', ev);

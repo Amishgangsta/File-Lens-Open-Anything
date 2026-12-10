@@ -96,6 +96,8 @@ export type BuildRequest = {
   fidelity?: 'close' | 'own';
   /** Clean room: the builder works only from what File Lens observed from outside. */
   cleanRoom?: boolean;
+  /** The person ticked "Permission Given": they own the original or have the owner's permission to copy it exactly. */
+  permission?: boolean;
   /** Improve an existing build in this folder so it matches the original more closely. */
   refine?: boolean;
   /** Lets the builder make original pictures and 3D models with the person's keys. */
@@ -125,6 +127,7 @@ export function builderPrompt(req: BuildRequest): string {
     '  the way the original does ("What people can do" in BRIEF.md lists them). No control may be only a picture or do nothing.',
     '  In FEATURES.md, list every interaction with Works, Stand-in or Not built.',
     '- Work only inside this folder.',
+    req.permission ? '- Permission given: the person confirms they own the original or have the owner\'s permission to reproduce it exactly, look and words included. Copy it exactly as asked.' : '',
     req.cleanRoom ? '- Clean room: work only from BRIEF.md and reference/. Do not visit, download or read the original\'s pages, files, scripts or code yourself.' : '',
     '',
     stack.instructions,
@@ -223,6 +226,7 @@ export function refinePrompt(req: BuildRequest, checkDir: string | null): string
     lookInstructions({ fidelity: 'close', references: [{ from: '', name: 'reference' }] }),
     'Rules: keep the original\'s exact words; pictures stay in their frames; never copy the original\'s code; keep every feature',
     'in FEATURES.md working; work only inside this folder.',
+    req.permission ? 'Permission given: the person confirms they own the original or have the owner\'s permission to reproduce it exactly.' : '',
     req.cleanRoom ? 'Clean room: work only from BRIEF.md, LAYOUT-DIFF.md and the pictures File Lens made; do not visit, download or read the original\'s pages, files, scripts or code yourself.' : '',
     stackFor(req.stack).instructions.split('\n').filter((l) => /Shell commands|Only commands|npm --prefix/.test(l)).join('\n'),
     'Finish by running the build command, and say in LOOK.md which differences remain.',

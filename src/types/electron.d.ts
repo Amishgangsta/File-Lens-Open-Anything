@@ -76,6 +76,8 @@ interface BuilderStartRequest {
   fidelity?: 'close' | 'own';
   /** Improve the build already in projectDir so it matches the original more closely. */
   refine?: boolean;
+  /** "Permission Given": the person owns the original or has the owner's permission to copy it exactly. */
+  permission?: boolean;
   /** Pictures and 3D models with the person's saved provider keys. */
   assets?: { avoidNames: string[] };
   /** This build only: which AI builds it (default: the one chosen in the AI settings). */

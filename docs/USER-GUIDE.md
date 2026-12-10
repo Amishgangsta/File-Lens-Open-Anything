@@ -5,6 +5,7 @@ ORIGINAL SOFTWARE
 Creator: Randy Vickers
 Software Architect: Randy Vickers
 Copyright (c) 2026 Randy Vickers
+
 License: MIT
 Free to use, copy, change and share, including commercially,
 as long as this copyright notice and the MIT license are kept.

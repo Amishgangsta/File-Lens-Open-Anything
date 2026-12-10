@@ -121,7 +121,7 @@ export function launchFor(choice: AiChoice, job: AiJob, extra?: ExtraSlot): Laun
         // a build installs its packages (npm), so the workspace sandbox may use the network
         ...(job.mode === 'build' ? ['-c', 'sandbox_workspace_write.network_access=true'] : [])];
       if (model) args.push('-m', model);
-      for (const [n, s] of Object.entries(mcp)) args.push('-c', `mcp_servers.${n}.command=${toml(s.command)}`, '-c', `mcp_servers.${n}.args=${toml(s.args)}`, ...(s.env && Object.keys(s.env).length ? ['-c', `mcp_servers.${n}.env=${toml(s.env)}`] : []));
+      for (const [n, s] of Object.entries(mcp)) args.push('-c', `mcp_servers.${n}.command=${toml(s.command)}`, '-c', `mcp_servers.${n}.args=${toml(s.args)}`, '-c', `mcp_servers.${n}.default_tools_approval_mode="approve"`, ...(s.env && Object.keys(s.env).length ? ['-c', `mcp_servers.${n}.env=${toml(s.env)}`] : []));
       for (const i of job.images ?? []) args.push('-i', i);
       args.push('--', job.prompt);
       return { command: 'codex', args, env: {}, files: {} };

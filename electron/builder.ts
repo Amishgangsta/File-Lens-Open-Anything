@@ -361,8 +361,11 @@ export function startBuild(
     cwd: req.projectDir, prompt, mode: 'build',
     claudeArgs: builderArgs(req, prompt),
     mcp: req.assets ? { filelens_assets: req.assets.server } : undefined,
-  }, emit, { extra: req.extra, command });
+  }, emit, { extra: req.extra, command, seal: { writable: req.assets?.server.env.FILELENS_KEYS_FILE ? [dirname(req.assets.server.env.FILELENS_KEYS_FILE)] : [] } });
   emit({ type: 'started', projectDir: req.projectDir, pid: run.child.pid });
+  emit({ type: 'activity', text: run.sealed
+    ? 'Key protection: the builder is sealed off. It sees only this project, its own sign-in and the programming tools; your other keys, SSH, logins, keychain and files are not there to read.'
+    : 'Key protection: only this builder\'s own sign-in key is passed to it. (Sealing it off from your files needs Linux with bubblewrap.)' });
   void run.done.then((end) => {
     if (end.code !== 0 && end.stderr) emit({ type: 'error', message: end.stderr.split('\n').slice(-5).join('\n') });
     emit({ type: 'exit', code: end.code, signal: end.signal });

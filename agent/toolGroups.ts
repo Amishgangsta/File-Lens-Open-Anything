@@ -28,7 +28,7 @@ export const GROUPS: Group[] = [
   { id: 'firmware', title: 'Firmware and Linux internals', about: 'Firmware regions and extraction, device trees, kernels and modules, BPF.', match: /^filelens_(firmware_\w+|uefi_\w+|esp_nvs|inspect_devicetree|inspect_kernel\w*|inspect_bpf)$/ },
   { id: 'other', title: 'Set aside for now', about: 'NTFS, logic analyser, radio, AI model files, GPU code, contracts, Erlang.', match: /^filelens_(inspect_ntfs|ntfs_\w+|inspect_logic|logic_\w+|inspect_radio|radio_\w+|inspect_model|inspect_gpu|inspect_evm|inspect_beam)$/ },
   { id: 'assets', title: 'Making pictures and 3D models', about: 'Generate images and 3D models for a build, within a budget.', match: /^filelens_(generate_\w+|asset_\w+)$/ },
-  { id: 'play', title: 'Playing games (Game Enhancement)', about: 'Your games in Dolphin and RetroArch, enhanced or original: list, picture levels, what starting does, play, close.', match: /^filelens_game(s|_\w+)$/ },
+  { id: 'play', title: 'Playing games (Game Enhancement)', about: 'Your games in Dolphin and RetroArch, enhanced or original: list, rendering quality settings, what starting does, play, close.', match: /^filelens_game(s|_\w+)$/ },
   { id: 'deeplens', title: 'Deep Lens (forensics)', about: 'Cases, read-only copies, custody log, drives, deleted files, hidden data, malware leads.', match: /^deeplens_/ },
 ];
 export function groupOf(name: string): string { return GROUPS.find((g) => g.match.test(name))?.id ?? 'other'; }

@@ -12,7 +12,7 @@
 // ============================================================
 /**
  * The Games tab (Game Enhancement): your games as cards with their picture, Play enhanced / Play original,
- * the picture level per system and the controllers connected. Works with the mouse, the keyboard (arrows,
+ * the rendering quality settings per system and the controllers connected. Works with the mouse, the keyboard (arrows,
  * Enter = play enhanced, O = original) and a game controller (stick or d-pad, Cross/A = play enhanced,
  * Square/X = original). During a game the PS button closes it and File Lens comes back.
  */
@@ -30,7 +30,7 @@ const LEVELS: Record<string, { label: string; choices: [number, string][] }> = {
   snes: { label: 'Super Nintendo', choices: [[1, 'xBRZ smoothing']] },
   ps1: { label: 'PlayStation', choices: [[1, 'original'], [2, '2x resolution']] },
 };
-const SHOT = 'Spare buttons while playing: PS = close and come back · touchpad = original / enhanced look · Share = quick save · L3 + R3 = quick load.';
+const SHOT = 'Additional controller inputs while playing: PS = close and come back · touchpad = original / enhanced look · Share = quick save · L3 + R3 = quick load.';
 
 export function GamesPlate() {
   const api = typeof window !== 'undefined' ? window.electron : undefined;
@@ -119,7 +119,7 @@ export function GamesPlate() {
           <button type="button" className={btn} onClick={() => void api!.gamesStop()}>Close game</button>
         </Card>
       )}
-      {last && !playing && <p className="text-xs text-slate-400">Back from {last.title}.{last.jobs.length ? ` Spare buttons used: ${last.jobs.map((j) => j.job).join(', ')}.` : ''}</p>}
+      {last && !playing && <p className="text-xs text-slate-400">Back from {last.title}.{last.jobs.length ? ` Additional controller inputs used: ${last.jobs.map((j) => j.job).join(', ')}.` : ''}</p>}
       {error && <Card className="p-3 text-xs text-red-300">{error}</Card>}
       {!games.length && <Card className="p-6 text-sm text-slate-300">No games set up yet. They are listed in {report.catalogFile}; game files go in {report.gamesDir}.</Card>}
       <div data-grid className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
@@ -138,7 +138,7 @@ export function GamesPlate() {
         ))}
       </div>
       <Card className="space-y-2 p-4 text-xs text-slate-300">
-        <div className="font-semibold text-slate-200">Picture level on this computer</div>
+        <div className="font-semibold text-slate-200">Rendering quality settings on this computer</div>
         <div className="flex flex-wrap gap-4">
           {systems.map((s) => (
             <label key={s} className="flex items-center gap-2">{LEVELS[s]?.label ?? s}

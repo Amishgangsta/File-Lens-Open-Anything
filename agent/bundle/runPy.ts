@@ -6,8 +6,10 @@
 // Copyright (c) 2026 Randy Vickers
 //
 // License: MIT
-// Free to use, copy, change and share, including commercially,
-// as long as this copyright notice and the MIT license are kept.
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
 // See the LICENSE file.
 // ============================================================
 /**
@@ -25,8 +27,10 @@ export const RUN_PY = String.raw`#!/usr/bin/env python3
 # Copyright (c) 2026 Randy Vickers
 #
 # License: MIT
-# Free to use, copy, change and share, including commercially,
-# as long as this copyright notice and the MIT license are kept.
+# File Lens is distributed under the MIT License, permitting use,
+# modification, redistribution, and commercial application, subject to
+# preservation of the original copyright and license notices; attribution
+# to File Lens by Randy Vickers is encouraged.
 # See the LICENSE file.
 # ============================================================
 """File Lens environment bundle player.

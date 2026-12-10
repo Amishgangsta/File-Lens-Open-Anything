@@ -6,8 +6,10 @@
 // Copyright (c) 2026 Randy Vickers
 //
 // License: MIT
-// Free to use, copy, change and share, including commercially,
-// as long as this copyright notice and the MIT license are kept.
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
 // See the LICENSE file.
 // ============================================================
 /** Made by scripts/make-vorbis-setups.py from libvorbis (BSD licence; docs/THIRD-PARTY.md). 352 setup headers: gzip of [crc u32, id length u16, setup length u32, id header, setup header]... */

@@ -115,7 +115,7 @@ File Lens extends beyond conventional website capture. It maps both front-end an
 
 Select the desired depth of analysis, and File Lens catalogs all discoverable website content in a single table. Define the scope of reconstruction without arbitrary page limits.
 
-| Level | Scope of Analysis | Time |
+| Level | Scope of Analysis | Estimated Duration |
 |---|---|---|
 | **1. Quick Look** | Every page in the published sitemaps and links, grouped into sections that share a design, plus languages and authentication-restricted sections | Under a minute |
 | **2. Standard** | Everything in Quick Look, plus one example of each distinct page type opened to record its title, size, and the external services it loads (payments, AI, sign-in, age verification, and tracking) | A few minutes |
@@ -123,8 +123,6 @@ Select the desired depth of analysis, and File Lens catalogs all discoverable we
 | **4. Everything** | Everything in Deep, plus structural design validation that compares two pages from each group, and a count of every page's buttons, tabs, and switches | About 5 minutes |
 
 Each row of the results table represents a distinct website section. It shows the number of pages, whether they share a design, whether sign-in is required, languages, external services, size, API calls, structural design validation, and the pages the full inspection will visit. Translations are grouped with the pages they translate rather than counted as new pages. A summary shows the total number of pages, the languages, and the time and disk space a full inspection of the selected rows will need. Select the rows you want and click **Scan these**. Surveys are saved and can be reopened at any time.
-
-On one of our tested websites, the survey found **4,831 pages**: about 350 in the main language and the remainder consisting of translated pages, organized into 49 distinct page types (40 individual pages and 9 groups that share a design, each design independently validated). Level 1 finished in 2 seconds. Level 4, which opened every distinct page type and analyzed the observable back-end architecture, completed in 4 minutes and 36 seconds.
 
 ### 2. Inspect Every Selected Page and Explore Every Usable Option
 
@@ -139,11 +137,15 @@ The **Back end** tab (also saved as BACKEND.md) documents the observable back-en
 - The **AI providers and models** named in its code, with their routes, costs, and whether each one is active
 - Its **plans, prices, and coin packs**, and the underlying technology stack
 
-On one of our tested websites, File Lens found 45 distinct API call types in 21 groups, five payment service providers, 16 AI models distributed across several AI providers and the site's own servers, and every subscription plan with its sale prices. Every item identifies the file and the location where it was found. Code that runs privately on a company's servers cannot be observed externally, and File Lens states this clearly.
+Every item identifies the file and the location where it was found. Code that runs privately on a company's servers cannot be observed externally, and File Lens states this clearly.
 
 ### 4. Front-End and Back-End Reconstruction
 
 The build brief includes the layout, the behavior of every control, and the back-end map. The selected AI development agent (Claude Code, Codex, Grok Build, Gemini CLI, OpenCode, or any OpenRouter model) is instructed to treat the original as the design. The development agent constructs a local back end with the same API calls, responses, prices, and AI model list, plus a single setting for connecting live AI service providers. The reconstructed application launches locally in your browser.
+
+### Website Case Study
+
+On one of our tested websites, the survey found **4,831 pages**: about 350 in the main language and the remainder consisting of translated pages, organized into 49 distinct page types (40 individual pages and 9 groups that share a design, each design independently validated). Level 1 finished in 2 seconds. Level 4, which opened every distinct page type and analyzed the observable back-end architecture, completed in 4 minutes and 36 seconds. File Lens found 45 distinct API call types in 21 groups, five payment service providers, 16 AI models distributed across several AI providers and the site's own servers, and every subscription plan with its sale prices.
 
 ---
 
@@ -598,7 +600,7 @@ npm run lint           # ESLint
 | Manifest decoding | Custom TypeScript (Android binary XML, UTF-8/UTF-16 string pools, typed values) |
 | Resource decoding | Custom TypeScript (`resources.arsc` table format) |
 | Java decompilation | JADX (bundled) |
-| Native code engine | File Lens integrated native analysis engine: its own program loader, analysis, and decompiler, with the iced-x86 and Capstone decoders compiled in (WebAssembly) |
+| Native code engine | File Lens's integrated native analysis engine: its own program loader, analysis, and decompiler, with the iced-x86 and Capstone decoders compiled in (WebAssembly) |
 | Tests | Vitest |
 
 The core APK, DEX, binary XML, and resource-table parsers and the native code engine and decompiler are implemented in TypeScript. Java decompilation is provided by JADX; other optional engines are listed above.

@@ -10,7 +10,7 @@
 // as long as this copyright notice and the MIT license are kept.
 // See the LICENSE file.
 // ============================================================
-import { app, BrowserWindow, ipcMain, dialog, session, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, dialog, session, shell, Menu, clipboard, type MenuItemConstructorOptions } from 'electron';
 
 // Raise V8 heap limit for the renderer — large APKs with many images + decoded
 // DEX string pools can easily push past the default 1.5 GB auto-limit.
@@ -140,6 +140,18 @@ function createWindow() {
     win.loadFile(join(__dirname, '../dist/index.html'), games ? { hash: 'games' } : undefined);
   }
 }
+
+/** Right-click menu in every File Lens window: copy what is selected (error messages included), cut, paste, select all, copy a link. */
+app.on('web-contents-created', (_e, contents) => {
+  contents.on('context-menu', (_ev, p) => {
+    const items: MenuItemConstructorOptions[] = [];
+    if (p.isEditable) items.push({ role: 'cut', enabled: p.editFlags.canCut }, { role: 'copy', enabled: p.editFlags.canCopy }, { role: 'paste', enabled: p.editFlags.canPaste });
+    else items.push({ role: 'copy', enabled: p.selectionText.trim().length > 0 });
+    items.push({ role: 'selectAll' });
+    if (p.linkURL) items.push({ type: 'separator' }, { label: 'Copy link address', click: () => clipboard.writeText(p.linkURL) });
+    Menu.buildFromTemplate(items).popup();
+  });
+});
 
 app.whenReady().then(async () => {
   // Auto-configure bundled jadx if no path is saved yet

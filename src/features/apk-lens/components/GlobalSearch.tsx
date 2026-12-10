@@ -1,3 +1,15 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// Free to use, copy, change and share, including commercially,
+// as long as this copyright notice and the MIT license are kept.
+// See the LICENSE file.
+// ============================================================
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ApkReport, ResourceEntry } from '../types/apkTypes';
 
@@ -142,7 +154,7 @@ export function GlobalSearch({ report, onNavigate, onClose }: Props) {
   const q = query.trim();
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 pt-20 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 pt-20 backdrop-blur-sm" onClick={(e) => { if (e.target === e.currentTarget && !window.getSelection()?.toString()) onClose(); }}>
       <div
         className="w-full max-w-2xl overflow-hidden rounded-xl border border-slate-600/80 bg-slate-900 shadow-2xl"
         onClick={(e) => e.stopPropagation()}

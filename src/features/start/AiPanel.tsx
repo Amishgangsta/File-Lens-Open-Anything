@@ -128,10 +128,15 @@ export function AskAi({ target }: { target?: string }) {
 }
 
 /** The AI window: the choices and the Ask box. */
-export function AiPanel({ target, onClose }: { target?: string; onClose: () => void }) {
+export function AiPanel({ target, onClose, open = true }: { target?: string; onClose: () => void; open?: boolean }) {
+  // Closes only on a click that starts and ends outside the window, so dragging to select text never closes it.
+  const downOutside = useRef(false);
+  useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose, open]);
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/60 p-6" onClick={onClose}>
-      <div className="w-full max-w-4xl rounded-lg border border-slate-700 bg-slate-900 p-4 shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="AI">
+    <div className={`${open ? 'flex' : 'hidden'} fixed inset-0 z-50 items-start justify-center overflow-auto bg-black/60 p-6`}
+      onMouseDown={(e) => { downOutside.current = e.target === e.currentTarget; }}
+      onMouseUp={(e) => { if (downOutside.current && e.target === e.currentTarget && !window.getSelection()?.toString()) onClose(); downOutside.current = false; }}>
+      <div className="w-full max-w-4xl select-text rounded-lg border border-slate-700 bg-slate-900 p-4 shadow-xl" role="dialog" aria-label="AI">
         <div className="flex items-center justify-between"><h2 className="text-sm font-semibold text-slate-100">AI</h2><button className={btn} onClick={onClose}>Close</button></div>
         <div className="mt-3"><AiSettings /></div>
         <h3 className="mt-4 text-sm font-semibold text-slate-100">Ask the AI to tear it down</h3>

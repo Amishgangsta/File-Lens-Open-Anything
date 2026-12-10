@@ -239,7 +239,7 @@ The native feasibility prototype translates **440,154 MIPS instructions** across
 
 ### Built Into File Lens: The Games Tab
 
-<p align="center"><img src="docs/images/games-tab.png" alt="The File Lens Games tab: Metroid Prime 2: Echoes, Top Gear and Gran Turismo 2 as cards with Play enhanced and Original buttons, the controller and emulator status, and the picture level per system" width="100%"><br><sub><b>The Games tab inside File Lens.</b> Captured December 8, 2026.</sub></p>
+<p align="center"><img src="docs/images/games-tab.png" alt="The File Lens Games tab: Metroid Prime 2: Echoes, Top Gear and Gran Turismo 2 as cards with Play enhanced and Original buttons, the controller and emulator status, and the rendering quality settings per system" width="100%"><br><sub><b>The Games tab inside File Lens.</b> Captured December 8, 2026.</sub></p>
 
 Game Enhancement is part of File Lens itself: open the **Games** tab (or the *Game Enhancement* start-menu entry, which opens File Lens directly to it). Each game is a card with its picture and two buttons, **Play enhanced** and **Original**; rendering quality settings are set per system for the computer you are using. The tab works with the mouse, the keyboard (arrow keys, Enter, and O), or a game controller (stick or D-pad; Cross to play, Square for the original look). PS4, PS5, and Xbox controllers are detected automatically over Bluetooth or USB cable.
 

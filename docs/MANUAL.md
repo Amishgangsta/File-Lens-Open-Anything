@@ -255,8 +255,8 @@ The **Deep Lens** tab (Workbench) keeps forensic studies in `~/DeepLens-cases`. 
 1. Each game is a card with its picture. **Play enhanced** starts it with the sharper picture; **Original** starts it as the console drew it.
 2. Move with the mouse, the arrow keys or a game controller (stick or d-pad). Enter or Cross = play enhanced; O or Square = original.
 3. The top line shows the controller found (PS4/PS5, Xbox or other, by Bluetooth or cable) and whether Dolphin (GameCube, Wii) and RetroArch (Super Nintendo, PlayStation) are installed. **Look again** checks after you pair a controller.
-4. **Picture level on this computer**: GameCube/Wii 1x (original) to 6x (4K); PlayStation original or 2x. Higher levels need a stronger graphics chip. Enhanced GameCube/Wii also turns on 8x texture filtering; Super Nintendo uses xBRZ edge smoothing.
-5. While a game runs File Lens steps aside. The controller's spare buttons: **PS** closes the game and brings File Lens back · **touchpad** switches original / enhanced look · **Share** quick save · **L3 + R3** quick load. **Close game** on the tab does the same as PS.
+4. **Rendering quality settings on this computer**: GameCube/Wii 1x (original) to 6x (4K); PlayStation original or 2x. Higher levels need a stronger graphics chip. Enhanced GameCube/Wii also turns on 8x texture filtering; Super Nintendo uses xBRZ edge smoothing.
+5. While a game runs File Lens steps aside. Additional controller inputs: **PS** closes the game and brings File Lens back · **touchpad** switches original / enhanced look · **Share** quick save · **L3 + R3** quick load. **Close game** on the tab does the same as PS.
 
 Saves are shared with the plain emulators; the game files are never changed. The game list is `~/.config/filelens/games.json` (game files in `~/Games`, pictures in `~/.local/share/game-enhancement/pictures`, named after the game's id). Command line: `filelens games`, `game-level SYSTEM LEVEL`, `game-plan GAME`, `game-play GAME --confirmed true`, `game-stop`.
 

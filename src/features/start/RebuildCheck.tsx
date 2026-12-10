@@ -1,3 +1,15 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// Free to use, copy, change and share, including commercially,
+// as long as this copyright notice and the MIT license are kept.
+// See the LICENSE file.
+// ============================================================
 import { useEffect, useState } from 'react';
 import type { CheckResult, FeatureRow } from '../../../electron/rebuildCheck';
 import type { MatchRoundsResult, RoundRecord } from '../../../electron/matchRounds';
@@ -71,7 +83,7 @@ export function RebuildCheck({ initialFolder, original }: { initialFolder?: stri
         <p className="font-semibold text-slate-100">Match the original</p>
         <p className="mt-0.5 text-slate-400">Checks the copy, then improves it in a few rounds. Stops when it is close enough, when a round gains less than 1 point, or at the round limit. A round that makes it worse is undone. Time and tokens are shown for every round.</p>
         <div className="mt-2 flex flex-wrap items-end gap-3">
-          <label>Stop at closeness<input type="number" min={10} max={100} value={target} disabled={match.running} onChange={(e) => setTarget(Number(e.target.value))} className="ml-2 w-16 rounded bg-slate-900 px-2 py-1" />%</label>
+          <label>Stop at layout accuracy<input type="number" min={10} max={100} value={target} disabled={match.running} onChange={(e) => setTarget(Number(e.target.value))} className="ml-2 w-16 rounded bg-slate-900 px-2 py-1" />%</label>
           <label>Rounds at most<input type="number" min={1} max={10} value={maxRounds} disabled={match.running} onChange={(e) => setMaxRounds(Number(e.target.value))} className="ml-2 w-14 rounded bg-slate-900 px-2 py-1" /></label>
           {!match.running
             ? <button className="rounded bg-cyan-500 px-3 py-1 text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-40" disabled={state.running || !folder.trim()} onClick={runRounds}>Match the original</button>
@@ -81,7 +93,7 @@ export function RebuildCheck({ initialFolder, original }: { initialFolder?: stri
         {match.error && <p className="mt-2 text-red-300">{match.error}</p>}
         {match.result && (
           <p className="mt-2 text-slate-200">
-            Closeness {match.result.start ?? '?'}% → <span className="font-semibold text-emerald-300">{match.result.final ?? '?'}%</span> in {mins(match.result.totalMs)}, {k(match.result.inputTokens)} tokens in / {k(match.result.outputTokens)} out{match.result.costUsd ? ` (about $${match.result.costUsd})` : ''}. {match.result.stoppedBecause} Details: MATCH-ROUNDS.md.
+            Layout accuracy {match.result.start ?? '?'}% → <span className="font-semibold text-emerald-300">{match.result.final ?? '?'}%</span> in {mins(match.result.totalMs)}, {k(match.result.inputTokens)} tokens in / {k(match.result.outputTokens)} out{match.result.costUsd ? ` (about $${match.result.costUsd})` : ''}. {match.result.stoppedBecause} Details: MATCH-ROUNDS.md.
           </p>
         )}
         <RoundsTable rounds={match.rounds} />
@@ -111,7 +123,7 @@ export function RebuildCheck({ initialFolder, original }: { initialFolder?: stri
 
           {r.layout && (
             <div>
-              <p className="font-semibold text-slate-200">Layout match: {r.layout.average}% closeness (average over {r.layout.pages.length} page views; 100% = every measured element within 4px)</p>
+              <p className="font-semibold text-slate-200">Layout accuracy: {r.layout.average}% (average over {r.layout.pages.length} page views; 100% = every measured element within 4px)</p>
               <p className="mt-1 text-[10px] text-slate-500">Each original page is measured element by element against the copy's most similar screen; an element is in place when it is within 4px in position and size. The full list with fixes is in LAYOUT-DIFF.md in the build folder; "Match the original" works from it.</p>
               <div className="mt-2 space-y-2">
                 {r.layout.pages.map((p) => (

@@ -52,7 +52,7 @@ export function WebsiteSurvey({ url, busy, onScan }: { url: string; busy: boolea
 
   return (
     <div className="mb-5 rounded border border-cyan-900/60 bg-slate-950/60 p-4">
-      <h3 className="text-sm font-semibold text-slate-100">Survey the whole site first</h3>
+      <h3 className="text-sm font-semibold text-slate-100">Site Survey</h3>
       <p className="mt-1 max-w-3xl text-xs text-slate-400">File Lens: the most in-depth knowledge base available at this time. The survey finds every page the site has (its own page list and links), groups pages that share a design, and shows it all in one table, so you choose what the full inspection visits instead of guessing a page limit. Nothing is pressed or sent.</p>
       <div className="mt-3 flex flex-wrap gap-1" role="tablist" aria-label="Survey level">
         {SURVEY_LEVELS.map((l) => (

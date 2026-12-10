@@ -18,7 +18,7 @@
 import { decode, engineReady, type DecodeMode, type Flow, type Insn } from './disasm';
 import { readAt, sectionAt, type Image, type ImageImport } from './loader';
 
-export interface Block { start: number; end: number; succ: number[]; /** jump: taken branch; fall: next block; ijump: unresolved */ edges: { to: number; kind: 'jump' | 'fall' | 'cond' }[]; ops: number; ijump?: boolean; ret?: boolean; /** ends in a switch whose cases were read */ switch?: boolean }
+export interface Block { start: number; end: number; succ: number[]; /** jump: taken branch; fall: next block; ijump: unresolved */ edges: { to: number; kind: 'jump' | 'fall' | 'cond' }[]; ops: number; ijump?: boolean; ret?: boolean; /** ends in a switch whose cases were read */ switch?: boolean; /** the switch's case targets in table order (case 0, 1, …) */ cases?: number[] }
 export interface Fn {
   addr: number; name: string; blocks: Block[]; size: number; isImport: boolean; thumb?: boolean;
   /** Functions this one calls (and jumps to as a tail call). */
@@ -52,8 +52,9 @@ export async function analyze(img: Image, opts: { maxInstructions?: number; onSt
   const functions = new Map<number, Fn>(); const xrefsTo = new Map<number, Xref[]>(); const xrefsFrom = new Map<number, Xref[]>();
   const addRef = (from: number, to: number, kind: RefKind) => {
     const x = { from, to, kind };
+    let b0 = xrefsFrom.get(from); if (b0?.some((y) => y.to === to && y.kind === kind)) return; // the same reference read twice
     let a = xrefsTo.get(to); if (!a) xrefsTo.set(to, (a = [])); if (a.length < 50_000) a.push(x);
-    let b = xrefsFrom.get(from); if (!b) xrefsFrom.set(from, (b = [])); b.push(x);
+    if (!b0) xrefsFrom.set(from, (b0 = [])); b0.push(x);
   };
   const names = new Map<number, string>(); const named = new Set<number>();
   for (const s of img.symbols) if (s.kind !== 'object' && !names.has(s.addr)) { names.set(s.addr, s.name); named.add(s.addr); }
@@ -121,7 +122,7 @@ export async function analyze(img: Image, opts: { maxInstructions?: number; onSt
         insns.set(x.addr, x); covered.set(x.addr, x.size); order.push(x); total++;
         // A switch: read its jump table and follow every case.
         if (x.flow === 'ijump' && img.arch === 'x86' && !(x.ref !== undefined && importBySlot.has(x.ref))) {
-          const cases = switchCases(img, x, order); if (cases.length) { x.cases = cases; for (const c of cases) { leaders.add(c); work.push(c); addRef(x.addr, c, 'jump'); } }
+          const cases = switchCases(img, x, order); if (cases.length) { x.cases = cases; for (const c of new Set(cases)) { leaders.add(c); work.push(c); addRef(x.addr, c, 'jump'); } }
         }
         // Imports: called or jumped to through their slot.
         if (x.ref !== undefined && importBySlot.has(x.ref)) {
@@ -210,7 +211,7 @@ function buildBlocks(insns: Map<number, Insn>, leaders: Set<number>): Block[] {
     if (ctl.flow === 'cond') { if (ctl.target !== undefined && insns.has(ctl.target)) cur!.edges.push({ to: ctl.target, kind: 'cond' }); cur!.edges.push({ to: x.addr + x.size, kind: 'fall' }); cur = null; }
     else if (ctl.flow === 'jump') { if (ctl.target !== undefined && insns.has(ctl.target)) cur!.edges.push({ to: ctl.target, kind: 'jump' }); cur = null; }
     else if (ctl.flow === 'ret' || ctl.flow === 'stop') { cur!.ret = ctl.flow === 'ret'; cur = null; }
-    else if (ctl.flow === 'ijump') { if (ctl.cases?.length) for (const c of ctl.cases) cur!.edges.push({ to: c, kind: 'jump' }); else cur!.ijump = true; cur!.switch = !!ctl.cases?.length; cur = null; }
+    else if (ctl.flow === 'ijump') { if (ctl.cases?.length) { cur!.cases = ctl.cases; for (const c of new Set(ctl.cases)) cur!.edges.push({ to: c, kind: 'jump' }); } else cur!.ijump = true; cur!.switch = !!ctl.cases?.length; cur = null; }
   }
   for (const b of blocks) { b.edges = b.edges.filter((e) => insns.has(e.to)); b.succ = [...new Set(b.edges.map((e) => e.to))]; }
   return blocks;
@@ -271,25 +272,42 @@ function switchCases(img: Image, jmp: Insn, order: Insn[]): number[] {
   const back = order.slice(-24, -1).reverse();
   let bound: number | undefined;
   for (const x of back) {
-    const m = /^cmp \w+,(0x[0-9a-f]+|\d+)$/.exec(x.text);
+    const m = /^cmp [^,]+,(0x[0-9a-f]+|\d+)$/.exec(x.text);
     if (m) { const nextIsJa = order[order.indexOf(x) + 1]; const n = Number(m[1]); bound = /^ja\b/.test(nextIsJa?.text ?? '') ? n + 1 : /^jae\b/.test(nextIsJa?.text ?? '') ? n : n + 1; break; }
   }
   const limit = Math.min(bound ?? 512, 4096); const exec = (a: number) => !!sectionAt(img, a)?.exec;
   const out: number[] = [];
-  if (jmp.table) {
+  if (jmp.table && jmp.flow === 'ijump' && /\[/.test(jmp.text)) {
     const w = jmp.table.scale === 8 ? 8 : 4; const b = readAt(img, jmp.table.addr, limit * w); if (!b) return [];
+    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    for (let i = 0; i + w <= b.length && i / w < limit; i += w) { const t = w === 8 ? Number(dv.getBigUint64(i, true)) : dv.getUint32(i, true); if (!exec(t)) { if (bound === undefined) break; continue; } out.push(t); }
+  } else if (/^(?:notrack )?jmp (\w+)$/.test(jmp.text) && back.some((x) => x.mnemonic === 'mov' && x.table !== undefined && x.text.startsWith(`mov ${/^(?:notrack )?jmp (\w+)$/.exec(jmp.text)![1]},`))) {
+    // mov r,[i*8+TABLE] ; jmp r — an absolute table loaded into a register first (unoptimised code).
+    const ld = back.find((x) => x.mnemonic === 'mov' && x.table !== undefined && x.text.startsWith(`mov ${/^(?:notrack )?jmp (\w+)$/.exec(jmp.text)![1]},`))!;
+    const w = ld.table!.scale === 8 ? 8 : 4; const b = readAt(img, ld.table!.addr, limit * w); if (!b) return [];
     const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
     for (let i = 0; i + w <= b.length && i / w < limit; i += w) { const t = w === 8 ? Number(dv.getBigUint64(i, true)) : dv.getUint32(i, true); if (!exec(t)) { if (bound === undefined) break; continue; } out.push(t); }
   } else {
     // movsxd r,[BASE+i*4] ; add r,BASE ; jmp r — BASE was set by lea BASE,[rip+table], perhaps long before.
     const load = back.find((x) => /^movsxd \w+,(?:dword ptr )?\[(\w+)\+\w+\*4\]$/.test(x.text));
-    if (!load || !back.some((x) => /^add /.test(x.text))) return [];
-    const reg = /\[(\w+)\+/.exec(load.text)![1];
-    const lea = [...order].reverse().find((x) => x.mnemonic === 'lea' && x.ref !== undefined && new RegExp(`^lea ${reg},`).test(x.text));
-    if (!lea || lea.ref === undefined) return [];
-    const base = lea.ref; const b = readAt(img, base, limit * 4); if (!b) return [];
-    const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
-    for (let i = 0; i + 4 <= b.length && i / 4 < limit; i += 4) { const t = base + dv.getInt32(i, true); if (!exec(t)) { if (bound === undefined) break; continue; } out.push(t); }
+    const reg = load && back.some((x) => /^add /.test(x.text)) ? /\[(\w+)\+/.exec(load.text)![1] : undefined;
+    const lea = reg ? [...order].reverse().find((x) => x.mnemonic === 'lea' && x.ref !== undefined && new RegExp(`^lea ${reg},`).test(x.text)) : undefined;
+    const b = lea?.ref !== undefined ? readAt(img, lea.ref, limit * 4) : undefined;
+    if (b && lea?.ref !== undefined) {
+      const base = lea.ref; const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+      for (let i = 0; i + 4 <= b.length && i / 4 < limit; i += 4) { const t = base + dv.getInt32(i, true); if (!exec(t)) { if (bound === undefined) break; continue; } out.push(t); }
+    }
   }
-  return [...new Set(out)];
+  if (!out.length) {
+    // lea T,[rip+table] ; … ; add r,T ; jmp r — entries are offsets from the table (unoptimised position-independent code).
+    const jr = /^(?:notrack )?jmp (\w+)$/.exec(jmp.text)?.[1];
+    const add = jr ? back.find((x) => new RegExp(`^add ${jr},(\\w+)$`).test(x.text)) : undefined;
+    const other = add ? new RegExp(`^add ${jr},(\\w+)$`).exec(add.text)![1] : undefined;
+    const lea = other ? order.slice(0, order.indexOf(add!)).reverse().find((x) => x.mnemonic === 'lea' && x.ref !== undefined && x.text.startsWith(`lea ${other},`)) : undefined;
+    if (lea?.ref !== undefined && back.some((x) => /^(movsxd|mov) \w+,(?:dword ptr )?\[\w+\+\w+(\*\d)?\]$/.test(x.text))) {
+      const base = lea.ref; const b = readAt(img, base, limit * 4);
+      if (b) { const dv = new DataView(b.buffer, b.byteOffset, b.byteLength); for (let i = 0; i + 4 <= b.length && i / 4 < limit; i += 4) { const t = base + dv.getInt32(i, true); if (!exec(t)) { if (bound === undefined) break; continue; } out.push(t); } }
+    }
+  }
+  return out; // in table order (a target can appear for several cases)
 }

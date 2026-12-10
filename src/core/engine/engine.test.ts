@@ -17,6 +17,9 @@ import { describe, expect, it } from 'vitest';
 import { analyze } from './analyze';
 import { classify, decode, engineReady } from './disasm';
 import { loadImage, readAt, type Image } from './loader';
+import { decompileFunction } from './decompile';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { makeTestExe, TEST_EXE } from '../testWinExe';
 import { BuiltinSession } from '../../../electron/builtinCodeview';
 import { RizinSession } from '../../../electron/codeview';
@@ -134,4 +137,60 @@ describe('built-in engine: the code view session', () => {
       expect(a.edges).toBe(b.edges);
     } finally { rz.close(); }
   }, 300_000);
+});
+
+const gcc = ['/usr/bin/gcc', '/usr/local/bin/gcc'].find((p) => existsSync(p));
+const KNOWN_C = `#include <stdio.h>
+int add(int a, int b) { return a + b; }
+int maxi(int a, int b) { if (a > b) return a; else return b; }
+long sum(int n) { long s = 0; for (int i = 0; i < n; i++) s += i * 3; return s; }
+int fact(int n) { if (n <= 1) return 1; return n * fact(n - 1); }
+const char *name(int k) { switch (k) { case 0: return "zero"; case 1: return "one"; case 2: return "two"; case 3: return "three"; case 4: return "four"; case 5: return "five"; default: return "many"; } }
+int find(const char *s, char c) { int i = 0; while (s[i]) { if (s[i] == c) break; i++; } return s[i] ? i : -1; }
+void greet(const char *who) { if (who == NULL) { puts("nobody"); return; } printf("hello %s\\n", who); }
+int main(int argc, char **argv) { greet(argc > 1 ? argv[1] : NULL); printf("%d %d %ld %d %s %d\\n", add(2, 3), maxi(argc, 4), sum(argc * 10), fact(5), name(argc), find("hello", 'l')); return 0; }
+`;
+
+describe('built-in decompiler (x86-64)', () => {
+  it('writes a loop and a call from the hand-made program', async () => {
+    await engineReady('x86'); const a = await analyze(tiny());
+    const d = decompileFunction(a, 0x1000, (x) => a.functions.get(x)?.name);
+    expect(d.code).toBe('void entry0(int param_1)\n{\n  while (param_1 != 0) {\n    fcn_00001010();\n  }\n}');
+    expect(d.gotos).toBe(0);
+  });
+  it.skipIf(!gcc)('reads a compiled C program back as if/else, loops, switch and calls (unoptimised and optimised)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'fl-dc-')); writeFileSync(join(dir, 't.c'), KNOWN_C);
+    for (const opt of ['-O0', '-O2']) {
+      const exe = join(dir, `t${opt}`); execFileSync(gcc!, [opt, '-o', exe, join(dir, 't.c')]);
+      const img = loadImage(new Uint8Array(readFileSync(exe))); await engineReady('x86'); const an = await analyze(img);
+      const nameAt = (x: number) => an.functions.get(x)?.name ?? an.importAt.get(x)?.name;
+      const byName = (n: string) => [...an.functions.values()].find((f) => f.name === n)!;
+      const c = (n: string) => decompileFunction(an, byName(n).addr, nameAt).code;
+      // The switch: every case with its string, and the range check as default.
+      const name = c('name');
+      expect(name, opt).toMatch(/switch \((param_1|local_c)\)/);
+      for (const [k, v] of [[0, 'zero'], [3, 'three'], [5, 'five']]) expect(name, opt).toMatch(new RegExp(`case ${k}:\\n +return "${v}";`));
+      expect(name, opt).toMatch(/default:\n +return "many";/);
+      expect(name, opt).toMatch(/^const char \* name\(int param_1\)/);
+      // Strings and arguments of calls.
+      expect(c('greet'), opt).toContain('puts("nobody")');
+      expect(c('main'), opt).toContain('"%d %d %ld %d %s %d\\n"');
+      // Loops.
+      expect(c('sum'), opt).toMatch(/while \(|do \{/);
+      expect(c('fact'), opt).toMatch(opt === '-O0' ? /fact\(/ : /do \{|while \(/);
+      // Every function decompiles.
+      for (const f of an.functions.values()) if (!f.isImport) expect(() => decompileFunction(an, f.addr, nameAt), `${opt} ${f.name}`).not.toThrow();
+    }
+  }, 60_000);
+  it('decompiles every function of a real program without failing', async () => {
+    const p = '/usr/bin/ls'; if (!existsSync(p)) return;
+    const img = loadImage(new Uint8Array(readFileSync(p))); if (img.arch !== 'x86') return;
+    await engineReady('x86'); const an = await analyze(img); let n = 0;
+    for (const f of an.functions.values()) { if (f.isImport) continue; decompileFunction(an, f.addr, (x) => an.functions.get(x)?.name); n++; }
+    expect(n).toBeGreaterThan(50);
+  }, 120_000);
+  it('says plainly when the processor is not x86', async () => {
+    const img = { ...tiny(), arch: 'arm64' as const }; const a = { ...(await analyze(tiny())), img };
+    expect(() => decompileFunction(a, 0x1000, () => undefined)).toThrow(/reads x86 and x86-64 code; this program is arm64/);
+  });
 });

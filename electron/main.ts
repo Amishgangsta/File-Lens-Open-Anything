@@ -901,6 +901,11 @@ ipcMain.handle('code:decompile', async (e, addrs: number[] | null) => {
   }
 });
 
+ipcMain.handle('code:builtinC', (_e, addr: number) => {
+  const cs = codeSession; if (!cs) return { ok: false, error: 'No program is open in the code view.' };
+  if (cs.session.engine !== 'built-in') return { ok: false, error: 'File Lens\'s own decompiler works with File Lens\'s own engine; choose it in the Engine menu.' };
+  try { return { ok: true, result: cs.session.decompile(Number(addr)) }; } catch (err) { return { ok: false, error: errText(err) }; }
+});
 ipcMain.handle('code:stopGhidra', () => { stopGhidra(); return { ok: true }; });
 
 ipcMain.handle('code:close', () => { codeSession?.session.close(); codeSession = null; stopGhidra(); return { ok: true }; });

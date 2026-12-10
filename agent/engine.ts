@@ -23,6 +23,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { inspectPath, inspectUrl } from '../electron/targets';
 import { openCodeSession, runGhidra, readDecompileCache, type CodeSession } from '../electron/codeview';
+import { BuiltinSession } from '../electron/builtinCodeview';
 import { findCallPath, findFeature } from '../electron/featureFind';
 import { listCodeNotes, loadCodeNotes, setBookmark, setComment, setNames } from '../electron/codeNotes';
 import { listNotebooks, notebookOrEmpty, notebooksDir, writeNotebook } from '../electron/notebookStore';
@@ -1350,7 +1351,20 @@ export async function codeBytesFind(path: string, o: { hex?: string; text?: stri
   return { target: e.ref, report: { pattern: o.text ? `text "${o.text}"` : o.hex, found: rows.length, more: hits.length > limit, hits: rows }, evidence: rows.length ? [makeEvidence(e.ref, 'observed', `${o.text ? `Text "${o.text}"` : `Bytes ${o.hex}`} found at ${rows.length}${hits.length > limit ? '+' : ''} place(s): ${rows.slice(0, 10).map((r) => r.address).join(', ')}`, 'rizin /x')] : [] };
 }
 /** One rizin command that only reads (for anything File Lens has no tool for). */
-export async function codeRizin(path: string, command: string) { const e = await code(path); const out = await e.session.readOnlyCommand(command); return { target: e.ref, report: { command, output: out.length > 200_000 ? `${out.slice(0, 200_000)}\n… (cut at 200000 characters)` : out }, evidence: [] }; }
+/** A rizin session next to File Lens's own engine, for raw rizin commands (opened once per file, when rizin is installed). */
+const rizinFor = new Map<string, Promise<CodeSession>>();
+async function rizinOf(e: CodeEntry): Promise<CodeSession> {
+  if (e.session.engine === 'rizin') return e.session;
+  const rz = findTool('rizin'); if (!rz) throw new Error("Raw rizin commands need rizin, which is not installed. File Lens's own engine answers the same questions through the code tools (functions, disassembly, references, flow map, C code).");
+  const key = e.ref.sha256; let s = rizinFor.get(key);
+  if (!s) {
+    s = (async () => { const r = openCodeSession(e.ref.path!, rz, undefined, 'rizin'); await r.analyse(() => {}); const notes = loadCodeNotes(e.ref.sha256, e.ref.path!); await r.applyNames(Object.entries(notes.names).map(([a, v]) => ({ addr: parseInt(a, 16), name: v.name }))); return r; })();
+    rizinFor.set(key, s); s.catch(() => rizinFor.delete(key));
+    if (rizinFor.size > 2) { const [k0, v0] = rizinFor.entries().next().value!; rizinFor.delete(k0); void v0.then((x) => x.close(), () => {}); }
+  }
+  return s;
+}
+export async function codeRizin(path: string, command: string) { const e = await code(path); const out = await (await rizinOf(e)).readOnlyCommand(command); return { target: e.ref, report: { command, output: out.length > 200_000 ? `${out.slice(0, 200_000)}\n… (cut at 200000 characters)` : out }, evidence: [] }; }
 
 /** Kept evidence: every target with records, or one target's records (search text, operation), newest last. */
 export async function evidenceBrowse(target?: string, o: { query?: string; operation?: string; offset?: number; limit?: number } = {}) {
@@ -1551,9 +1565,43 @@ function ghidraScriptDir(): string {
 }
 
 /** C-like code from Ghidra for one function (or all, when `where` is "all"). Slow the first time per file. */
-export async function decompile(path: string, where: string | number, onProgress: (s: string) => void = () => {}) {
+/** File Lens's own decompiler works from File Lens's own analysis: the session's, or one made for it when rizin read the program. */
+const builtinFor = new Map<string, Promise<BuiltinSession>>();
+async function builtinOf(e: CodeEntry): Promise<BuiltinSession> {
+  if (e.session.engine === 'built-in') return e.session;
+  const key = e.ref.sha256; let s = builtinFor.get(key);
+  if (!s) {
+    s = (async () => { const b = new BuiltinSession(e.ref.path!); await b.analyse(() => {}); const notes = loadCodeNotes(e.ref.sha256, e.ref.path!); await b.applyNames(Object.entries(notes.names).map(([a, v]) => ({ addr: parseInt(a, 16), name: v.name }))); return b; })();
+    builtinFor.set(key, s); s.catch(() => builtinFor.delete(key));
+  }
+  return s;
+}
+const BUILTIN_NOTE = "File Lens's own decompiler: control flow, calls, strings and arithmetic are read from the machine code; names (param_1, local_10) and types are guesses, and goto marks flow it could not put into if/while/switch. The disassembly is the ground truth.";
+
+/** C-like code for one function (or "all"): File Lens's own decompiler by default for x86 and x86-64; Ghidra when asked or for other processors. */
+export async function decompile(path: string, where: string | number, onProgress: (s: string) => void = () => {}, engine?: string) {
   const e = await code(path);
   const ghidra = findTool('analyzeHeadless');
+  const want = (engine ?? '').toLowerCase();
+  if (want && !['built-in', 'builtin', 'filelens', 'ghidra'].includes(want)) throw new Error('engine is "built-in" or "ghidra".');
+  const useBuiltin = want === 'ghidra' ? false : want ? true : e.overview.arch === 'x86' || !ghidra;
+  if (useBuiltin) {
+    const b = await builtinOf(e);
+    if (!b.canDecompile) throw new Error(`File Lens's own decompiler reads x86 and x86-64 code; this program is ${e.overview.arch}${e.overview.bits === 64 ? ' 64-bit' : ''}.${ghidra ? ' Use engine "ghidra".' : ' Install Ghidra for C code, or use the disassembly and flow map.'}`);
+    if (where === 'all') {
+      let ok = 0, failed = 0; const t0 = Date.now();
+      for (const f of e.overview.functions) { if (f.isImport) continue; try { b.decompile(f.addr); ok++; } catch { failed++; } }
+      return { decompiled: ok, failed, engine: 'File Lens built-in decompiler', seconds: Math.round((Date.now() - t0) / 100) / 10 };
+    }
+    const addr = (await resolveAddress(e, where)).addr;
+    const d = b.decompile(addr);
+    const name = e.overview.functions.find((x) => x.addr === d.addr)?.name ?? d.name;
+    return {
+      function: { address: hex(d.addr), name }, code: d.code, error: null, engine: 'File Lens built-in decompiler', blocks: d.blocks, gotos: d.gotos,
+      note: BUILTIN_NOTE,
+      evidence: [makeEvidence(e.ref, 'code-decompile', `C code for ${name} at ${hex(d.addr)} (${d.code.split('\n').length} lines, ${d.blocks} blocks${d.gotos ? `, ${d.gotos} goto` : ''})`, `File Lens built-in decompiler @ ${hex(d.addr)}`, 'derived')],
+    };
+  }
   if (!ghidra) throw new Error("Ghidra is not installed (analyzeHeadless not found on PATH).");
   const all = where === 'all';
   const addr = all ? null : (await resolveAddress(e, where)).addr;
@@ -1569,7 +1617,7 @@ export async function decompile(path: string, where: string | number, onProgress
   if (!f) throw new Error(`Ghidra has no function at ${hex(fnAddr!)}.`);
   const name = e.overview.functions.find((x) => x.addr === fnAddr)?.name ?? f.name;
   return {
-    function: { address: hex(f.entry), name, ghidraName: f.name }, code: f.code ?? null, error: f.error ?? null,
+    function: { address: hex(f.entry), name, ghidraName: f.name }, code: f.code ?? null, error: f.error ?? null, engine: 'Ghidra',
     note: "Ghidra's reconstruction: names, types and some logic are guesses; the disassembly is the ground truth.",
     evidence: f.code ? [makeEvidence(e.ref, 'code-decompile', `Ghidra C code for ${name} at ${hex(f.entry)} (${f.code.split('\n').length} lines; Ghidra name ${f.name})`, `Ghidra decompiler @ ${hex(f.entry)}`, 'derived')] : [],
   };
@@ -1582,9 +1630,26 @@ export async function appFolder(path: string) {
   return { target: o.ref, report: r, evidence: r.whatItIs.map((w) => makeEvidence(o.ref, 'app-folder', `${w.kind} (${w.confidence}): ${w.why.join('; ')}`, 'file names, sizes and first bytes in the folder', w.confidence === 'certain' ? 'observed' : 'derived')) };
 }
 /** Every function of a program as C, one file each, plus index.md (Ghidra's work is cached, so a second run is quick). */
-export async function decompileToFolder(path: string, outDir: string, onProgress: (s: string) => void = () => {}) {
+export async function decompileToFolder(path: string, outDir: string, onProgress: (s: string) => void = () => {}, engine?: string) {
   if (!isAbsolute(outDir)) throw new Error('Give the full path of the folder to write into.');
-  const e = await code(path); const r = await decompile(path, 'all', onProgress) as { decompiled: number; failed: number };
+  const e = await code(path);
+  const want = (engine ?? '').toLowerCase();
+  if (want !== 'ghidra' && (want || e.overview.arch === 'x86' || !findTool('analyzeHeadless'))) {
+    const b = await builtinOf(e);
+    if (!b.canDecompile) throw new Error(`File Lens's own decompiler reads x86 and x86-64 code; this program is ${e.overview.arch}. Use engine "ghidra".`);
+    mkdirSync(outDir, { recursive: true }); const used = new Set<string>(); const rows: string[] = []; let written = 0, failed = 0;
+    const fns = e.overview.functions.filter((f) => !f.isImport);
+    for (const [i, f] of fns.entries()) {
+      if (i % 200 === 0) onProgress(`${i.toLocaleString('en-US')} of ${fns.length.toLocaleString('en-US')} functions`);
+      let file = `${hex(f.addr).slice(2).padStart(8, '0')}_${f.name.replace(/[^\w.-]+/g, '_').slice(0, 80)}.c`;
+      for (let k = 2; used.has(file); k++) file = file.replace(/(_\d+)?\.c$/, `_${k}.c`); used.add(file);
+      try { const d = b.decompile(f.addr); writeFileSync(join(outDir, file), `// ${f.name} at ${hex(f.addr)} in ${e.ref.name} (sha256 ${e.ref.sha256})\n// ${BUILTIN_NOTE}\n\n${d.code}\n`); written++; rows.push(`| ${hex(f.addr)} | ${f.name} | [${file}](${file}) |`); }
+      catch (err) { failed++; rows.push(`| ${hex(f.addr)} | ${f.name} | not decompiled: ${String((err as Error).message).slice(0, 80)} |`); }
+    }
+    writeFileSync(join(outDir, 'index.md'), `# ${e.ref.name}: C code for every function\n\nSHA-256 ${e.ref.sha256}. File Lens built-in decompiler. ${written} functions written, ${failed} not decompiled.\n\n| Address | Function | File |\n|---|---|---|\n${rows.join('\n')}\n`);
+    return { target: e.ref, report: { outDir, written, failed, index: join(outDir, 'index.md'), engine: 'File Lens built-in decompiler' }, evidence: [makeEvidence(e.ref, 'code-decompile-all', `C code for ${written} functions written to ${outDir}`, 'File Lens built-in decompiler, every function', 'derived')] };
+  }
+  const r = await decompile(path, 'all', onProgress, 'ghidra') as { decompiled: number; failed: number };
   const cache = readDecompileCache(ghidraCacheRoot(), e.ref.sha256); if (!cache) throw new Error('Ghidra wrote no results.');
   mkdirSync(outDir, { recursive: true }); const used = new Set<string>(); const rows: string[] = []; let written = 0;
   const nameAt = new Map(e.overview.functions.map((f) => [f.addr, f.name]));
@@ -1595,7 +1660,7 @@ export async function decompileToFolder(path: string, outDir: string, onProgress
     rows.push(`| ${hex(f.entry)} | ${name} | ${f.code ? `[${file}](${file})` : `failed: ${String(f.error ?? '').slice(0, 80)}`} |`);
   }
   writeFileSync(join(outDir, 'index.md'), `# ${e.ref.name}: C code for every function\n\nSHA-256 ${e.ref.sha256}. ${written} functions written, ${cache.functions.length - written} failed.\n\n| Address | Function | File |\n|---|---|---|\n${rows.join('\n')}\n`);
-  return { target: e.ref, report: { outDir, written, failed: cache.functions.length - written, index: join(outDir, 'index.md'), ghidraRan: r.decompiled }, evidence: [makeEvidence(e.ref, 'code-decompile-all', `C code for ${written} functions written to ${outDir}`, 'Ghidra decompiler, every function', 'derived')] };
+  return { target: e.ref, report: { outDir, written, failed: cache.functions.length - written, index: join(outDir, 'index.md'), engine: 'Ghidra', ghidraRan: r.decompiled }, evidence: [makeEvidence(e.ref, 'code-decompile-all', `C code for ${written} functions written to ${outDir}`, 'Ghidra decompiler, every function', 'derived')] };
 }
 
 /** What a program or library offers to others, read from its tables without analysing it. */

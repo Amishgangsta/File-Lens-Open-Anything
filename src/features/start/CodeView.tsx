@@ -72,6 +72,9 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
   const [bytes, setBytes] = useState<{ addr: number; b?: number[]; error?: string } | null>(null);
   const [detail, setDetail] = useState<{ loading: boolean; error?: string; d?: FunctionDetail }>({ loading: false });
   const [pane, setPane] = useState<Pane>('disasm');
+  /** C from File Lens's own decompiler, per function; and which decompiler the C tab shows. */
+  const [ownC, setOwnC] = useState<Map<number, { code?: string; gotos?: number; error?: string }>>(new Map());
+  const [cFrom, setCFrom] = useState<'builtin' | 'ghidra'>('builtin');
   const [xrefs, setXrefs] = useState<{ label: string; addr: number; refs?: CodeRef[]; error?: string } | null>(null);
   const [added, setAdded] = useState<Set<string>>(new Set());
   const [notes, setNotes] = useState<CodeNotes | null>(null);
@@ -103,6 +106,13 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
     await open(r.result.addr); setSel(r.result.addr);
   };
   // the file offset and section of the open function
+  const ownCAvailable = engine === 'builtin' && state.overview?.arch === 'x86';
+  useEffect(() => { setOwnC(new Map()); }, [notes]); // a new name shows in the C code
+  useEffect(() => {
+    if (!api || !detail.d || pane !== 'c' || cFrom !== 'builtin' || !ownCAvailable) return;
+    const a = detail.d.fn.addr; if (ownC.has(a)) return;
+    void api.codeBuiltinC(a).then((r) => setOwnC((m) => new Map(m).set(a, r.ok ? { code: r.result.code, gotos: r.result.gotos } : { error: r.error })));
+  }, [api, detail.d, pane, cFrom, ownCAvailable, ownC]);
   useEffect(() => { if (!api || !detail.d) return; const a = detail.d.fn.addr; void api.codePlace(hex(a)).then((r) => setPlace(r.ok ? { addr: a, section: r.result.section, fileOffset: r.result.fileOffset } : null)); }, [api, detail.d]);
   useEffect(() => {
     const on = (e: Event) => { void open((e as CustomEvent<{ address: number }>).detail.address); };
@@ -111,7 +121,7 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
   const start = async (use: 'builtin' | 'rizin' = engine) => {
     if (!api || !target.path) return;
     setState({ phase: 'loading' });
-    setProgress('starting');
+    setProgress('starting'); setOwnC(new Map());
     const r = await api.codeOpen(target.path, target.sha256, use);
     if (!r.ok) { setState({ phase: 'error', error: r.error }); return; }
     setDecomp(r.result.decompiled);
@@ -390,7 +400,7 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
                       </form>
                     )}
                     <div className="mt-2 flex gap-1">
-                      {([['disasm', 'Disassembly'], ['c', 'C code (Ghidra)'], ['calls', `Calls (${d.callers.length} in, ${d.callees.length} out)`], ['bytes', 'Bytes']] as const).map(([k, l]) => (
+                      {([['disasm', 'Disassembly'], ['c', 'C code'], ['calls', `Calls (${d.callers.length} in, ${d.callees.length} out)`], ['bytes', 'Bytes']] as const).map(([k, l]) => (
                         <button key={k} onClick={() => { setPane(k); if (k === 'bytes' && api && (!bytes || bytes.addr !== d.fn.addr)) { setBytes({ addr: d.fn.addr }); void api.codeBytes(d.fn.addr, Math.max(16, Math.min(65536, d.fn.size || 256))).then((b) => setBytes(b.ok ? { addr: d.fn.addr, b: b.result } : { addr: d.fn.addr, error: b.error })); } }} className={`rounded px-2 py-0.5 text-[11px] ${pane === k ? 'bg-cyan-700 text-white' : 'bg-slate-800 text-slate-300'}`}>{l}</button>
                       ))}
                     </div>
@@ -415,7 +425,29 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
                       </div>
                     )}
 
-                    {pane === 'c' && (
+                    {pane === 'c' && (ownCAvailable || tools?.ghidra) && (
+                      <div className="mt-2 flex items-center gap-2 text-[11px] text-slate-400">
+                        <span>Decompiler:</span>
+                        {ownCAvailable && <button className={cFrom === 'builtin' ? 'text-cyan-300 underline' : 'hover:text-cyan-300'} onClick={() => setCFrom('builtin')}>File Lens (built-in)</button>}
+                        {tools?.ghidra && <button className={cFrom === 'ghidra' || !ownCAvailable ? 'text-cyan-300 underline' : 'hover:text-cyan-300'} onClick={() => setCFrom('ghidra')}>Ghidra</button>}
+                      </div>
+                    )}
+                    {pane === 'c' && ownCAvailable && cFrom === 'builtin' && (() => { const oc = ownC.get(d.fn.addr); return (
+                      <div className="mt-2">
+                        {oc?.code ? (
+                          <>
+                            <div className="mb-1 flex justify-end">
+                              <button className={btn} disabled={added.has('oc' + d.fn.addr)} onClick={() => addEvidence('oc' + d.fn.addr, makeEvidence(target, 'code-decompile', `C code for ${d.fn.name} at ${hex(d.fn.addr)} (${oc.code!.split('\n').length} lines)`, `File Lens built-in decompiler @ ${hex(d.fn.addr)}`, 'derived'))}>
+                                {added.has('oc' + d.fn.addr) ? 'Added to evidence' : 'Add to evidence'}
+                              </button>
+                            </div>
+                            <pre className="max-h-[560px] overflow-auto rounded bg-slate-950 p-2 text-[11px] leading-4 text-slate-200">{oc.code}</pre>
+                            <p className="mt-1 text-[10px] text-slate-500">File Lens's own decompiler. Control flow, calls, strings and arithmetic come from the machine code; names (param_1, local_10) and types are guesses{oc.gotos ? ', and goto marks flow it could not put into if, while or switch' : ''}. The disassembly is the ground truth.</p>
+                          </>
+                        ) : oc?.error ? <p className="text-xs text-red-300">{oc.error}</p> : <p className="text-xs text-slate-400">Decompiling…</p>}
+                      </div>
+                    ); })()}
+                    {pane === 'c' && !(ownCAvailable && cFrom === 'builtin') && (
                       <div className="mt-2">
                         {c?.code ? (
                           <>
@@ -435,7 +467,7 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
                                 <button className={btn} disabled={ghidra.running} onClick={() => decompile([d.fn.addr])}>Decompile this function</button>
                                 <button className={btn} disabled={ghidra.running} onClick={() => decompile(null)}>Decompile all functions</button>
                               </div>
-                            ) : <p className="text-slate-400">Ghidra is not installed.</p>}
+                            ) : <p className="text-slate-400">Ghidra is not installed.{state.overview?.arch !== 'x86' ? ' File Lens\'s own decompiler reads x86 and x86-64 programs; this one is ' + (state.overview?.arch ?? 'another processor') + ', so use the disassembly and flow map.' : engine !== 'builtin' ? ' Choose File Lens\'s own engine in the Engine menu for its built-in decompiler.' : ''}</p>}
                             <p className="mt-1 text-[10px] text-slate-500">The first Ghidra run on a program imports and analyses it (about a minute for small programs, much longer for large ones). Results are saved, so it is only paid once per file.</p>
                             {ghidra.running && <p className="mt-1 text-amber-300">{ghidra.stage}…</p>}
                           </div>

@@ -18,6 +18,7 @@
 import { readFileSync } from 'node:fs';
 import { analyze, type Analysis, type Fn, type RefKind } from '../src/core/engine/analyze';
 import { decode, type Insn } from '../src/core/engine/disasm';
+import { decompileFunction, type Decompiled } from '../src/core/engine/decompile';
 import { addrOfFileOffset, fileOffsetOf, loadImage, readAt, sectionAt, type Image } from '../src/core/engine/loader';
 import type { CodeFunction, CodeImport, CodeOp, CodeOverview, CodeRef, CodeString, FunctionDetail } from '../src/core/code';
 
@@ -64,6 +65,15 @@ export class BuiltinSession {
       analysis: `File Lens built-in engine (${this.a.instructions.toLocaleString('en-US')} instructions followed${this.a.notes.length ? `; ${this.a.notes.join(' ')}` : ''})`,
       seconds: Math.round((Date.now() - t0) / 100) / 10,
     };
+  }
+
+  /** True when File Lens's own decompiler reads this processor (x86 and x86-64). */
+  get canDecompile(): boolean { return this.img.arch === 'x86'; }
+  /** C-like code for one function from File Lens's own decompiler (the function containing addr). */
+  decompile(addr: number): Decompiled & { addr: number } {
+    const f = this.an.functions.get(addr) ?? [...this.an.functions.values()].find((x) => x.blocks.some((b) => addr >= b.start && addr < b.end));
+    if (!f) throw new Error(`No function at 0x${addr.toString(16)}.`);
+    return { ...decompileFunction(this.an, f.addr, (a) => this.nameAt(a) ?? this.an.importAt.get(a)?.name ?? this.an.functions.get(a)?.name), addr: f.addr };
   }
 
   /** A function's instructions in address order (its blocks, decoded again on demand). */

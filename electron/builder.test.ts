@@ -159,4 +159,12 @@ describe('rebuilding websites and programs', () => {
     expect(builderPrompt({ ...base, permission: true })).toContain('Permission given');
     expect(builderPrompt(base)).not.toContain('Permission given');
   });
+  it('rebuilds the look like Craft: placeholders for brand assets unless permission was given', () => {
+    const base = { projectDir: '/tmp/x', appName: 'A', stack: 'web' as const, briefMarkdown: '', sourceKind: 'website' };
+    const no = builderPrompt(base);
+    expect(no).toContain('Rebuild the layout, styling and behaviour yourself from the evidence');
+    expect(no).toContain('Do not substitute a design of your own');
+    expect(no).toContain('neutral placeholders');
+    expect(builderPrompt({ ...base, permission: true })).toContain('Use its logos, brand names and exact words');
+  });
 });

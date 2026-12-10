@@ -23,11 +23,13 @@ const clock = (ms: number) => `${Math.floor(ms / 60000)}m ${String(Math.floor((m
  * Progress of a build as it happens: the builder's own plan with ticks, time so far, and a live
  * preview of the copy (its development server, reloading as files are saved) next to the original.
  */
-export function BuildProgress({ folder, running, startedAt, steps, original }: { folder: string; running: boolean; startedAt: number | null; steps: PlanStep[]; original?: string }) {
+export function BuildProgress({ folder, running, startedAt, steps, original, saves = 0 }: { folder: string; running: boolean; startedAt: number | null; steps: PlanStep[]; original?: string; /** Files the builder has saved so far: the live copy reloads a few seconds after each. */ saves?: number }) {
   const api = typeof window !== 'undefined' ? window.electron : undefined;
   const [preview, setPreview] = useState<{ url?: string; note: string }>({ note: 'Starting the preview when the app is set up…' });
   const [now, setNow] = useState(() => Date.now());
   const [reloadKey, setReloadKey] = useState(0);
+  // The live copy reloads by itself 3 s after the builder saves files (a page that failed while half-written stays blank otherwise).
+  useEffect(() => { if (!saves) return; const t = setTimeout(() => setReloadKey((k) => k + 1), 3000); return () => clearTimeout(t); }, [saves]);
   const [mode, setMode] = useState<'off' | 'overlay' | 'difference'>('off');
   const [opacity, setOpacity] = useState(50);
   const [wide, setWide] = useState(false);

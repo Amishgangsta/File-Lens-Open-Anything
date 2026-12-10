@@ -228,7 +228,7 @@ export function BuildAppSection({ briefMarkdown, sourceKind, references, origina
           {opened?.error && <span className="select-text text-amber-300">{opened.error}</span>}
         </div>
       )}
-      {status !== 'idle' && folder && <BuildProgress folder={folder} running={running} startedAt={startedAt} steps={steps} original={original?.[0]?.desktop} />}
+      {status !== 'idle' && folder && <BuildProgress folder={folder} running={running} startedAt={startedAt} steps={steps} original={original?.[0]?.desktop} saves={log.filter((l) => l.kind === 'tool' && /^(Edit|Write|MultiEdit|apply_patch|file_change|search_replace|write)\b/i.test(l.text)).length} />}
 
       {log.length > 0 && (
         <div className="mt-3 max-h-80 overflow-y-auto rounded border border-slate-700 bg-slate-950 p-2 font-mono text-[11px] leading-5">

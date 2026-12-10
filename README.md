@@ -65,15 +65,15 @@ See the LICENSE file.
   <tr>
     <td width="25%" valign="top">
       <h3>🔍 Open Anything</h3>
-      Files, folders, programs, Android apps, websites, firmware, and game discs. File Lens identifies what each one is, how it is built, and what it does, with evidence behind every answer.
+      Files, folders, programs, Android apps, websites, firmware, and game discs. File Lens identifies file classification, internal architecture, and functional behavior, with evidence behind every answer.
     </td>
     <td width="25%" valign="top">
-      <h3>🛠️ Rebuild It</h3>
+      <h3>🛠️ Software Reconstruction</h3>
       Turn the evidence into a build brief and a new project, then check the result against the original: layouts to the pixel, programs to the byte.
     </td>
     <td width="25%" valign="top">
       <h3>🎮 Remaster Your Games</h3>
-      Not just a bigger picture: rebuilt game code, modern controls, per-machine settings, and a path toward editing the game itself.
+      Beyond conventional resolution enhancement: rebuilt game code, modern controls, per-machine settings, and a path toward editing the game itself.
     </td>
     <td width="25%" valign="top">
       <h3>🔒 Private by Design</h3>
@@ -107,11 +107,11 @@ See the LICENSE file.
 
 ## Websites: The Most In-Depth Knowledge Base Available at This Time
 
-File Lens does more than take a picture of a website. It provides detailed mapping of both front-end and back-end architectures based on all available code, network activity, API interactions, dependencies, and observable system behavior, and shows where every fact came from.
+File Lens extends beyond conventional website capture. It provides detailed mapping of both front-end and back-end architectures based on all available code, network activity, API interactions, dependencies, and observable system behavior, and provides traceable evidence supporting each finding.
 
 ### 1. Site Survey
 
-Choose how deep to look, and File Lens lists everything the site contains in a single table. You decide what to copy instead of guessing at a page limit.
+Select the desired depth of analysis, and File Lens lists everything the site contains in a single table. Define the scope of reconstruction instead of guessing at a page limit.
 
 | Level | What It Finds | Time |
 |---|---|---|
@@ -120,28 +120,28 @@ Choose how deep to look, and File Lens lists everything the site contains in a s
 | **3. Deep** | Everything in Standard, plus the back end, read from the site's scripts: API calls; AI providers, models, routes, and costs; and plans, prices, and coin packs | A few minutes |
 | **4. Everything** | Everything in Deep, plus a design check that compares two pages from each group, and a count of every page's buttons, tabs, and switches | About 5 minutes |
 
-Each row of the results table is one section of the site. It shows the number of pages, whether they share a design, whether sign-in is required, languages, external services, size, API calls, the design check, and the pages the full inspection will visit. Translations are grouped with the pages they translate rather than counted as new pages. A summary shows the total number of pages, the languages, and the time and disk space a full inspection of the selected rows will need. Select the rows you want and click **Scan these**. Surveys are saved and can be reopened at any time.
+Each row of the results table is one section of the site. It shows the number of pages, whether they share a design, whether sign-in is required, languages, external services, size, API calls, structural design validation, and the pages the full inspection will visit. Translations are grouped with the pages they translate rather than counted as new pages. A summary shows the total number of pages, the languages, and the time and disk space a full inspection of the selected rows will need. Select the rows you want and click **Scan these**. Surveys are saved and can be reopened at any time.
 
 On one of our tested websites, the survey found **4,831 pages**: about 350 in the main language and the rest translations, organized into 49 distinct page types (40 individual pages and 9 groups that share a design, each design verified). Level 1 finished in 2 seconds. Level 4, which opened every distinct page type and read the back end, finished in 4 minutes 36 seconds. A complete copy requires 63 page visits, not 4,831.
 
 ### 2. Inspect Every Selected Page and Explore Every Usable Option
 
-File Lens records desktop and mobile screenshots, exact layout measurements, every network request and response, scripts, fonts, and cookies. On every page, it presses each button, tab, switch, and menu and records what happens. It never presses sign-out, delete, buy, or pay, and it never submits forms. You can watch the entire process live.
+File Lens records desktop and mobile screenshots, exact layout measurements, every network request and response, scripts, fonts, and cookies. On every page, it presses each button, tab, switch, and menu and documents the resulting application behavior. It never presses sign-out, delete, buy, or pay, and it never submits forms. You can watch the entire process live.
 
 ### 3. Map the Back End
 
-The **Back end** tab (also saved as BACKEND.md) shows what runs behind the site:
+The **Back end** tab (also saved as BACKEND.md) documents the observable back-end architecture:
 
-- The site's own servers and every API call it made, grouped by type (tRPC, GraphQL, or REST), with the shape of each response and an example (personal information hidden)
+- The site's own servers and every API call it made, grouped by type (tRPC, GraphQL, or REST), with the structure of each response and an example (personal information hidden)
 - The external services it uses for payments, sign-in, age verification, bot protection, storage, hosting, analytics, and monitoring
 - The **AI providers and models** named in its code, with their routes, costs, and whether each one is active
 - Its **plans, prices, and coin packs**, and the technology it is built with
 
-On one of our tested websites, File Lens found 45 kinds of API call in 21 groups, 5 payment companies, 16 AI models spread across several AI providers and the site's own servers, and every subscription plan with its sale prices. Every item identifies the file and the location where it was found. Code that runs privately on a company's servers cannot be observed externally, and File Lens states this clearly.
+On one of our tested websites, File Lens found 45 distinct API call types in 21 groups, 5 payment companies, 16 AI models spread across several AI providers and the site's own servers, and every subscription plan with its sale prices. Every item identifies the file and the location where it was found. Code that runs privately on a company's servers cannot be observed externally, and File Lens states this clearly.
 
-### 4. Rebuild It, Front End and Back End
+### 4. Front-End and Back-End Reconstruction
 
-The build brief includes the layout, the behavior of every control, and the back-end map. The AI builder you choose (Claude Code, Codex, Grok Build, Gemini CLI, OpenCode, or any OpenRouter model) is instructed to treat the original as the design. It builds a local back end with the same API calls, responses, prices, and AI model list, plus a single setting for connecting real AI providers. The finished copy opens in your browser.
+The build brief includes the layout, the behavior of every control, and the back-end map. The AI builder you choose (Claude Code, Codex, Grok Build, Gemini CLI, OpenCode, or any OpenRouter model) is instructed to treat the original as the design. It builds a local back end with the same API calls, responses, prices, and AI model list, plus a single setting for connecting real AI providers. The reconstructed application launches locally in your browser.
 
 ---
 
@@ -149,7 +149,7 @@ The build brief includes the layout, the behavior of every control, and the back
 
 **Reconstruct the game. Improve the experience. Preserve the original.**
 
-Game Enhancement is part of the File Lens platform: a workflow for preserving, rebuilding, and modernizing classic games, with a path toward editing reconstructed game logic rather than merely enlarging the original picture. It also stays private: your disc, your saves, and the rebuilt game never leave your computer.
+Game Enhancement is part of the File Lens platform: a workflow for preserving, rebuilding, and modernizing classic games, with a path toward editing reconstructed game logic rather than conventional resolution upscaling. It also stays private: your disc, your saves, and the rebuilt game never leave your computer.
 
 <p align="center">
   <img src="docs/images/metroid-ship-split.jpg" alt="Samus's gunship landing on Aether: the left half from the GameCube original, the right half enhanced, with sharp hull edges and readable rock detail" width="100%">
@@ -191,7 +191,7 @@ Game Enhancement is part of the File Lens platform: a workflow for preserving, r
 <p align="center">
   <img src="docs/images/game-rebuild.png" alt="File Lens rebuilding Metroid Prime 2's main program from source: rebuilt program identical to the original, byte for byte, same SHA-256; 952,140 instructions, 69,292 labels, 9 seconds" width="100%">
   <br>
-  <sub>File Lens turns Metroid Prime 2's main program into PowerPC assembly source, rebuilds it, and compares the result: identical to the original, byte for byte, with the same SHA-256. It processes 952,140 instructions in 9 seconds on an older laptop.</sub>
+  <sub>File Lens turns Metroid Prime 2's main program into PowerPC assembly source, rebuilds it, and compares the result: identical to the original, byte for byte, with the same SHA-256. It processes 952,140 instructions in 9 seconds on a previous-generation development laptop.</sub>
 </p>
 
 ### Remaster, Not Just Upscale
@@ -204,7 +204,7 @@ Upscaling makes the same game bigger. Remastering changes the game: its code, it
 | Edge-aware 2D smoothing | xBRZ demonstrated on Top Gear; Scale2x reference algorithm implemented |
 | Controller detection and mapping | Implemented in the game launcher; hardware-specific mappings require validation |
 | Dead zones, response curves and sensitivity | Reference control core implemented; application at the live input boundary remains work in progress |
-| Spare controller buttons | Original/enhanced view, quick save, quick load, and return-to-menu actions implemented; physical-button validation incomplete |
+| Additional controller inputs | Original/enhanced view, quick save, quick load, and return-to-menu actions implemented; physical-button validation incomplete |
 | Performance-aware rendering | Per-machine settings and measured baselines; steady 60 FPS is a target, not a universal guarantee |
 | Native recompilation | Gran Turismo 2 feasibility prototype translates the main program and six overlays into C; partial boot and first rendered screens documented |
 | Game logic and behavior editing | Remastering objective using reconstructed code and game-specific adapters; generalized editing is not yet demonstrated |
@@ -214,7 +214,7 @@ Upscaling makes the same game bigger. Remastering changes the game: its code, it
 ### Private by Design
 
 - **Your games stay yours.** Discs, saves, and rebuilt programs are read and written on your computer. Nothing is uploaded.
-- **The original is never changed.** Enhancements are applied when the game runs; the rebuild goes into its own folder.
+- **The original is never changed.** Enhancements are applied when the game runs; reconstructed files are stored in a separate directory.
 - **Nothing is distributed.** File Lens ships no game files; you bring your own copy.
 
 ### Measured on Real Hardware
@@ -241,17 +241,17 @@ The native feasibility prototype translates **440,154 MIPS instructions** across
 
 <p align="center"><img src="docs/images/games-tab.png" alt="The File Lens Games tab: Metroid Prime 2: Echoes, Top Gear and Gran Turismo 2 as cards with Play enhanced and Original buttons, the controller and emulator status, and the picture level per system" width="100%"><br><sub><b>The Games tab inside File Lens.</b> Captured December 8, 2026.</sub></p>
 
-Game Enhancement is part of File Lens itself: open the **Games** tab (or the *Game Enhancement* start-menu entry, which opens File Lens directly to it). Each game is a card with its picture and two buttons, **Play enhanced** and **Original**; the picture level is set per system for the computer you are using. The tab works with the mouse, the keyboard (arrow keys, Enter, and O), or a game controller (stick or D-pad; Cross to play, Square for the original look). PS4, PS5, and Xbox controllers are detected automatically over Bluetooth or USB cable.
+Game Enhancement is part of File Lens itself: open the **Games** tab (or the *Game Enhancement* start-menu entry, which opens File Lens directly to it). Each game is a card with its picture and two buttons, **Play enhanced** and **Original**; rendering quality settings are set per system for the computer you are using. The tab works with the mouse, the keyboard (arrow keys, Enter, and O), or a game controller (stick or D-pad; Cross to play, Square for the original look). PS4, PS5, and Xbox controllers are detected automatically over Bluetooth or USB cable.
 
-While a game runs, the controller's spare buttons do the rest: **PS** closes the game and brings File Lens back, the **touchpad** switches between the original and enhanced look, **Share** quick-saves, and **L3 + R3** quick-loads. Saves are shared with the standalone emulators (Dolphin and RetroArch), and the game files are never changed.
+While a game runs, additional controller inputs provide direct access to enhancement and session controls: **PS** closes the game and brings File Lens back, the **touchpad** switches between the original and enhanced look, **Share** quick-saves, and **L3 + R3** quick-loads. Saves are shared with the standalone emulators (Dolphin and RetroArch), and the game files are never changed.
 
-The same functions are available to agents and on the command line: `filelens games`, `game-level`, `game-plan` (what starting a game writes and runs, without starting it), `game-play` (requires `--confirmed true`), and `game-stop`. The native recompilation research lives in [research/game-native](research/game-native/README.md). Original game assets are not distributed.
+The same functions are available to agents and on the command line: `filelens games`, `game-level`, `game-plan` (what starting a game writes and runs, without starting it), `game-play` (requires `--confirmed true`), and `game-stop`. Native recompilation research is documented in [research/game-native](research/game-native/README.md). Original game assets are not distributed.
 
 ---
 
 ## Commercial Development Case Study: Lock Witness
 
-### From Investigation to a Real Product on Google Play
+### From Software Research to Commercial Deployment on Google Play
 
 File Lens is more than a reverse-engineering demonstration. It was used in the research and development of **Lock Witness**, an original commercial Android application for device owners that records failed-unlock incidents and preserves evidence locally.
 
@@ -306,7 +306,7 @@ On December 2, 2026, all three platforms were given the same task: reconstruct t
   </tr>
 </table>
 
-**The page tested:** The home page of an AI photo and video service, about 6,200 px tall on desktop and 6,900 px on a phone. It has a black background with white text throughout; a top menu with a logo, four section links, a sign-in link, and a call-to-action button; a large opening section with side cards; a scrolling strip; rows of picture cards; an automatic slideshow of user stories; three "how it works" steps; a safety section; expandable questions and answers; a final call to action; and a footer. Screenshots of the site are not shown.
+**The page tested:** The home page of an AI photo and video service, about 6,200 px tall on desktop and 6,900 px on a mobile display. It has a black background with white text throughout; a top menu with a logo, four section links, a sign-in link, and a call-to-action button; a large opening section with side cards; a scrolling strip; rows of image-based content cards; an automatic slideshow of user stories; three "how it works" steps; a safety section; expandable questions and answers; a final call to action; and a footer. Screenshots of the site are not shown.
 
 Desktop viewport: 1366 × 900; mobile viewport: 390 × 844. Layout accuracy is the average, across the original's visible elements, of max(0, 1 − pixels off / 100), with missing elements scored zero. This is a single developer-run benchmark, not an independent certification or proof of general superiority. REA finished faster and had more elements within 4 pixels; File Lens led in overall layout accuracy and input-token metrics.
 
@@ -382,7 +382,7 @@ An overview follows. Every area is described in detail in the [full capability l
 | Comparison | Changes between supported versions of files or application folders |
 | Controlled Linux execution | Optional bubblewrap and strace observation with explicit approval |
 
-For websites, File Lens surveys every page, maps the back end it can see (API calls and their responses, external services, AI providers and models, and prices) and rebuilds it as a working local stand-in. Code and data that exist only inside the company's servers are not visible externally and are not recovered.
+For websites, File Lens surveys every page, maps the back end it can see (API calls and their responses, external services, AI providers and models, and prices) and rebuilds it as a functional local implementation. Code and data that exist only inside the company's servers are not visible externally and are not recovered.
 
 ### X-Ray: Games and Software Preservation
 
@@ -402,7 +402,7 @@ Byte-identical assembly reconstruction is not equivalent to recovery of the orig
 <p align="center">
   <img src="docs/images/game-xray.png" alt="File Lens X-ray of the Metroid Prime 2: Echoes GameCube disc: game ID G2ME01, 215 files by type, 20 data packages with 46,593 resources, extraction buttons and 13 evidence records" width="100%">
   <br>
-  <sub><b>X-ray</b> of the Metroid Prime 2 disc: what the game is made of, inside its data packages, with every observation kept as evidence. The disc is read in small pieces and is never loaded into memory all at once.</sub>
+  <sub><b>X-ray</b> of the Metroid Prime 2 disc: the game's internal structure and resource composition, inside its data packages, with every observation kept as evidence. Disc data is processed incrementally and is never loaded into memory all at once.</sub>
 </p>
 
 ---
@@ -418,7 +418,7 @@ File Lens investigates and reconstructs software. **Deep Lens**, now part of Fil
       <ul>
         <li>Read-only case copies and SHA-256 verification</li>
         <li>Hash-chained custody logs</li>
-        <li>Evidence timelines and repeatable recipes</li>
+        <li>Evidence timelines and reproducible forensic workflows</li>
         <li>HTML and JSON forensic reports</li>
       </ul>
     </td>
@@ -452,10 +452,10 @@ File Lens investigates and reconstructs software. **Deep Lens**, now part of Fil
   </tr>
 </table>
 
-Deep Lens has 23 documented passing tests, and its recovery has been verified on test images and a virtual drive; validation on physical drives is a documented next step. It was proven inside File Lens by repeating two real studies from their preserved copies: the G-Code study reproduced all 16 original findings, and the LockWitness study reproduced 35 of 43, with the remaining 8 depending only on a build file that no longer exists ([proof](docs/DEEPLENS-PROOF.md)).
+Deep Lens has 23 documented passing tests, and its recovery has been verified on test images and a virtual drive; validation on physical drives is a documented next step. Deep Lens integration was validated within File Lens by repeating two real studies from their preserved copies: the G-Code study reproduced all 16 original findings, and the LockWitness study reproduced 35 of 43, with the remaining 8 depending only on a build file that no longer exists ([proof](docs/DEEPLENS-PROOF.md)).
 
 <p align="center">
-  <img src="docs/images/deep-lens.png" alt="The Deep Lens tab inside File Lens: the G-Code full check study with 1 target, 17 evidence records, 0 needing a look and 17 custody entries, the target's SHA-256, and Verify integrity and Write report buttons" width="100%">
+  <img src="docs/images/deep-lens.png" alt="The Deep Lens tab inside File Lens: the G-Code full check study with 1 target, 17 evidence records, zero evidence records requiring review and 17 custody entries, the target's SHA-256, and Verify integrity and Write report buttons" width="100%">
   <br>
   <sub><b>Deep Lens tab inside File Lens:</b> a real study, with a cryptographically verified target and every action recorded in the custody log.</sub>
 </p>
@@ -473,7 +473,7 @@ File Lens combines a visual desktop workbench with a command-line interface and 
 | Desktop | Interactive inspection, build briefs, website capture, reconstruction verification, and game X-ray |
 | CLI | Repeatable analysis and machine-readable output |
 | MCP | 250 tools, including 10 Deep Lens forensic tools and 5 Game Enhancement tools; each is also available as a CLI command |
-| AI choice | Two separate selections, as in REA and Craft: an AI agent for software analysis, which analyzes the target, and an AI agent for software reconstruction, which reconstructs it. Use your own Claude Code, Codex, Grok Build, Gemini CLI, or OpenCode subscription, or the extra slot (OpenRouter or any Anthropic-compatible API address with your key). File Lens imposes no spending limits; usage and spending are governed solely by the limits you configure or those associated with your AI provider’s subscription plan. |
+| AI choice | Two separate selections, as in REA and Craft: an AI agent for software analysis, which analyzes the target, and an AI agent for software reconstruction, which reconstructs it. Use your own Claude Code, Codex, Grok Build, Gemini CLI, or OpenCode subscription, or an additional provider configuration (OpenRouter or any Anthropic-compatible API address with your key). File Lens imposes no spending limits; usage and spending are governed solely by the limits you configure or those associated with your AI provider’s subscription plan. |
 | Evidence notebook | Stable evidence identifiers, target hashes, findings, and Markdown export |
 
 An MCP-capable agent can be configured to call the available inspection tools. Claude Code, Codex, and Grok Build were tested on the development laptop; Gemini CLI and OpenCode follow their published command lines. Desktop-only functionality is not necessarily exposed through MCP.
@@ -495,7 +495,7 @@ Static inspection reads local bytes without executing the target. Network-depend
 
 Linux executable observation uses optional bubblewrap/strace with explicit approval, a time limit, and networking disabled by default. Clean-room restrictions and forensic evidence preservation serve different purposes and are not substitutes for full containment of untrusted code.
 
-### Protective Feature: Key Protection and Isolation
+### Protective Feature: Credential Security and Isolation
 
 Malicious software dependencies designed to steal stored API keys, access tokens, and authentication credentials represent a well-documented security risk. The September 2025 Shai-Hulud software supply chain attack, documented by the Cybersecurity and Infrastructure Security Agency (CISA), demonstrated how compromised npm packages could harvest and expose sensitive developer credentials. File Lens incorporates credential isolation and protective safeguards specifically designed to mitigate these threats.
 
@@ -504,7 +504,7 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 
 - **Each AI builder receives only its own sign-in key.** Codex receives its OpenAI key, Grok Build its xAI key, Gemini CLI its Google key, and Claude Code its Anthropic key. Every other key on your computer, including cloud, payment, GitHub, database, and other AI provider keys, is kept away from the builder and from the code generated by File Lens and the software dependencies installed during development.
 - **Each AI builder operates within an isolated environment, away from your computer's private files (Linux).** The builder runs in an isolated space where your home folder is replaced by an empty one. It contains only the project, the builder's own sign-in, and your programming tools. SSH and GPG keys, the SSH key agent, cloud and GitHub logins, browser profiles, the desktop keychain, other AI programs' logins, File Lens's saved keys, your documents, and other projects are simply not there to read, for the AI or for any package or code it installs. The project folder is the only place it can change. Each build's activity log states that isolation is active.
-- **Picture and 3D keys never reach the AI.** File Lens's own picture tool uses them, and the builder can only ask that tool for a picture. The tool reads its one-time key file the moment it starts and deletes it before the builder can run anything.
+- **Image-generation and 3D service credentials never reach the AI.** File Lens's own picture tool uses them, and the builder can only ask that tool for a picture. The tool reads its one-time key file the moment it starts and deletes it before the builder can run anything.
 - **Keys you save in the app are encrypted** with your computer's keychain and are never displayed in full. Save your keys in the app rather than in a plain `keys.env` file, which any program you run can read.
 - **File Lens itself contains no secrets.** Both repositories are scanned for secrets, and GitHub push protection is enabled.
 
@@ -518,7 +518,7 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 |:--|:--|
 | File Lens desktop | Version 0.2.1 packaging documented |
 | Linux AppImage | Documented working inspection, code view, and Ghidra integration |
-| Windows installer | Available to download; contents verified; **not yet tested on a real Windows PC**; unsigned |
+| Windows installer | Available to download; contents verified; **not yet tested on physical Windows hardware**; unsigned |
 | macOS | Available to download (ZIP, Intel and Apple Silicon); built on Linux; **not yet tested on a Mac**; unsigned |
 | Deep Lens | Built into File Lens: Deep Lens tab, `filelens deep` command line, MCP tools, and 22 forensic plug-ins |
 | Game Enhancement | Built into File Lens: Games tab, start-menu entry, 5 CLI/MCP tools; rendering enhancements working; experimental native recompilation; broader remastering under development |
@@ -529,7 +529,7 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 
 ## Download and Install
 
-**New to File Lens? Start with the [Getting Started Guide](docs/USER-GUIDE.md).** It covers installation, connecting your AI (Claude, Codex, Grok, Gemini, OpenCode, or OpenRouter), opening something, analyzing it and reconstruction.
+**New to File Lens? Start with the [Getting Started Guide](docs/USER-GUIDE.md).** It covers installation, connecting your AI (Claude, Codex, Grok, Gemini, OpenCode, or OpenRouter), target selection, analysis, and software reconstruction.
 
 Get File Lens 0.2.1 from the **[Releases page](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest)**, or choose a file directly:
 

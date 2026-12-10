@@ -23,17 +23,16 @@ writeFileSync(fake, `#!/bin/sh\nprintf '%s\\n' "$@" > "${dir}/args.txt"\necho '{
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe('questions about a build', () => {
-  it('gives Claude only read-only tools and a spending limit', () => {
-    const a = questionArgs(dir, 'Why Godot?', { budgetUsd: 0.4 });
+  it('gives Claude only read-only tools and no spending limit', () => {
+    const a = questionArgs(dir, 'Why Godot?');
     expect(a[a.indexOf('--allowedTools') + 1]).toBe('Read Glob Grep');
     expect(a[a.indexOf('--disallowedTools') + 1]).toMatch(/Bash Edit Write/);
-    expect(a[a.indexOf('--max-budget-usd') + 1]).toBe('0.4');
+    expect(a).not.toContain('--max-budget-usd');
     expect(a[1]).toMatch(/do not create, change or delete any file[\s\S]*Question: Why Godot\?/);
   });
-  it('needs confirmed, answers, and keeps the question with the project', async () => {
-    await expect(rebuildQuestionAsk(dir, 'Where are the latest files?', { claudeCommand: fake })).rejects.toThrow(/confirmed/);
-    const q = await rebuildQuestionAsk(dir, 'Where are the latest files?', { confirmed: true, claudeCommand: fake, model: 'claude-sonnet-5-5' });
-    expect(q.ok).toBe(true); expect(q.answer).toMatch(/app\/src/); expect(q.costUsd).toBe(0.031);
+  it('answers with the chosen AI and keeps the question with the project', async () => {
+    const q = await rebuildQuestionAsk(dir, 'Where are the latest files?', { ai: { harness: 'claude' }, command: fake, model: 'claude-sonnet-5-5' });
+    expect(q.ok).toBe(true); expect(q.answer).toMatch(/app\/src/); expect(q.costUsd).toBe(0.031); expect(q.ai).toBe('claude');
     expect(readFileSync(join(dir, 'args.txt'), 'utf8')).toMatch(/--model\nclaude-sonnet-5-5/);
     const l = rebuildQuestions(dir); expect(l.count).toBe(1); expect(l.questions[0].question).toBe('Where are the latest files?'); expect(l.spentUsd).toBe(0.03);
   });

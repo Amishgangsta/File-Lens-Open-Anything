@@ -178,7 +178,7 @@ function TargetView({ target, onOpenApk, onOpenPath }: { target: OpenedTarget; o
   const program = ['pe-exe', 'pe-dll', 'dotnet-exe', 'dotnet-dll', 'elf-exe', 'elf-shared', 'elf-object', 'gc-dol', 'game-rom'].includes(triage.kind);
   const inspector = inspectorTitle(triage.kind, ref.kind);
   const godot = ['godot-pck', 'godot-game'].includes(triage.kind) || triage.facts.some((f) => f.label === GODOT_FACT.label);
-  useEffect(() => { wb?.setCase({ name: ref.name, kind: triage.label, sha256: ref.sha256, evidence: evidence.length }); }, [ref.name, triage.label, ref.sha256, evidence.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { wb?.setCase({ name: ref.name, kind: triage.label, sha256: ref.sha256, evidence: evidence.length, path: ref.path }); }, [ref.name, triage.label, ref.sha256, evidence.length, ref.path]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { wb?.log(`Opened ${ref.name} (${triage.label})`); wb?.show(inspector ? 'case-inspect' : godot ? 'case-godot' : triage.kind === 'unity-game' ? 'case-unity' : ['unreal-game', 'unreal-package'].includes(triage.kind) ? 'case-unreal' : 'case-overview'); return () => wb?.setCase(null); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (

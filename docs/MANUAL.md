@@ -68,12 +68,22 @@ File Lens first reads only the start of a file (64 KB) and its fingerprint, then
 
 What File Lens measures on every page, at desktop (1366 px) and phone (390 px) width: every box's place and style, every line of text as drawn (words, line breaks, font, size, weight, colour), a full-length screenshot (also cut into sections), a plain screenshot with pictures hidden, rows that move by themselves (carousels: how far, how often, where they stop), the web fonts used, and how things animate.
 
+## AI: tearing down and building
+
+The **✦ AI** button at the top opens the AI window:
+
+- **Tear down / inspect with** and **Put it back together with**: two separate choices, each an AI and a model. The AIs are the subscription programs found on this computer (Claude Code, Codex, Grok Build, Gemini CLI, OpenCode: installed? signed in?) and the **extra slot**: OpenRouter or any other address that speaks the Anthropic API, a model and your key (kept encrypted).
+- **Ask the AI to tear it down**: the inspecting AI gets every File Lens tool, takes the open target (or any path or website) apart and answers your question with the evidence. It only reads. Earlier questions and answers are kept.
+- File Lens sets no spending limits; each AI uses your own subscription or account as you like.
+
+Command line and agents: `filelens ai-models` (what is installed and chosen), `filelens ai-model-set inspect codex` / `ai-model-set build grok grok-build`, `filelens ask <path or address> "question"`, and settings `aiExtraAddress`, `aiExtraModel` (key: `FILELENS_AI_EXTRA_KEY` or `OPENROUTER_API_KEY` in `~/.config/filelens/keys.env`).
+
 ## 5. Building a copy and checking it
 
 On a website's **Build Brief** tab:
 
 1. **Build a copy** — give it a name (used for its folder) and any notes (for example, where stand-in pictures are). The look is "Match the original pixel by pixel and word by word". Press **Start building**.
-   - The builder is Claude Code on this computer (your Claude plan or API account).
+   - The builder is the AI you chose for putting it back together (the **✦ AI** button at the top, or the choice under the build panel's heading): your Claude Code, Codex, Grok Build, Gemini CLI or OpenCode subscription, or the extra slot (OpenRouter or any address that speaks the Anthropic API, with your key). File Lens sets no spending limit.
    - **Build progress** shows the builder's plan with ticks, the time so far, and the copy running live next to the original.
    - **Original on top** — lay the original over the live copy: **Overlay** (with a see-through slider) or **Difference** (matching parts turn black). **Wide view** gives the comparison the whole width.
 2. **Check a build** — builds the copy, opens it in a hidden browser and measures it exactly like the original. The result (LAYOUT-DIFF.md in the build folder) has, per page:

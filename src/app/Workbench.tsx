@@ -1,3 +1,15 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// Free to use, copy, change and share, including commercially,
+// as long as this copyright notice and the MIT license are kept.
+// See the LICENSE file.
+// ============================================================
 /**
  * The File Lens workbench ("light-table" design, New UI/DESIGN.md): case strip, rail of plates,
  * one plate at a time, the ledger (evidence, notebook, activity) and a command line.
@@ -6,6 +18,7 @@
  * another plate is shown, so running jobs and results are kept. Panels with their own tabs call
  * usePlateTabs() so the tabs appear in the rail under their plate.
  */
+import { AiPanel } from '../features/start/AiPanel';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -16,7 +29,7 @@ export type Mode = 'static' | 'live' | 'build';
 
 type PlateInfo = { id: string; title: string; group: PlateGroup; order: number; intro?: string; mode?: Mode };
 type TabSet = { plate: string; items: { id: string; label: string; count?: number }[]; active: string; select: (id: string) => void };
-export type CaseInfo = { name: string; kind: string; sha256: string; evidence: number } | null;
+export type CaseInfo = { name: string; kind: string; sha256: string; evidence: number; path?: string } | null;
 export type Activity = { at: string; text: string };
 export type Command = { id: string; label: string; hint: string; run: (arg: string) => void; takesArg?: boolean };
 
@@ -99,6 +112,7 @@ export function Workbench({ children }: { children: ReactNode }) {
   const [readMode, setReadModeState] = useState<'deep' | 'clean'>('deep');
   useEffect(() => { void window.electron?.getSettings?.().then((s) => setReadModeState(s.readMode === 'clean' ? 'clean' : 'deep')).catch(() => {}); }, []);
   const setReadMode = (m: 'deep' | 'clean') => { setReadModeState(m); void window.electron?.setSettings?.({ readMode: m }); };
+  const [aiOpen, setAiOpen] = useState(false);
   const [commandsByOwner, setCommandsByOwner] = useState<Record<string, Command[]>>({});
   const [evEl, setEvEl] = useState<HTMLElement | null>(null);
   const [nbEl, setNbEl] = useState<HTMLElement | null>(null);
@@ -183,9 +197,11 @@ export function Workbench({ children }: { children: ReactNode }) {
                 {readMode === 'deep' ? '◉ Deep' : '◌ Clean room'}
               </button>
             )}
+            {window.electron && <button onClick={() => setAiOpen(true)} title="Which AI tears targets down and which puts them back together (your Claude, Codex, Grok, Gemini or OpenCode subscription, or the extra slot), and ask the AI about this target.">✦ AI</button>}
             <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title="Darkroom / Daylight">◐ {theme === 'dark' ? 'Daylight' : 'Darkroom'}</button>
           </div>
         </header>
+        {aiOpen && <AiPanel target={caseInfo?.path} onClose={() => setAiOpen(false)} />}
 
         <nav className="wb-rail" aria-label="Plates">
           {GROUP_ORDER.map((g) => {

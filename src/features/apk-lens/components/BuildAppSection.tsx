@@ -1,30 +1,43 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// Free to use, copy, change and share, including commercially,
+// as long as this copyright notice and the MIT license are kept.
+// See the LICENSE file.
+// ============================================================
 import { useEffect, useRef, useState } from 'react';
 import { Card } from '../../../components/Card';
 import { RebuildCheck, type OriginalPage } from '../../start/RebuildCheck';
 import { BuildProgress, type PlanStep } from './BuildProgress';
+import { AiSettings } from '../../start/AiPanel';
 
 type Props = { briefMarkdown: string; originalName: string; sourceKind?: string; references?: Array<{ from: string; name: string }>; original?: OriginalPage[] };
 
 type LogLine = { kind: 'activity' | 'tool' | 'result' | 'error' | 'info'; text: string };
 
-/** Desktop only: hands the build brief to Claude Code to build a copy of the original. */
+/** Desktop only: hands the build brief to the AI chosen for building (Claude Code, Codex, Grok Build, Gemini CLI, OpenCode or the extra slot). */
 export function BuildAppSection({ briefMarkdown, sourceKind, references, original }: Props) {
   const api = typeof window !== 'undefined' ? window.electron : undefined;
-  const [claude, setClaude] = useState<{ ok: boolean; version?: string; error?: string } | null>(null);
+  const [claude, setClaude] = useState<{ ok: boolean; version?: string; error?: string; name?: string; model?: string } | null>(null);
   const [appName, setAppName] = useState('');
   const [folder, setFolder] = useState('');
   const [folderTouched, setFolderTouched] = useState(false);
   const [notes, setNotes] = useState('');
-  const [budget, setBudget] = useState(15);
-  const [assetBudget, setAssetBudget] = useState(0);
+  const [makeAssets, setMakeAssets] = useState(false);
   type Stack = 'web' | 'apple' | 'rust' | 'godot' | 'unity' | 'unreal';
   const [stack, setStack] = useState<Stack>('web');
   const [engines, setEngines] = useState<import('../../../../electron/engines').EngineFound[]>([]);
   useEffect(() => { void window.electron?.builderEngines?.().then(setEngines).catch(() => {}); }, []);
   const engine = engines.find((e) => e.id === stack);
   const [fidelity, setFidelity] = useState<'close' | 'own'>('close');
-  const [keys, setKeys] = useState<{ fal: boolean; openai: boolean; meshy: boolean } | null>(null);
-  const [keyDraft, setKeyDraft] = useState<{ provider: 'fal' | 'openai' | 'meshy'; key: string }>({ provider: 'fal', key: '' });
+  type AssetProvider = 'fal' | 'openai' | 'meshy' | 'openrouter' | 'xai';
+  const [keys, setKeys] = useState<Record<AssetProvider, boolean> | null>(null);
+  const [keyDraft, setKeyDraft] = useState<{ provider: AssetProvider; key: string }>({ provider: 'fal', key: '' });
   const [status, setStatus] = useState<'idle' | 'running' | 'done' | 'failed' | 'stopped'>('idle');
   const [log, setLog] = useState<LogLine[]>([]);
   const [result, setResult] = useState<{ ok: boolean; costUsd?: number; turns?: number; durationMs?: number } | null>(null);
@@ -84,7 +97,7 @@ export function BuildAppSection({ briefMarkdown, sourceKind, references, origina
     setResult(null);
     setSteps([]);
     setStartedAt(Date.now());
-    const r = await api!.builderStart({ projectDir: folder, appName: appName.trim(), stack, fidelity, briefMarkdown, notes: notes.trim() || undefined, maxBudgetUsd: budget > 0 ? budget : undefined, sourceKind, references, assets: assetBudget > 0 ? { budgetUsd: assetBudget, avoidNames: [] } : undefined });
+    const r = await api!.builderStart({ projectDir: folder, appName: appName.trim(), stack, fidelity, briefMarkdown, notes: notes.trim() || undefined, sourceKind, references, assets: makeAssets ? { avoidNames: [] } : undefined });
     if (r.ok) setStatus('running');
     else { setStatus('idle'); setError(r.error ?? 'Could not start the build.'); }
   }
@@ -100,26 +113,23 @@ export function BuildAppSection({ briefMarkdown, sourceKind, references, origina
     <Card className="p-4">
       <h3 className="text-sm font-semibold text-slate-100">Build a copy</h3>
       <p className="mt-1 max-w-3xl text-xs text-slate-400">
-        Hands this brief to Claude Code on this computer. It builds a copy of the original — same screens, words, layout
-        and features — in the folder below, and writes FEATURES.md listing what was built. It may only edit files in that folder and
-        run the build tools for the kind of app chosen. This uses your Claude Code plan or API account.
+        Hands this brief to the AI you chose for putting it back together — your Claude Code, Codex, Grok Build, Gemini CLI or
+        OpenCode subscription, or the extra slot. It builds a copy of the original — same screens, words, layout and features — in the
+        folder below, and writes FEATURES.md listing what was built. It works only in that folder.
       </p>
       <div className="mt-2 max-w-3xl border-l-2 border-amber-400 bg-slate-900 px-3 py-2 text-xs text-slate-300">
         <p className="font-semibold text-slate-100">Scope: front end only</p>
         <p className="mt-1">File Lens reproduces what the original presents on screen — layout, appearance and behaviour — measured precisely and rebuilt to match. Server-side components (application code, APIs, AI prompts and model providers, stored data) are never delivered to the browser, so they cannot be observed or reproduced. Where File Lens detects them (service addresses, provider names), they are listed, and the copy substitutes working stand-ins with sample data.</p>
       </div>
       {claude && !claude.ok && <p className="mt-2 rounded bg-red-950/40 px-3 py-2 text-xs text-red-300">{claude.error}</p>}
-      {claude?.ok && <p className="mt-1 text-[11px] text-slate-500">Builder: Claude Code {claude.version}</p>}
+      {claude?.ok && <p className="mt-1 text-[11px] text-slate-500">Builder: {claude.name ?? 'Claude Code'}{claude.model ? ` · ${claude.model}` : ''}{claude.version ? ` (${claude.version})` : ''}</p>}
+      <div className="mt-2 max-w-3xl"><AiSettings compact="build" onChanged={() => { void api.builderCheck().then(setClaude); }} /></div>
+      <button className="mt-1 text-[11px] text-cyan-300 hover:underline" onClick={() => { void api.builderCheck().then(setClaude); }}>Check the builder again</button>
 
       <div className="mt-3 grid gap-3 md:grid-cols-2">
         <label className="text-xs text-slate-300">
           New app name
           <input value={appName} onChange={(e) => setAppName(e.target.value)} disabled={running} placeholder="For example: Studio 73"
-            className="mt-1 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none" />
-        </label>
-        <label className="text-xs text-slate-300">
-          Spending cap (USD, for accounts billed per use)
-          <input type="number" min={0} step={1} value={budget} onChange={(e) => setBudget(Number(e.target.value))} disabled={running}
             className="mt-1 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none" />
         </label>
         <label className="text-xs text-slate-300 md:col-span-2">
@@ -155,11 +165,11 @@ export function BuildAppSection({ briefMarkdown, sourceKind, references, origina
         </label>
         <div className="rounded border border-slate-700/60 p-2 text-xs text-slate-300 md:col-span-2">
           <p className="font-semibold text-slate-200">Pictures and 3D models (optional)</p>
-          <p className="mt-0.5 text-[11px] text-slate-400">With your own fal.ai, OpenAI or Meshy key, the builder can make original pictures (about $0.08–0.15 each) and 3D models (about $0.40–0.50 each) for the new app. Keys are stored encrypted on this computer and given only to File Lens's generation tool during a build.</p>
+          <p className="mt-0.5 text-[11px] text-slate-400">With your own fal.ai, OpenAI, OpenRouter, xAI or Meshy key, the builder can make original pictures (about $0.08–0.15 each) and 3D models (about $0.40–0.50 each) for the new app. Keys are stored encrypted on this computer and given only to File Lens's generation tool during a build.</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <span className="text-[11px] text-slate-400">Saved keys: {keys ? (Object.entries(keys).filter(([, v]) => v).map(([k]) => (k === 'fal' ? 'fal.ai' : k === 'openai' ? 'OpenAI' : 'Meshy')).join(', ') || 'none') : '…'}</span>
-            <select value={keyDraft.provider} onChange={(e) => setKeyDraft({ provider: e.target.value as 'fal' | 'openai' | 'meshy', key: '' })} disabled={running} className="rounded border border-slate-600 bg-slate-900 px-1 py-1 text-xs text-slate-100">
-              <option value="fal">fal.ai (pictures and 3D)</option><option value="openai">OpenAI (pictures)</option><option value="meshy">Meshy (3D)</option>
+            <span className="text-[11px] text-slate-400">Saved keys: {keys ? (Object.entries(keys).filter(([, v]) => v).map(([k]) => ({ fal: 'fal.ai', openai: 'OpenAI', meshy: 'Meshy', openrouter: 'OpenRouter', xai: 'xAI' } as Record<string, string>)[k] ?? k).join(', ') || 'none') : '…'}</span>
+            <select value={keyDraft.provider} onChange={(e) => setKeyDraft({ provider: e.target.value as AssetProvider, key: '' })} disabled={running} className="rounded border border-slate-600 bg-slate-900 px-1 py-1 text-xs text-slate-100">
+              <option value="fal">fal.ai (pictures and 3D)</option><option value="openai">OpenAI (pictures)</option><option value="openrouter">OpenRouter (pictures)</option><option value="xai">xAI / Grok (pictures)</option><option value="meshy">Meshy (3D)</option>
             </select>
             <input type="password" value={keyDraft.key} onChange={(e) => setKeyDraft({ ...keyDraft, key: e.target.value })} disabled={running} placeholder="API key" autoComplete="off"
               className="w-56 rounded border border-slate-600 bg-slate-900 px-2 py-1 font-mono text-xs text-slate-100 focus:border-cyan-500 focus:outline-none" />
@@ -167,9 +177,9 @@ export function BuildAppSection({ briefMarkdown, sourceKind, references, origina
               className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-100 hover:bg-slate-800 disabled:opacity-40">Save key</button>
             {keys?.[keyDraft.provider] && <button disabled={running} onClick={async () => { const r = await api.assetSetKey(keyDraft.provider, null); if (r.ok) setKeys(r.result); }} className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-100 hover:bg-slate-800">Remove key</button>}
           </div>
-          <label className="mt-2 flex items-center gap-2">Spending limit for pictures and models (USD, 0 = none)
-            <input type="number" min={0} max={100} step={1} value={assetBudget} onChange={(e) => setAssetBudget(Number(e.target.value))} disabled={running || !keys || !Object.values(keys).some(Boolean)}
-              className="w-20 rounded border border-slate-600 bg-slate-900 px-2 py-1 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none disabled:opacity-50" />
+          <label className="mt-2 flex items-center gap-2">
+            <input type="checkbox" checked={makeAssets} onChange={(e) => setMakeAssets(e.target.checked)} disabled={running || !keys || !Object.values(keys).some(Boolean)} />
+            Let the builder make pictures and 3D models with these keys
           </label>
         </div>
         <label className="text-xs text-slate-300 md:col-span-2">

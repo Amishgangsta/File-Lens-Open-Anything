@@ -17,6 +17,8 @@
  * seed and end, export as a self-contained bundle (Dockerfile, seed, tasks, checker, reset/get), witnessed checks
  * on a fresh computer, and measuring how hard a task is for a model (Claude Code as the solver).
  */
+import { askAi } from './ai/harness';
+import { aiChoice, extraSlot } from './settingsStore';
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -447,9 +449,14 @@ async function settled(c: Computer, files: string[]) {
   return { settled: false, reads, ms: Date.now() - t0 };
 }
 async function screenJudge(png: string, question: string) {
+  // the AI chosen for inspecting looks at the screenshot (Codex gets the picture itself; the others read the file)
+  const choice = aiChoice('inspect'); const extra = choice.harness === 'extra' ? extraSlot() : undefined;
   const votes: string[] = [];
-  for (let i = 0; i < 3; i++) { const r = await run('claude', ['-p', `Look at the screenshot ${png} (use the Read tool). Question: ${question}\nAnswer with exactly one word: YES, NO or UNSURE.`, '--allowedTools', 'Read', '--output-format', 'json', '--max-budget-usd', '0.5'], { timeoutMs: 180_000, cwd: dirname(png) });
-    try { const j = JSON.parse(r.out.toString()); votes.push((/\b(YES|NO|UNSURE)\b/.exec(String(j.result).toUpperCase())?.[1]) ?? 'UNSURE'); } catch { votes.push('UNSURE'); } }
+  for (let i = 0; i < 3; i++) {
+    const r = await askAi(choice, { cwd: dirname(png), prompt: `Look at the screenshot ${png} (read the picture file). Question: ${question}\nAnswer with exactly one word: YES, NO or UNSURE.`, images: [png],
+      claudeArgs: ['-p', `Look at the screenshot ${png} (use the Read tool). Question: ${question}\nAnswer with exactly one word: YES, NO or UNSURE.`, '--allowedTools', 'Read', '--output-format', 'stream-json', '--verbose'] }, { extra, timeoutMs: 180_000 });
+    votes.push((/\b(YES|NO|UNSURE)\b/.exec(r.answer.toUpperCase())?.[1]) ?? 'UNSURE');
+  }
   const yes = votes.filter((v) => v === 'YES').length, no = votes.filter((v) => v === 'NO').length;
   return { votes, passed: yes >= 2 ? true : no >= 2 ? false : null };
 }

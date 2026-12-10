@@ -1,16 +1,29 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// Free to use, copy, change and share, including commercially,
+// as long as this copyright notice and the MIT license are kept.
+// See the LICENSE file.
+// ============================================================
 import { describe, expect, it } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { builderArgs, builderEnv, builderPrompt, copyReferences, parentInstructionFiles, parseStreamLine, startBuild, type BuildRequest } from './builder';
 
-const req: BuildRequest = { projectDir: '/tmp/x', appName: 'Studio 73', stack: 'web', briefMarkdown: '# Build brief', maxBudgetUsd: 15 };
+const req: BuildRequest = { projectDir: '/tmp/x', appName: 'Studio 73', stack: 'web', briefMarkdown: '# Build brief' };
 
 describe('builder', () => {
   it('runs claude headless, restricted to file tools and npm/node, with no MCP servers', () => {
     const args = builderArgs(req, 'PROMPT');
     expect(args.slice(0, 2)).toEqual(['-p', 'PROMPT']);
-    expect(args).toEqual(expect.arrayContaining(['--output-format', 'stream-json', '--permission-mode', 'dontAsk', '--strict-mcp-config', '--setting-sources', 'project', '--max-budget-usd', '15']));
+    expect(args).toEqual(expect.arrayContaining(['--output-format', 'stream-json', '--permission-mode', 'dontAsk', '--strict-mcp-config', '--setting-sources', 'project']));
+    expect(args).not.toContain('--max-budget-usd');
     const tools = args[args.indexOf('--allowedTools') + 1];
     expect(tools).toContain('Bash(npm *)');
     expect(tools).not.toMatch(/Bash\(\*\)|Bash(?!\()|WebFetch|WebSearch/);
@@ -55,7 +68,7 @@ describe('builder', () => {
 
   it('without pictures and models: no MCP server; with them: only File Lens\'s asset server and its three tools', () => {
     expect(builderArgs(req, 'P')).not.toContain('--mcp-config');
-    const withAssets: BuildRequest = { ...req, assets: { budgetUsd: 5, providers: ['fal.ai'], server: { command: '/usr/bin/electron', args: ['/a/filelens.mjs', 'mcp-assets', '--project', '/tmp/x', '--avoid', 'Old App'], env: { ELECTRON_RUN_AS_NODE: '1', FILELENS_KEYS_FILE: '/private/k.json' } } } };
+    const withAssets: BuildRequest = { ...req, assets: { providers: ['fal.ai'], server: { command: '/usr/bin/electron', args: ['/a/filelens.mjs', 'mcp-assets', '--project', '/tmp/x', '--avoid', 'Old App'], env: { ELECTRON_RUN_AS_NODE: '1', FILELENS_KEYS_FILE: '/private/k.json' } } } };
     const args = builderArgs(withAssets, 'P');
     const cfg = JSON.parse(args[args.indexOf('--mcp-config') + 1]);
     expect(Object.keys(cfg.mcpServers)).toEqual(['filelens_assets']);
@@ -63,19 +76,21 @@ describe('builder', () => {
     expect(args).toContain('--strict-mcp-config');
     const tools = args[args.indexOf('--allowedTools') + 1].split(' ');
     expect(tools.filter((t) => t.startsWith('mcp__'))).toEqual(['mcp__filelens_assets__generate_image', 'mcp__filelens_assets__generate_model', 'mcp__filelens_assets__asset_budget']);
-    expect(builderPrompt(withAssets)).toMatch(/up to \$5\.00 in total/);
+    expect(builderPrompt(withAssets)).toMatch(/asset_budget shows what has been spent/);
+    expect(builderPrompt(withAssets)).not.toMatch(/up to \$/);
     expect(builderPrompt(req)).not.toMatch(/generate_image/);
   });
 
-  it('keeps the key file location out of the project folder and sets the asset budget', async () => {
+  it('keeps the key file location out of the project folder, sets no asset limit and records which AI built it', async () => {
     const dir = join(mkdtempSync(join(tmpdir(), 'fl-build-')), 'project');
     await new Promise<void>((resolve) => {
-      startBuild({ ...req, projectDir: dir, assets: { budgetUsd: 3, providers: ['fal.ai'], server: { command: 'x', args: [], env: { FILELENS_KEYS_FILE: '/private/k.json' } } } }, (e) => { if (e.type === 'exit') resolve(); }, '/bin/true');
+      startBuild({ ...req, projectDir: dir, ai: { harness: 'claude', model: 'opus' }, assets: { providers: ['fal.ai'], server: { command: 'x', args: [], env: { FILELENS_KEYS_FILE: '/private/k.json' } } } }, (e) => { if (e.type === 'exit') resolve(); }, '/bin/true');
     });
     const request = readFileSync(join(dir, 'REQUEST.json'), 'utf8');
     expect(request).not.toContain('/private/k.json');
-    expect(JSON.parse(request).assets).toEqual({ budgetUsd: 3, providers: ['fal.ai'] });
-    expect(JSON.parse(readFileSync(join(dir, '.filelens-assets', 'budget.json'), 'utf8'))).toMatchObject({ limitUsd: 3, spentUsd: 0 });
+    expect(JSON.parse(request).assets).toEqual({ providers: ['fal.ai'] });
+    expect(JSON.parse(request).ai).toEqual({ harness: 'claude', model: 'opus', name: 'Claude Code' });
+    expect(existsSync(join(dir, '.filelens-assets', 'budget.json'))).toBe(false);
   });
 
   it('Apple builds: SwiftUI with XcodeGen targets AppiOS/AppMac, no npm, and the compile workflow written into the folder', async () => {

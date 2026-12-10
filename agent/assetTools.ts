@@ -1,3 +1,15 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// Free to use, copy, change and share, including commercially,
+// as long as this copyright notice and the MIT license are kept.
+// See the LICENSE file.
+// ============================================================
 /**
  * Image and 3D model generation tools. In the full File Lens MCP server and command line they
  * take a project folder; in the builder's own server (`filelens mcp-assets --project <dir>`) the
@@ -33,7 +45,7 @@ export function assetTools(fixed?: { projectDir: string; avoidNames: string[]; i
     },
     {
       name: fixed ? 'asset_budget' : 'filelens_asset_budget', cli: 'gen-budget', title: 'Asset budget: what has been spent and what is left',
-      description: fixed ? 'Shows the asset budget for this build: the limit, what was spent, what is left, and every picture and model made.' : 'Shows the asset budget of a build folder; with limit_usd, sets the spending limit (only when the person asked).',
+      description: fixed ? 'Shows what this build has spent on pictures and models, and every one made (no limit unless the person set one).' : 'Shows the asset budget of a build folder; with limit_usd, sets the spending limit (only when the person asked).',
       inputSchema: { type: 'object', properties: { ...project, ...(fixed ? {} : { limit_usd: { type: 'number', description: 'New spending limit in US dollars.' } }) }, required: fixed ? [] : ['project'] },
       run: async (a) => {
         const d = dir(a);

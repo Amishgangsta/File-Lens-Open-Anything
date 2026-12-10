@@ -13,7 +13,7 @@
 /**
  * The builder from the tools: start a rebuild (or a round of improvements), see how it is going, stop it, read its
  * activity, leave notes for the next round (and take them back), and check the build (install, build, features).
- * Starting spends AI money, so it needs confirmed: true. A build started from the tool server keeps running while
+ * Starting runs the AI chosen for building, so it needs confirmed: true. A build started from the tool server keeps running while
  * the agent looks in; from the command line, start waits until the build ends.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,7 +21,8 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { startBuild, type BuilderEvent, type BuildRequest, type BuildStack, type RunningBuild } from '../electron/builder';
 import { checkBuild } from '../electron/rebuildCheck';
 import { projectAdd } from '../electron/projects';
-import { aiModelOptions } from './settingsStore';
+import { aiChoice, extraSlot } from './settingsStore';
+import type { HarnessId } from './ai/harness';
 
 const STACKS: BuildStack[] = ['web', 'apple', 'rust', 'godot', 'unity', 'unreal'];
 interface Live { build: RunningBuild; startedAt: string; plan: { text: string; state: string }[]; recent: string[]; result?: Extract<BuilderEvent, { type: 'result' }>; exit?: { code: number | null; signal: string | null }; error?: string; done: Promise<void> }
@@ -33,19 +34,20 @@ const notesFile = (d: string) => join(d, '.filelens-notes.json');
 const readNotes = (d: string): Note[] => { try { return JSON.parse(readFileSync(notesFile(d), 'utf8')) as Note[]; } catch { return []; } };
 const writeNotes = (d: string, n: Note[]) => writeFileSync(notesFile(d), JSON.stringify(n, null, 1));
 
-export interface StartOptions { projectDir: string; brief?: string; briefFile?: string; appName?: string; stack?: string; sourceKind?: string; model?: string; budgetUsd?: number; refine?: boolean; confirmed?: boolean; wait?: boolean; claudeCommand?: string }
+export interface StartOptions { projectDir: string; brief?: string; briefFile?: string; appName?: string; stack?: string; sourceKind?: string; ai?: string; model?: string; refine?: boolean; confirmed?: boolean; wait?: boolean; command?: string }
 /** Start a new build (brief and app name) or a round of improvements on an earlier one (refine: true). */
 export async function rebuildStart(o: StartOptions) {
-  if (!o.confirmed) throw new Error('A build runs Claude Code and spends AI money: call again with confirmed: true.');
+  if (!o.confirmed) throw new Error('A build starts the AI chosen for building: call again with confirmed: true.');
   const dir = dirOf(o.projectDir); if (live.has(dir)) throw new Error(`A build is already running in ${dir}.`);
   const saved = o.refine ? (() => { try { return JSON.parse(readFileSync(join(dir, 'REQUEST.json'), 'utf8')) as Partial<BuildRequest>; } catch { throw new Error(`${dir} has no REQUEST.json from an earlier build to improve.`); } })() : {};
   let brief = o.brief ?? ''; if (o.briefFile) { if (!isAbsolute(o.briefFile) || !existsSync(o.briefFile)) throw new Error(`${o.briefFile}: give the full path of the brief.`); brief = readFileSync(o.briefFile, 'utf8'); }
   if (!o.refine && brief.trim().length < 40) throw new Error('Give a brief (brief or briefFile): what the app is and does, at least a few sentences.');
   const stack = (o.stack ?? saved.stack ?? 'web') as BuildStack; if (!STACKS.includes(stack)) throw new Error(`stack is one of ${STACKS.join(', ')}.`);
   const appName = String(o.appName ?? saved.appName ?? '').trim(); if (!appName) throw new Error('Give the app\'s name (appName).');
-  const notes = readNotes(dir).filter((n) => !n.used); const opt = aiModelOptions();
+  const notes = readNotes(dir).filter((n) => !n.used); const chosen = aiChoice('build');
+  const harness = (o.ai ?? saved.ai?.harness ?? chosen.harness) as HarnessId; const model = o.model ?? (o.ai ? undefined : saved.ai?.model ?? saved.model ?? chosen.model);
   const req: BuildRequest = { projectDir: dir, appName, stack, briefMarkdown: o.refine ? '' : brief, refine: !!o.refine, sourceKind: o.sourceKind ?? saved.sourceKind, fidelity: saved.fidelity === 'own' ? 'own' : 'close',
-    notes: notes.length ? notes.map((n) => n.text).join('\n').slice(0, 2000) : undefined, model: o.model ?? saved.model ?? (opt.model as string | undefined) ?? undefined, maxBudgetUsd: o.budgetUsd ?? saved.maxBudgetUsd ?? (opt.budgetUsdPerBuild as number | undefined) ?? undefined };
+    notes: notes.length ? notes.map((n) => n.text).join('\n').slice(0, 2000) : undefined, ai: { harness, ...(model ? { model } : {}) }, extra: harness === 'extra' ? extraSlot() : undefined };
   if (!o.refine) mkdirSync(dir, { recursive: true });
   let resolveDone!: () => void; const done = new Promise<void>((r) => { resolveDone = r; });
   const l: Live = { build: undefined as unknown as RunningBuild, startedAt: new Date().toISOString(), plan: [], recent: [], done };
@@ -54,7 +56,7 @@ export async function rebuildStart(o: StartOptions) {
     if (e.type === 'activity') push(e.text); else if (e.type === 'tool') push(`${e.name} ${e.detail}`); else if (e.type === 'plan') l.plan = e.steps;
     else if (e.type === 'result') l.result = e; else if (e.type === 'error') { l.error = e.message; push(`error: ${e.message}`); }
     else if (e.type === 'exit') { l.exit = { code: e.code, signal: e.signal }; live.delete(dir); resolveDone(); }
-  }, o.claudeCommand);
+  }, o.command);
   live.set(dir, l);
   if (notes.length) writeNotes(dir, readNotes(dir).map((n) => (n.used ? n : { ...n, used: l.startedAt })));
   try { projectAdd(dir); } catch { /* REQUEST.json comes a moment later on a new build */ }

@@ -1,19 +1,32 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// Free to use, copy, change and share, including commercially,
+// as long as this copyright notice and the MIT license are kept.
+// See the LICENSE file.
+// ============================================================
 /**
- * Builder step: hands a File Lens build brief to Claude Code (the `claude` CLI) to build a
- * copy of the original (screens, words, layout and features) in a project folder.
+ * Builder step: hands a File Lens build brief to the AI chosen for putting it back together (Claude Code,
+ * Codex, Grok Build, Gemini CLI, OpenCode or the extra slot; see agent/ai/harness.ts) to build a copy of the
+ * original (screens, words, layout and features) in a project folder.
  *
  * Safety:
- * - `claude` is started with an argument array (no shell).
- * - It runs inside the project folder with permission mode `dontAsk`: only the tools listed
- *   in BUILDER_ALLOWED_TOOLS run; anything else is refused instead of prompting.
+ * - The AI program is started with an argument array (no shell), inside the project folder.
+ * - Claude Code runs with permission mode `dontAsk`: only the tools listed in BUILDER_ALLOWED_TOOLS run;
+ *   the other programs run in their own workspace sandbox (Codex: workspace-write).
  * - Only File Lens's own asset server (when the person allows pictures and 3D models) is
  *   loaded, and only project settings apply, so the user's own hooks and
  *   tool approvals do not carry into the build.
- * - The run can be stopped, and has a spending cap where the account is billed per use.
+ * - The run can be stopped. There is no spending limit: people use their own subscriptions as they like.
  */
-import { setBudgetLimit } from './assetGen';
+import { AI_FILES, cleanEnv, harnessOf, parseLine, parseState, runAi, usageTokens as aiUsageTokens, type AiChoice, type AiEvent, type ExtraSlot } from '../agent/ai/harness';
 import { APPLE_WORKFLOW } from './apple/workflow';
-import { spawn, type ChildProcess } from 'child_process';
+import { type ChildProcess } from 'child_process';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'fs';
 import { layoutSummary, type LayoutSpec } from '../src/core/layoutSpec';
 import { basename, dirname, isAbsolute, join, resolve } from 'path';
@@ -70,8 +83,11 @@ export type BuildRequest = {
   briefMarkdown: string;
   /** Extra wishes from the person, e.g. "simpler", "dark theme". */
   notes?: string;
-  maxBudgetUsd?: number;
+  /** Which AI builds it (default Claude Code) and the model (empty = that AI's own default). */
+  ai?: AiChoice;
   model?: string;
+  /** The extra slot's address and key, when ai.harness is extra. Never written to the project folder. */
+  extra?: ExtraSlot;
   /** What is being rebuilt, in words: "Android app" (default), "website", "Windows program"… */
   sourceKind?: string;
   /** Pictures of the original, copied into reference/ for the builder to look at. */
@@ -82,8 +98,8 @@ export type BuildRequest = {
   cleanRoom?: boolean;
   /** Improve an existing build in this folder so it matches the original more closely. */
   refine?: boolean;
-  /** Lets the builder make original pictures and 3D models with the person's keys, up to budgetUsd. */
-  assets?: { budgetUsd: number; providers: string[]; server: { command: string; args: string[]; env: Record<string, string> } };
+  /** Lets the builder make original pictures and 3D models with the person's keys. */
+  assets?: { providers: string[]; server: { command: string; args: string[]; env: Record<string, string> } };
 };
 
 export const ASSET_TOOLS = ['mcp__filelens_assets__generate_image', 'mcp__filelens_assets__generate_model', 'mcp__filelens_assets__asset_budget'];
@@ -111,7 +127,7 @@ export function builderPrompt(req: BuildRequest): string {
     '',
     lookInstructions(req),
     req.assets ? [
-      `You can make pictures (generate_image, PNG) and 3D models (generate_model, GLB) with the person's ${req.assets.providers.join(' / ')} account, up to $${req.assets.budgetUsd.toFixed(2)} in total (asset_budget shows what is left).`,
+      `You can make pictures (generate_image, PNG) and 3D models (generate_model, GLB) with the person's ${req.assets.providers.join(' / ')} account (asset_budget shows what has been spent).`,
       'Use them to fill the original\'s picture frames: the same number, size, shape, corners and place as the original\'s pictures; what they show does not matter.',
       'Save them under app/public/. List every generated file in FEATURES.md.',
       '',
@@ -231,77 +247,25 @@ export function builderArgs(req: BuildRequest, prompt = builderPrompt(req)): str
     // folder that includes the person's own ~/.claude/CLAUDE.md); none of them belong in a build.
     '--settings', JSON.stringify({ claudeMdExcludes: parentInstructionFiles(req.projectDir) }),
   ];
-  if (req.maxBudgetUsd && req.maxBudgetUsd > 0) args.push('--max-budget-usd', String(req.maxBudgetUsd));
-  if (req.model) args.push('--model', req.model);
   return args;
 }
 
 export type BuilderEvent =
   | { type: 'started'; projectDir: string; pid: number | undefined }
-  | { type: 'activity'; text: string }
-  | { type: 'tool'; name: string; detail: string }
-  | { type: 'plan'; steps: Array<{ text: string; state: 'todo' | 'doing' | 'done' }> }
-  | { type: 'result'; ok: boolean; text: string; costUsd?: number; turns?: number; durationMs?: number; inputTokens?: number; outputTokens?: number }
+  | AiEvent
   | { type: 'exit'; code: number | null; signal: string | null }
   | { type: 'error'; message: string };
 
 /** Tokens from a result's usage: everything the model read (incl. cached) and wrote. */
-export function usageTokens(u: unknown): { inputTokens?: number; outputTokens?: number } {
-  if (!u || typeof u !== 'object') return {};
-  const x = u as Record<string, unknown>;
-  const n = (k: string) => (typeof x[k] === 'number' ? x[k] as number : 0);
-  return { inputTokens: n('input_tokens') + n('cache_creation_input_tokens') + n('cache_read_input_tokens'), outputTokens: n('output_tokens') };
-}
+export const usageTokens = aiUsageTokens;
 
 /** Turns one line of `claude --output-format stream-json` into events for the UI. */
-export function parseStreamLine(line: string): BuilderEvent[] {
-  let msg: Record<string, unknown>;
-  try { msg = JSON.parse(line); } catch { return []; }
-  const out: BuilderEvent[] = [];
-  if (msg.type === 'assistant') {
-    const content = ((msg.message as { content?: unknown[] })?.content ?? []) as Array<Record<string, unknown>>;
-    for (const c of content) {
-      if (c.type === 'text' && typeof c.text === 'string' && c.text.trim()) out.push({ type: 'activity', text: c.text.trim() });
-      if (c.type === 'tool_use') {
-        const input = (c.input ?? {}) as Record<string, unknown>;
-        // The builder's own to-do list is its plan: shown as steps with ticks.
-        if (c.name === 'TodoWrite' && Array.isArray(input.todos)) {
-          out.push({ type: 'plan', steps: (input.todos as Array<Record<string, unknown>>).map((t) => ({ text: String(t.content ?? t.activeForm ?? ''), state: t.status === 'completed' ? 'done' : t.status === 'in_progress' ? 'doing' : 'todo' })) });
-          continue;
-        }
-        const detail = String(input.command ?? input.file_path ?? input.pattern ?? input.path ?? '').slice(0, 300);
-        out.push({ type: 'tool', name: String(c.name), detail });
-      }
-    }
-  } else if (msg.type === 'result') {
-    out.push({
-      type: 'result',
-      ok: msg.subtype === 'success' && msg.is_error !== true,
-      text: String(msg.result ?? msg.subtype ?? ''),
-      costUsd: typeof msg.total_cost_usd === 'number' ? msg.total_cost_usd : undefined,
-      turns: typeof msg.num_turns === 'number' ? msg.num_turns : undefined,
-      durationMs: typeof msg.duration_ms === 'number' ? msg.duration_ms : undefined,
-      ...usageTokens(msg.usage),
-    });
-  }
-  return out;
-}
+export function parseStreamLine(line: string): BuilderEvent[] { return parseLine(parseState('claude'), line); }
 
 export type RunningBuild = { child: ChildProcess; projectDir: string; /** Stop the build and everything it started. */ stop: () => void };
 
-/**
- * The environment for the builder. Variables that tie a process to an existing Claude Code
- * session (set when File Lens itself was started from Claude Code) are removed, so the build
- * runs as its own session.
- */
-export function builderEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const out: NodeJS.ProcessEnv = {};
-  for (const [k, v] of Object.entries(env)) {
-    if (k === 'CLAUDECODE' || k === 'CLAUDE_PID' || k === 'CLAUDE_EFFORT' || k.startsWith('CLAUDE_CODE_')) continue;
-    out[k] = v;
-  }
-  return out;
-}
+/** The environment for the builder: variables that tie a process to an existing Claude Code session are removed. */
+export const builderEnv = cleanEnv;
 
 /**
  * Starts a build. Writes BRIEF.md and REQUEST.json into the project folder, then runs
@@ -332,64 +296,43 @@ export function copyReferences(req: Pick<BuildRequest, 'projectDir' | 'reference
 export function startBuild(
   req: BuildRequest,
   onEvent: (e: BuilderEvent) => void,
-  claudeCommand = 'claude',
+  /** The program to run instead of the AI's own (tests). */
+  command?: string,
 ): RunningBuild {
   if (req.refine) {
     if (!existsSync(join(req.projectDir, 'BRIEF.md')) || !existsSync(join(req.projectDir, 'app'))) throw new Error(`${req.projectDir} has no earlier build (BRIEF.md and app/) to improve.`);
-  } else if (existsSync(req.projectDir) && readdirSync(req.projectDir).some((n) => !['BRIEF.md', 'REQUEST.json', 'build-activity.log', 'reference', '.filelens-assets', '.github'].includes(n))) {
+  } else if (existsSync(req.projectDir) && readdirSync(req.projectDir).some((n) => !['BRIEF.md', 'REQUEST.json', 'build-activity.log', 'reference', '.filelens-assets', '.github', ...AI_FILES].includes(n))) {
     throw new Error(`The folder ${req.projectDir} already has files in it. Choose an empty or new folder.`);
   }
   mkdirSync(req.projectDir, { recursive: true });
   if (!req.refine) writeFileSync(join(req.projectDir, 'BRIEF.md'), req.briefMarkdown);
   copyReferences(req);
-  if (req.assets) setBudgetLimit(req.projectDir, req.assets.budgetUsd);
   if (req.stack === 'apple') {
     mkdirSync(join(req.projectDir, '.github', 'workflows'), { recursive: true });
     writeFileSync(join(req.projectDir, '.github', 'workflows', 'apple-build.yml'), APPLE_WORKFLOW);
   }
-  const { briefMarkdown: _omit, assets, ...requestRecord } = req;
-  void _omit;
+  const ai: AiChoice = { harness: req.ai?.harness ?? 'claude', ...((req.ai?.model ?? req.model) ? { model: req.ai?.model ?? req.model } : {}) };
+  const { briefMarkdown: _omit, assets, extra: _extra, ...requestRecord } = req;
+  void _omit; void _extra;
   // The generation server's command line and key file location stay out of the project folder.
-  if (!req.refine) writeFileSync(join(req.projectDir, 'REQUEST.json'), JSON.stringify({ ...requestRecord, assets: assets ? { budgetUsd: assets.budgetUsd, providers: assets.providers } : undefined, startedAt: new Date().toISOString() }, null, 2));
+  if (!req.refine) writeFileSync(join(req.projectDir, 'REQUEST.json'), JSON.stringify({ ...requestRecord, ai: { ...ai, name: ai.harness === 'extra' ? (req.extra?.name ?? 'Extra slot') : harnessOf(ai.harness).name, ...(ai.harness === 'extra' && req.extra?.baseUrl ? { address: req.extra.baseUrl } : {}) }, assets: assets ? { providers: assets.providers } : undefined, startedAt: new Date().toISOString() }, null, 2));
   const logFile = join(req.projectDir, 'build-activity.log');
   const emit = (e: BuilderEvent) => {
     try { appendFileSync(logFile, JSON.stringify({ at: new Date().toISOString(), ...e }) + '\n'); } catch { /* keep going */ }
     onEvent(e);
   };
 
-  const child = spawn(claudeCommand, req.refine ? builderArgs(req, refinePrompt(req, latestCheckDir(req.projectDir))) : builderArgs(req), {
-    cwd: req.projectDir,
-    shell: false,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: builderEnv(process.env),
-    // its own process group, so stopping the build also stops what it started (npm, dev servers, tests)
-    detached: process.platform !== 'win32',
+  const prompt = req.refine ? refinePrompt(req, latestCheckDir(req.projectDir)) : builderPrompt(req);
+  const run = runAi(ai, {
+    cwd: req.projectDir, prompt, mode: 'build',
+    claudeArgs: builderArgs(req, prompt),
+    mcp: req.assets ? { filelens_assets: req.assets.server } : undefined,
+  }, emit, { extra: req.extra, command });
+  emit({ type: 'started', projectDir: req.projectDir, pid: run.child.pid });
+  void run.done.then((end) => {
+    if (end.code !== 0 && end.stderr) emit({ type: 'error', message: end.stderr.split('\n').slice(-5).join('\n') });
+    emit({ type: 'exit', code: end.code, signal: end.signal });
   });
-  emit({ type: 'started', projectDir: req.projectDir, pid: child.pid });
-
-  let buffer = '';
-  child.stdout!.setEncoding('utf-8');
-  child.stdout!.on('data', (chunk: string) => {
-    buffer += chunk;
-    let nl: number;
-    while ((nl = buffer.indexOf('\n')) >= 0) {
-      const line = buffer.slice(0, nl);
-      buffer = buffer.slice(nl + 1);
-      for (const e of parseStreamLine(line)) emit(e);
-    }
-  });
-  let stderr = '';
-  child.stderr!.setEncoding('utf-8');
-  child.stderr!.on('data', (c: string) => { stderr = (stderr + c).slice(-4000); });
-  child.on('error', (err) => emit({ type: 'error', message: `Could not start Claude Code (${claudeCommand}): ${err.message}` }));
-  child.on('close', (code, signal) => {
-    if (buffer.trim()) for (const e of parseStreamLine(buffer)) emit(e);
-    if (code !== 0 && stderr.trim()) emit({ type: 'error', message: stderr.trim().split('\n').slice(-5).join('\n') });
-    emit({ type: 'exit', code, signal });
-  });
-  const stop = () => {
-    const kill = (sig: NodeJS.Signals) => { try { if (child.pid && process.platform !== 'win32') process.kill(-child.pid, sig); else child.kill(sig); } catch { /* already gone */ } };
-    kill('SIGTERM'); setTimeout(() => { if (child.exitCode === null && child.signalCode === null) kill('SIGKILL'); }, 5000).unref();
-  };
+  const child = run.child; const stop = run.stop;
   return { child, projectDir: req.projectDir, stop };
 }

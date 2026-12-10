@@ -20,6 +20,8 @@ export type Brief = {
   rules: string[];
   /** "How it's put together" (Markdown), placed before the sections so the builder follows it. */
   assembly?: string;
+  /** The back end behind it (Markdown), rebuilt as a local stand-in. */
+  backend?: string;
   sections: BriefSection[];
   unknowns: string[];
   references: BriefReference[];
@@ -143,6 +145,7 @@ export function buildWebsiteBrief(c: WebsiteCapture): Brief {
     ],
     rules: [...RULES_COMMON, 'Rebuild it as a web app. Match the page structure and navigation. How closely to match the look is set when the build starts (see the builder\'s instructions).'],
     assembly: c.assembly,
+    backend: c.backend,
     sections: [pagesSection, navSection, featureSection, actionSection, textSection, styleSection, servicesSection],
     unknowns,
     references,
@@ -161,6 +164,15 @@ export function briefToMarkdown(b: Brief): string {
   if (b.assembly) {
     // Its headings move one level down so they sit under this section.
     out.push('## How it is put together (follow this)', '', b.assembly.replace(/^# .*\n+/, '').replace(/^(#{2,5}) /gm, '#$1 '), '');
+  }
+  if (b.backend) {
+    out.push('## The back end (rebuild this too)', '',
+      'Build a local stand-in server next to the app so the copy works the way the original does, not just looks like it:',
+      '- the same API calls (same names, methods and addresses) answering in the same shapes, with sample data;',
+      '- the same plans, prices, coin packs and per-feature costs, and the same sign-in, checkout and coin flows (payments in test mode, no real charges);',
+      '- the same list of AI models with the same routes and costs, behind one provider setting (address and key in a .env file) so real providers can be plugged in; with no key, answer with sample results;',
+      '- describe how to start it and every setting in README.md.', '',
+      b.backend.replace(/^# .*\n+/, '').replace(/^(#{2,5}) /gm, '#$1 '), '');
   }
   for (const s of b.sections) {
     out.push(`## ${s.title}`, '', s.summary, '');

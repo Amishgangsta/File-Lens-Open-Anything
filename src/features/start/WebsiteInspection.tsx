@@ -43,7 +43,7 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
   useEffect(() => { if (!running) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [running]);
   const [error, setError] = useState<string | null>(null);
   const [capture, setCapture] = useState<WebsiteCapture | null>(null);
-  const [tab, setTab] = useState<'assembly' | 'findings' | 'pages' | 'network' | 'scripts' | 'behaviour' | 'cookies' | 'compare' | 'offline' | 'ledger' | 'build'>('assembly');
+  const [tab, setTab] = useState<'assembly' | 'backend' | 'findings' | 'pages' | 'network' | 'scripts' | 'behaviour' | 'cookies' | 'compare' | 'offline' | 'ledger' | 'build'>('assembly');
   const findings = useMemo(() => (capture ? analyzeWebsite(capture) : []), [capture]);
   const hosts = useMemo(() => (capture ? summariseHosts(capture) : []), [capture]);
   const brief = useMemo(() => (capture ? buildWebsiteBrief(capture) : null), [capture]);
@@ -122,8 +122,17 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
             {capture.pages.length} page{capture.pages.length === 1 ? '' : 's'} · {capture.requests.length} requests to {hosts.length} hosts ·{' '}
             {capture.scripts.length} scripts · {capture.cookies.length} cookies{capture.notVisited.length ? ` · ${capture.notVisited.length} more pages found but not visited (page limit)` : ''}
           </p>
-          <PlateTabs plate="case-inspect" active={tab} select={setTab} items={([...(capture.assembly ? ['assembly'] as const : []), ...(['findings', 'pages', 'network', 'scripts'] as const), ...(capture.pages.some((p) => p.runtime) ? ['behaviour'] as const : []), ...(['cookies', 'compare', 'offline', 'ledger', 'build'] as const)]).map((t) => ({ id: t, label: t === 'compare' ? 'Compare' : t === 'offline' ? 'Run offline' : t === 'ledger' ? 'Rebuild checklist' : t === 'behaviour' ? 'While it ran' : t === 'assembly' ? 'How it\'s put together' : t === 'findings' ? `Findings (${findings.length})` : t === 'pages' ? `Pages (${capture.pages.length})` : t === 'network' ? `Network (${hosts.length} hosts)` : t === 'scripts' ? `Scripts (${capture.scripts.length})` : t === 'cookies' ? `Cookies (${capture.cookies.length})` : 'Build Brief' }))} />
+          <PlateTabs plate="case-inspect" active={tab} select={setTab} items={([...(capture.assembly ? ['assembly'] as const : []), ...(capture.backend ? ['backend'] as const : []), ...(['findings', 'pages', 'network', 'scripts'] as const), ...(capture.pages.some((p) => p.runtime) ? ['behaviour'] as const : []), ...(['cookies', 'compare', 'offline', 'ledger', 'build'] as const)]).map((t) => ({ id: t, label: t === 'backend' ? 'Back end' : t === 'compare' ? 'Compare' : t === 'offline' ? 'Run offline' : t === 'ledger' ? 'Rebuild checklist' : t === 'behaviour' ? 'While it ran' : t === 'assembly' ? 'How it\'s put together' : t === 'findings' ? `Findings (${findings.length})` : t === 'pages' ? `Pages (${capture.pages.length})` : t === 'network' ? `Network (${hosts.length} hosts)` : t === 'scripts' ? `Scripts (${capture.scripts.length})` : t === 'cookies' ? `Cookies (${capture.cookies.length})` : 'Build Brief' }))} />
 
+          {tab === 'backend' && capture.backend && (
+            <div className="mt-3">
+              <div className="flex gap-2">
+                <button className={btn} onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([capture.backend!], { type: 'text/markdown' })); a.download = 'BACKEND.md'; a.click(); URL.revokeObjectURL(a.href); }}>Download BACKEND.md</button>
+              </div>
+              <p className="mt-2 text-xs text-slate-400">Its servers, every API call and what it answered, the outside companies it uses, the AI providers and models named in its scripts (routes and costs), and its prices. The build brief includes this so the copy gets a working local back end too.</p>
+              <MarkdownView markdown={capture.backend} className="mt-2 max-w-5xl" />
+            </div>
+          )}
           {tab === 'assembly' && capture.assembly && (
             <div className="mt-3">
               <div className="flex gap-2">

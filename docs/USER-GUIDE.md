@@ -88,6 +88,8 @@ You can also drag a file onto the window. File Lens says what it is and opens th
 
 For a website, click **Run full inspection**. You watch it live: the page as File Lens sees it, the step it is on, and each page ticking off. On every page File Lens presses each button, tab, switch and menu to see what it does (never sign-out, delete, buy or pay, and it never sends forms), so the copy can do the same.
 
+When it finishes, the **Back end** tab shows what runs behind the site: its servers, every API call it made and what each answered, the outside companies it uses (payments, sign-in, age check, storage, tracking), the AI providers and models named in its code with their routes and costs, and its prices. It is saved as BACKEND.md in the scan folder, and the build uses it to give your copy a working local back end, not just the look.
+
 ---
 
 ## 4. Ask the AI about it (tear down)

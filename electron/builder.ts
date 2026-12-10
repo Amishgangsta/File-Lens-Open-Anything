@@ -165,6 +165,7 @@ export function builderRules(req: Pick<BuildRequest, 'fidelity' | 'permission' |
     req.permission
       ? '- Permission given: the person owns the original or has the owner\'s permission. Use its logos, brand names and exact words too.'
       : '- Logos, photos, brand names and long passages of text: neutral placeholders (no permission confirmed); short labels keep their words.',
+    '- Rebuild the back end too when BRIEF.md has a back-end section: a local stand-in server with the same API calls, answer shapes, plans, prices, costs and AI model list, so the copy works the way the original does, not just looks like it.',
     '- Never copy the original\'s code; write your own. Work only inside this folder.',
     req.cleanRoom ? '- Clean room: work only from BRIEF.md and reference/; do not visit or download the original.' : '',
   ].filter(Boolean).join('\n');

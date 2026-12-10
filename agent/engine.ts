@@ -311,6 +311,7 @@ import { buildLedger, checkLedger, ledgerClaim, ledgerPath, ledgerShow, listLedg
 import { listRuntimeTargets, listWatches, loadWatch, watchesDir, watchRuntime } from './jsRuntime';
 import { compareEndpoints, matchRuntimeCode, summariseWatch } from '../src/core/jsRuntime';
 import { buildStandinFolder, showStandins, startStandin, stopStandins } from './standin';
+import { answersFromHar, backendMarkdown, mapBackend } from '../src/core/backend';
 import { capturesDir, compareSavedCaptures, compareScreenshotFiles, listCaptures, loadCapture } from './webCompare';
 import { createHash } from 'node:crypto';
 
@@ -595,6 +596,19 @@ export async function jsCompare(a: string, b: string, o: { packages?: boolean } 
   return { target: x.id.ref, report: { before: a, after: b, ...compareGraphs(x.graph, y.graph) }, evidence: [] };
 }
 /** Saved website captures: list them, compare two (pages, requests, scripts, cookies, screenshots pixel by pixel), any two screenshots. */
+/** The back end behind a saved website capture (servers, API calls and answers, outside companies, AI providers and models, prices); writes BACKEND.md. */
+export function websiteBackend(ref: string) {
+  const c = loadCapture(ref);
+  const scripts: Array<{ file: string; text: string }> = []; let total = 0;
+  for (const s of c.scripts) { if (!s.file || total > 120 * 1024 * 1024) continue; try { const t = readFileSync(join(c.folder, s.file), 'utf8'); total += t.length; scripts.push({ file: s.file, text: t }); } catch { /* not saved */ } }
+  let answers: ReturnType<typeof answersFromHar> = [];
+  // The recorded answers give each call's answer shape; a very large recording is skipped (it does not fit in memory).
+  const har = c.network ? join(c.folder, c.network.file) : '';
+  if (har && existsSync(har) && statSync(har).size < 400 * 1024 * 1024) try { answers = answersFromHar(JSON.parse(readFileSync(har, 'utf8')), c.startUrl); } catch { /* without answers */ }
+  const map = mapBackend({ startUrl: c.startUrl, requests: c.requests, scripts, answers });
+  const markdown = backendMarkdown(map); const file = join(c.folder, 'BACKEND.md'); writeFileSync(file, markdown);
+  return { report: { file, apiCalls: map.api.length, aiModels: map.aiModels.length, services: map.services.length, answersRead: answers.length, map, markdown }, evidence: [] };
+}
 export function websiteCaptures() { return { report: { captures: listCaptures() }, evidence: [] }; }
 export async function websiteCompare(a: string, b: string, o: { tolerance?: number; out?: string } = {}) {
   const r = compareSavedCaptures(a, b, o); const ref = (await identify(join(r.b.folder, 'capture.json'))).ref; const src = `website capture compare (${r.a.startUrl} ${r.a.startedAt} vs ${r.b.startUrl} ${r.b.startedAt})`;

@@ -99,6 +99,8 @@ export type WebsiteCapture = {
   notVisited: string[];
   /** "How it's put together" (Markdown), made from the visits and layout measurements; also ASSEMBLY.md in the folder. */
   assembly?: string;
+  /** The back end behind it (Markdown): servers, API calls with answer shapes, outside companies, AI providers and models, prices; also BACKEND.md. */
+  backend?: string;
   /** Web fonts the pages loaded, with a saved copy of each file (fonts/ in the capture folder). */
   fonts?: Array<{ family: string; weight: string; style: string; url: string; file: string }>;
   /** Every request and answer with bodies (HAR, relative to the folder); the stand-in plays it back. Not in Clean room. */

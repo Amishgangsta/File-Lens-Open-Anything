@@ -325,6 +325,12 @@ export const TOOLS: Tool[] = [
     run: async () => E.websiteCaptures(),
   },
   {
+    name: 'filelens_website_backend', cli: 'backend', title: 'Website: map the back end behind it',
+    description: 'From a saved website capture: the site\'s own servers, every API call it made grouped (tRPC, GraphQL, REST) with each answer\'s shape and an example (personal values hidden), the outside companies it uses (payments, sign-in, age check, bot check, storage, hosting, analytics, monitoring), the AI providers, models, routes and costs named in its scripts, and its prices and coin packs. Every item says where it was found. Writes BACKEND.md in the capture folder. New captures include it already.',
+    inputSchema: { type: 'object', properties: { capture: str('A website capture: name from filelens_website_captures, its folder or its capture.json.') }, required: ['capture'] },
+    run: async (a) => E.websiteBackend(req(a, 'capture')),
+  },
+  {
     name: 'filelens_compare_website_captures', cli: 'capture-compare', title: 'Compare two website captures',
     description: 'Compares two saved website captures (two times, or a test site and the live site: pages are matched by path and the other host counts as the same site). Per page: status, title, headings, text lines, menu links, links, forms, buttons, pictures, colours, fonts, response headers (changing ones like date left out), event listeners, AI agent tools (WebMCP) and code used. Then requests (new hosts, new and gone addresses, different answers, size changes), scripts (new, gone, changed contents by SHA-256, source maps now readable, new possible secrets), cookies (new, gone, settings) and web fonts. Every page\'s screenshots (normal and "plain") are compared pixel by pixel with File Lens\'s own PNG reader: exact changed pixels, change per colour, the changed areas, and whether content below a point only moved up or down; difference pictures are saved in a new folder.',
     inputSchema: { type: 'object', properties: { a: str('First capture: a name from filelens_website_captures, its folder or its capture.json.'), b: str('Second capture.'), tolerance: num('Colour difference (0–255) to ignore per channel (default 0: exact).'), out: str('Folder for the difference pictures (default: a new folder in File Lens\'s compares).') }, required: ['a', 'b'] },

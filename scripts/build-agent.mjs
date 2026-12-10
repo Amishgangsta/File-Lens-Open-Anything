@@ -1,3 +1,15 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// Free to use, copy, change and share, including commercially,
+// as long as this copyright notice and the MIT license are kept.
+// See the LICENSE file.
+// ============================================================
 // Builds the File Lens command line and MCP server into dist-agent/ (one file + the Ghidra script).
 import { build } from 'esbuild';
 import { copyFileSync, mkdirSync, chmodSync, writeFileSync } from 'node:fs';
@@ -10,6 +22,8 @@ mkdirSync(join(outDir, 'ghidra'), { recursive: true });
 await build({
   entryPoints: [join(root, 'agent', 'bin.ts')],
   bundle: true, platform: 'node', format: 'esm', target: 'node20',
+  // The built-in engine's decoders load their WebAssembly from their own package folder (found at run time).
+  external: ['iced-x86', '@alexaltea/capstone-js'],
   outfile: join(outDir, 'filelens.mjs'),
   banner: { js: "#!/usr/bin/env node\nimport { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
   logLevel: 'warning',

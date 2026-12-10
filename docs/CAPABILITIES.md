@@ -47,7 +47,7 @@ trackers, security headers, mixed content and insecure forms.
 - **What changed** (`filelens changes old new`): one plain summary from every comparison that fits two versions
   (file facts, program functions, app files and functions, folders, website captures, recorded runs).
 - **Your names, comments and bookmarks** in program code (code view: Rename, or click an address): kept per file,
-  shown in the disassembly, the function list, feature find and rizin's own listings; shared with the command line.
+  shown in the disassembly, the function list and feature find; shared with the command line.
 - **Notebook** for each file or site: brief, findings with evidence, open questions with what would settle them,
   ideas being tested (settled only with evidence), plan, handoff note and a journal. Shared by the app and the
   command line / AI tools (`filelens notebook <file>`), saved in ~/.config/filelens/notebooks.
@@ -106,6 +106,11 @@ trackers, security headers, mixed content and insecure forms.
   listed where detected and replaced by working stand-ins.
 
 ### Programs
+- **File Lens's own code engine** (no outside program needed): reads ELF and PE programs (Linux, Windows, Android
+  native libraries) and finds their functions from names, exports, unwind tables and every call; disassembles x86,
+  x86-64, ARM/Thumb, ARM64, MIPS, PowerPC and RISC-V; records references to code, data and strings; recognises import
+  stubs and functions that never return; reads switch jump tables; and draws each function's **control-flow map**
+  (blocks, branches, loops, exits, complexity: `filelens flow-map`). rizin can be chosen instead in the code view.
 - **Windows** (EXE/DLL): version info, icon, manifest, exploit protections, sections and entropy,
   imports/exports, resources, installers and packers, menus, dialogs and string tables, and Authenticode
   verification.

@@ -106,7 +106,7 @@ Pictures: the copy keeps the original's picture frames (number, size, shape, cor
 
 ## 6. Programs: Windows, Linux, .NET, Java, Electron, WebAssembly
 
-Open the program file. Its inspector shows identification, signature, protections, imports, resources, strings and findings. **Code view** lists every function with its disassembly, where each function, import and string is used, callers and a call tree (rizin); **Decompile all functions with Ghidra** adds C-like code. **Compare versions** compares two versions of the same file.
+Open the program file. Its inspector shows identification, signature, protections, imports, resources, strings and findings. **Code view** lists every function with its disassembly, where each function, import and string is used, callers, a call tree and each function's control-flow map, on File Lens's own engine (no outside program needed; rizin can be chosen in the Engine menu); **Decompile all functions with Ghidra** adds C-like code. **Compare versions** compares two versions of the same file.
 
 ## 7. X-ray — game discs
 

@@ -111,7 +111,7 @@ contextBridge.exposeInMainWorld('electron', {
   gamesPlay: (id: string, mode: 'enhanced' | 'original') => ipcRenderer.invoke('games:play', id, mode),
   gamesStop: () => ipcRenderer.invoke('games:stop'),
   onGameEnded: (listener: (s: unknown) => void) => { const h = (_e: unknown, s: unknown) => listener(s); ipcRenderer.on('games:ended', h); return () => { ipcRenderer.removeListener('games:ended', h); }; },
-  codeOpen: (path: string, sha256: string) => ipcRenderer.invoke('code:open', path, sha256),
+  codeOpen: (path: string, sha256: string, engine?: 'builtin' | 'rizin') => ipcRenderer.invoke('code:open', path, sha256, engine),
   codeFunction: (addr: number) => ipcRenderer.invoke('code:function', addr),
   codeXrefs: (addr: number) => ipcRenderer.invoke('code:xrefs', addr),
   codeFeature: (query: string) => ipcRenderer.invoke('code:feature', query),

@@ -109,7 +109,7 @@ export const ASSET_TOOLS = ['mcp__filelens_assets__generate_image', 'mcp__filele
 export function builderPrompt(req: BuildRequest): string {
   const stack = stackFor(req.stack);
   return [
-    req.fidelity === 'own' ? `You are building an app called "${req.appName}" in this folder, with the original's pages and features in your own design.` : `You are building "${req.appName}" in this folder: a copy of an existing ${req.sourceKind ?? 'Android app'} that looks and reads the same as the original.`,
+    req.fidelity === 'own' ? `You are building an app called "${req.appName}" in this folder, with the original's pages and features in your own design.` : `You are rebuilding "${req.appName}" in this folder from File Lens's evidence of an existing ${req.sourceKind ?? 'Android app'}: the same layout, styling and behaviour, measured to the pixel.`,
     '',
     `Read BRIEF.md first. It is File Lens's inspection of an existing ${req.sourceKind ?? 'Android app'}: what it`,
     'contains and does, each item with where it was found. Build its screens and features so a person',
@@ -127,7 +127,11 @@ export function builderPrompt(req: BuildRequest): string {
     '  the way the original does ("What people can do" in BRIEF.md lists them). No control may be only a picture or do nothing.',
     '  In FEATURES.md, list every interaction with Works, Stand-in or Not built.',
     '- Work only inside this folder.',
-    req.permission ? '- Permission given: the person confirms they own the original or have the owner\'s permission to reproduce it exactly, look and words included. Copy it exactly as asked.' : '',
+    `- Rebuild the layout, styling and behaviour yourself from the evidence (${req.references?.length ? 'BRIEF.md and the screenshots in reference/' : 'BRIEF.md'}): the same layout, colours, fonts,`,
+    '  sizes, spacing, corner radii, shadows and motion, and the same light or dark theme. Do not substitute a design of your own.',
+    req.permission
+      ? '- Permission given: the person confirms they own the original or have the owner\'s permission to copy it. Use its logos, brand names and exact words too; pictures go in the same frames.'
+      : '- Don\'t copy logos, photos, brand names or long passages of text: the person has not confirmed they own the original or have permission. Use neutral placeholders instead: simple shapes or gradients for images and logos, a neutral name for the brand, short sample copy of about the same length for long text. Short labels (menus, buttons, tabs, headings) keep their words so the layout and lines stay the same.',
     req.cleanRoom ? '- Clean room: work only from BRIEF.md and reference/. Do not visit, download or read the original\'s pages, files, scripts or code yourself.' : '',
     '',
     stack.instructions,
@@ -166,6 +170,7 @@ export function lookInstructions(req: Pick<BuildRequest, 'fidelity' | 'reference
   if (req.fidelity === 'own') return 'Use your own design within a similar feel: the page structure and navigation must match, the look may differ.\n';
   if (!req.references?.length) return 'Match the original\'s screens as closely as BRIEF.md describes them: the same screens, sections, order, words, colours and fonts. Write your own code; pictures keep the original\'s frames (number, size, shape, place).\n';
   return [
+    'Where these say "exact words", that applies to short labels always, and to long text, brand names and logos only when permission was given (see the rules above); otherwise keep the same line count and lengths with sample copy.',
     'Match the original\'s layout pixel for pixel. reference/page-N-desktop.layout.md and page-N-phone.layout.md list every',
     'section, picture frame, text box and control of each page with its exact x, y, width, height, font, size, weight, line',
     'height, colour and corner radius (the .layout.json next to them has every element). Build each screen so every box lands',
@@ -224,7 +229,8 @@ export function refinePrompt(req: BuildRequest, checkDir: string | null): string
     'page that has a reference screenshot, starting with the first.',
     '',
     lookInstructions({ fidelity: 'close', references: [{ from: '', name: 'reference' }] }),
-    'Rules: keep the original\'s exact words; pictures stay in their frames; never copy the original\'s code; keep every feature',
+    req.permission ? 'Rules: keep the original\'s exact words (permission given); pictures stay in their frames; never copy the original\'s code; keep every feature'
+      : 'Rules: rebuild layout, styling and behaviour exactly; logos, photos, brand names and long text stay neutral placeholders (no permission confirmed); short labels keep their words; never copy the original\'s code; keep every feature',
     'in FEATURES.md working; work only inside this folder.',
     req.permission ? 'Permission given: the person confirms they own the original or have the owner\'s permission to reproduce it exactly.' : '',
     req.cleanRoom ? 'Clean room: work only from BRIEF.md, LAYOUT-DIFF.md and the pictures File Lens made; do not visit, download or read the original\'s pages, files, scripts or code yourself.' : '',

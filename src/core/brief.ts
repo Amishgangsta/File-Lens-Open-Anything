@@ -26,11 +26,11 @@ export type Brief = {
 };
 
 const RULES_COMMON = [
-  'Build a copy that looks and reads the same as the original: the same screens, layout, words, colours and fonts — pixel by pixel and word by word.',
+  'Rebuild the layout, styling and behaviour yourself from the evidence: the same screens, layout, colours, fonts, sizes, spacing and motion, measured to the pixel, and every control working as recorded.',
   'Never copy the original\'s code; write your own.',
-  'Pictures and videos: the same number, size, shape, corners and place; what is in them does not matter.',
+  'Don\'t copy logos, photos, brand names or long passages of text unless the person confirms they own the original or have permission (the builder\'s instructions say whether they did); otherwise use neutral placeholders: simple shapes or gradients for images, short sample copy for text. Short labels (menus, buttons, headings) keep their words.',
+  'Pictures and videos: the same number, size, shape, corners and place.',
   'Where a feature depends on the original\'s servers or accounts, build a local stand-in with sample data, or mark it as not built.',
-  'Only rebuild software you own or are allowed to study.',
 ];
 
 function cap<T>(list: T[], n: number): { items: T[]; truncated?: boolean; totalCount?: number } {

@@ -431,11 +431,11 @@ export function buildRebuildBrief(report: ApkReport): RebuildBrief {
     sections,
     unknowns,
     rules: [
-      'Build a copy that looks and reads the same as the original: the same screens, layout, words, colours and fonts.',
+      'Rebuild the layout, styling and behaviour yourself from the evidence: the same screens, layout, colours, fonts and controls.',
+      'Don\'t copy logos, photos, brand names or long passages of text unless the person confirms they own the original or have permission; otherwise use neutral placeholders: simple shapes or gradients for images, short sample copy for text.',
       'Never copy the original\'s code; write your own.',
       'Pictures and icons: the same number, size, shape and place; what is in them does not matter.',
       'Where a feature depends on the original\'s servers, build a stand-in or leave it clearly marked as not built.',
-      'Only rebuild apps you own or are allowed to study.',
     ],
   };
 }

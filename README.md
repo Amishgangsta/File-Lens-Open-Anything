@@ -38,6 +38,8 @@ See the LICENSE file.
   <a href="https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest"><img alt="Download" src="https://img.shields.io/badge/download-v0.2.0-2d81ff?style=flat-square"></a>
 </p>
 
+<p align="center"><strong><a href="docs/USER-GUIDE.md">Getting started guide</a></strong> · <a href="#download-and-install">Download</a> · <a href="docs/MANUAL.md">Full manual</a></p>
+
 <p align="center">
   <a href="#flagship-metroid-prime-2-echoes--remastered-not-just-upscaled">Metroid Prime 2</a> ·
   <a href="#commercial-proof-lock-witness">Commercial proof</a> ·
@@ -313,7 +315,7 @@ Desktop viewport: 1366 × 900; mobile viewport: 390 × 844. Layout closeness is 
 
 The desktop clean-room guard restricts registered internal inspection actions; it is not an operating-system sandbox for an independent coding agent. Use authorized targets and appropriate agent permissions.
 
-[Full workbench manual](docs/MANUAL.md) · [Clean-room guard implementation](electron/readMode.ts)
+[Getting started guide](docs/USER-GUIDE.md) · [Full workbench manual](docs/MANUAL.md) · [Clean-room guard implementation](electron/readMode.ts)
 
 ---
 
@@ -472,6 +474,8 @@ Linux executable observation uses optional bubblewrap/strace with explicit appro
 ---
 
 ## Download and install
+
+**New to File Lens? Start with the [Getting started guide](docs/USER-GUIDE.md)**: install, connect your AI (Claude, Codex, Grok, Gemini, OpenCode or OpenRouter), open something, ask about it, build a copy.
 
 Get File Lens 0.2.0 from the **[Releases page](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest)**, or pick a file directly:
 

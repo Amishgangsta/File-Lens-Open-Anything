@@ -23,6 +23,8 @@ if (process.argv[2] === 'mcp') {
   const projectDir = arg('project');
   if (!projectDir) { process.stderr.write('mcp-assets needs --project <build folder>\n'); process.exit(2); }
   const { resolve } = await import('node:path');
+  // Read the one-build key file now, at start-up, so it is deleted before the builder AI can run anything.
+  if (process.env.FILELENS_KEYS_FILE) { const { keysFromEnvironment } = await import('../electron/assetGen'); keysFromEnvironment(); }
   serve(assetTools({
     projectDir: resolve(projectDir), avoidNames: (arg('avoid') ?? '').split('|').filter(Boolean),
     imageProvider: arg('image-provider') as 'fal' | 'openai' | undefined, modelProvider: arg('model-provider') as 'fal' | 'meshy' | undefined,

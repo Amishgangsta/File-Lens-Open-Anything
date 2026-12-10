@@ -14,7 +14,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { askAi, finish, launchFor, parseLine, parseState, runAi, type AiEvent, type AiJob } from './harness';
+import { askAi, finish, launchFor, parseLine, parseState, runAi, sealArgs, SEAL_ENV_DROP, type AiEvent, type AiJob } from './harness';
 
 const job: AiJob = { cwd: '/tmp/p', prompt: 'Build it', mode: 'build', mcp: { filelens: { command: '/usr/bin/node', args: ['/a/filelens.mjs', 'mcp'] } } };
 const lines = (st: ReturnType<typeof parseState>, xs: unknown[]) => xs.flatMap((x) => parseLine(st, JSON.stringify(x)));
@@ -133,5 +133,34 @@ describe('the AI programs File Lens drives', () => {
     expect(launchFor({ harness: 'gemini' }, j).files['GEMINI.md']).toContain('The original is the design.');
     expect(launchFor({ harness: 'extra' }, j, { baseUrl: 'https://openrouter.ai/api', key: 'k', model: 'm' }).args).toContain('--append-system-prompt');
     expect(launchFor({ harness: 'codex' }, { ...j, rules: undefined }).files).toEqual({});
+  });
+});
+
+describe('sealing a builder off from private files', () => {
+  const exists = (p: string) => !p.includes('missing');
+  const args = sealArgs({ harness: 'codex', cwd: '/home/u/builds/app', home: '/home/u', uid: 1000, readOnly: ['/home/u/FileLens/dist-agent'], writable: ['/home/u/.config/filelens/build-keys'], exists });
+  const binds = (kind: string) => args.flatMap((a, i) => (a === kind ? [args[i + 1]] : []));
+  it('replaces the home folder with an empty one and hides the keychain, agents and drives', () => {
+    expect(binds('--tmpfs')).toEqual(expect.arrayContaining(['/home/u', '/run/user/1000', '/media', '/mnt', '/tmp/.X11-unix']));
+    expect(args.indexOf('/home/u')).toBeLessThan(args.indexOf('/home/u/.codex'));
+  });
+  it('lets in only the program\'s own sign-in, tools, caches, the tool server and the project', () => {
+    expect(binds('--bind')).toEqual(expect.arrayContaining(['/home/u/.codex', '/home/u/.npm', '/home/u/.config/filelens/build-keys', '/home/u/builds/app']));
+    expect(binds('--ro-bind')).toEqual(expect.arrayContaining(['/', '/home/u/.local/bin', '/home/u/FileLens/dist-agent']));
+    const all = [...binds('--bind'), ...binds('--ro-bind')];
+    for (const secret of ['.ssh', '.aws', '.gnupg', '.config/gh', '.claude', '.grok', '.config/filelens/keys.env', '.git-credentials', '.netrc'])
+      expect(all).not.toContain(`/home/u/${secret}`);
+    expect(args.slice(-2)).toEqual(['--chdir', '/home/u/builds/app']);
+  });
+  it('gives Claude Code its own sign-in only', () => {
+    const c = sealArgs({ harness: 'claude', cwd: '/w', home: '/home/u', uid: 1000, exists });
+    expect(c).toContain('/home/u/.claude.json'); expect(c).not.toContain('/home/u/.codex');
+  });
+  it('skips folders that do not exist', () => {
+    const c = sealArgs({ harness: 'gemini', cwd: '/w', home: '/home/u', uid: 1000, exists: (p) => !p.includes('.gemini') });
+    expect(c).not.toContain('/home/u/.gemini');
+  });
+  it('drops the SSH agent, keychain bus and screen from the environment', () => {
+    expect(SEAL_ENV_DROP).toEqual(expect.arrayContaining(['SSH_AUTH_SOCK', 'DBUS_SESSION_BUS_ADDRESS', 'DISPLAY']));
   });
 });

@@ -18,9 +18,9 @@
  * subscriptions and accounts as they like.
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join } from 'node:path';
 
 export type HarnessId = 'claude' | 'codex' | 'grok' | 'gemini' | 'opencode' | 'extra';
 export type AiRole = 'inspect' | 'build';
@@ -286,13 +286,91 @@ export function cleanEnv(env: NodeJS.ProcessEnv, harness?: AiChoice['harness']):
   }
   return out;
 }
-export interface RunningAi { child: ChildProcess; stop: () => void; done: Promise<{ code: number | null; signal: string | null; result: Extract<AiEvent, { type: 'result' }> | null; stderr: string }> }
+/** Folders in the home folder each program needs for its own sign-in and settings (read and write). */
+const SEAL_LOGIN: Record<HarnessId, string[]> = {
+  claude: ['.claude', '.claude.json', '.local/share/claude'],
+  extra: ['.claude', '.claude.json', '.local/share/claude'],
+  codex: ['.codex'],
+  grok: ['.grok'],
+  gemini: ['.gemini'],
+  opencode: ['.config/opencode', '.local/share/opencode', '.local/state/opencode', '.cache/opencode', '.opencode'],
+};
+/** Programming tools kept in the home folder: visible, read-only. */
+const SEAL_TOOLS = ['.local/bin', '.local/lib', '.gitconfig', '.config/git', '.nvm', '.volta', '.bun', '.deno', '.pyenv', 'go', '.npm-global', '.local/share/pnpm', '.cache/ms-playwright', '.rustup', '.cargo/bin'];
+/** Download caches the build may fill (read and write); none of them hold keys. */
+const SEAL_CACHES = ['.npm', '.cargo/registry', '.cargo/git', '.cache/node-gyp', '.cache/pip'];
+/** Ways out of the seal that are not files: the SSH key agent, the desktop keychain (D-Bus) and the screen. */
+export const SEAL_ENV_DROP = ['SSH_AUTH_SOCK', 'DBUS_SESSION_BUS_ADDRESS', 'DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'GPG_AGENT_INFO'];
+export interface SealOptions {
+  harness: HarnessId; cwd: string; home: string; uid: number;
+  /** More paths the job must read (File Lens's own tool server, a chosen program file). */
+  readOnly?: string[];
+  /** More folders the job must write (the picture tool's one-build key folder). */
+  writable?: string[];
+  exists?: (p: string) => boolean;
+}
+/**
+ * The bubblewrap arguments that seal a builder off from everything private on the computer. The whole system is
+ * visible read-only, but the home folder is replaced by an empty one holding only the program's own sign-in folder,
+ * the programming tools and the download caches. SSH and GPG keys, cloud and GitHub logins, browser profiles, the
+ * desktop keychain, File Lens's saved keys, other AI programs' logins, documents and other projects are not there to
+ * read, so neither the AI nor any package or code it installs can take them. The project folder is the only place
+ * outside the caches it may write. The network stays on: the AI needs it.
+ */
+export function sealArgs(o: SealOptions): string[] {
+  const has = o.exists ?? existsSync; const h = o.home;
+  const a = ['--die-with-parent', '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--bind', '/tmp', '/tmp', '--tmpfs', '/tmp/.X11-unix'];
+  if (has('/var/tmp')) a.push('--bind', '/var/tmp', '/var/tmp');
+  for (const d of ['/media', '/mnt', '/run/media']) if (has(d)) a.push('--tmpfs', d);
+  if (has(`/run/user/${o.uid}`)) a.push('--tmpfs', `/run/user/${o.uid}`);
+  a.push('--tmpfs', h);
+  const seen = new Set<string>();
+  const bind = (kind: '--ro-bind' | '--bind', p: string) => { if (!isAbsolute(p) || seen.has(p) || !has(p)) return; seen.add(p); a.push(kind, p, p); };
+  for (const r of SEAL_TOOLS) bind('--ro-bind', join(h, r));
+  for (const r of SEAL_CACHES) bind('--bind', join(h, r));
+  for (const r of SEAL_LOGIN[o.harness]) bind('--bind', join(h, r));
+  for (const p of o.readOnly ?? []) bind('--ro-bind', p);
+  for (const p of o.writable ?? []) bind('--bind', p);
+  seen.delete(o.cwd); bind('--bind', o.cwd);
+  a.push('--chdir', o.cwd);
+  return a;
+}
+let sealWorks: boolean | undefined;
+/** Whether builders can be sealed here: Linux with a working bubblewrap. Checked once. */
+export function canSeal(): boolean {
+  if (sealWorks !== undefined) return sealWorks;
+  if (process.platform !== 'linux') return (sealWorks = false);
+  try { sealWorks = spawnSync('bwrap', ['--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--tmpfs', homedir(), 'true'], { timeout: 5000 }).status === 0; } catch { sealWorks = false; }
+  return sealWorks;
+}
+/** Every absolute path a tool server or a chosen program file needs, with symbolic links followed. */
+export function sealPaths(paths: string[]): string[] {
+  const out: string[] = [];
+  for (const p of paths) {
+    if (!isAbsolute(p) || !existsSync(p)) continue;
+    let real = p; try { real = realpathSync(p); } catch { /* keep p */ }
+    for (const q of new Set([p, real])) out.push(dirname(q));
+  }
+  return [...new Set(out)];
+}
+
+export interface RunningAi { child: ChildProcess; stop: () => void; /** True when the job runs sealed off from the computer's private files. */ sealed: boolean; done: Promise<{ code: number | null; signal: string | null; result: Extract<AiEvent, { type: 'result' }> | null; stderr: string }> }
 /** Starts the job on the chosen AI. Settings files the program needs are written into cwd first. */
-export function runAi(choice: AiChoice, job: AiJob, onEvent: (e: AiEvent) => void, o: { extra?: ExtraSlot; env?: NodeJS.ProcessEnv; command?: string } = {}): RunningAi {
+export function runAi(choice: AiChoice, job: AiJob, onEvent: (e: AiEvent) => void, o: { extra?: ExtraSlot; env?: NodeJS.ProcessEnv; command?: string; seal?: { writable?: string[] } } = {}): RunningAi {
   const l = launchFor(choice, job, o.extra);
   for (const [f, text] of Object.entries(l.files)) { const p = join(job.cwd, f); mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, text); }
   const env = { ...cleanEnv(o.env ?? process.env, choice.harness), ...l.env } as NodeJS.ProcessEnv;
-  const child = spawn(o.command ?? l.command, l.args, { cwd: job.cwd, shell: false, stdio: ['ignore', 'pipe', 'pipe'], env, detached: process.platform !== 'win32' });
+  // A build is sealed off from the computer's private files wherever bubblewrap works (Linux).
+  const sealed = job.mode === 'build' && !!o.seal && canSeal();
+  let command = o.command ?? l.command; let args = l.args;
+  if (sealed) {
+    for (const k of SEAL_ENV_DROP) delete env[k];
+    const servers = Object.values(job.mcp ?? {});
+    const readOnly = sealPaths([...(isAbsolute(command) ? [command] : []), ...servers.flatMap((m) => [m.command, ...m.args])]);
+    args = [...sealArgs({ harness: choice.harness, cwd: job.cwd, home: homedir(), uid: process.getuid?.() ?? 1000, readOnly, writable: o.seal!.writable }), '--', command, ...args];
+    command = 'bwrap';
+  }
+  const child = spawn(command, args, { cwd: job.cwd, shell: false, stdio: ['ignore', 'pipe', 'pipe'], env, detached: process.platform !== 'win32' });
   const st = parseState(choice.harness); let result: Extract<AiEvent, { type: 'result' }> | null = null;
   const emit = (e: AiEvent) => { if (e.type === 'result') result = e; onEvent(e); };
   let buffer = ''; let stderr = '';
@@ -308,7 +386,7 @@ export function runAi(choice: AiChoice, job: AiJob, onEvent: (e: AiEvent) => voi
     const kill = (sig: NodeJS.Signals) => { try { if (child.pid && process.platform !== 'win32') process.kill(-child.pid, sig); else child.kill(sig); } catch { /* already gone */ } };
     kill('SIGTERM'); setTimeout(() => { if (child.exitCode === null && child.signalCode === null) kill('SIGKILL'); }, 5000).unref();
   };
-  return { child, stop, done };
+  return { child, stop, done, sealed };
 }
 /** Runs a read-only job to the end and gives the answer. */
 export async function askAi(choice: AiChoice, job: Omit<AiJob, 'mode'>, o: { extra?: ExtraSlot; env?: NodeJS.ProcessEnv; timeoutMs?: number; onEvent?: (e: AiEvent) => void; command?: string } = {}) {

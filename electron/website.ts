@@ -27,6 +27,7 @@ import { cleanSourcePath } from '../src/core/sourcemap';
 import { harRecorder } from './harRecorder';
 import { usedBytes, usedCss, WATCH_READ_SCRIPT, WATCH_SCRIPT, type CoverageRow, type PageRuntime } from '../src/core/webRuntime';
 import { buildAssembly } from '../src/core/assembly';
+import { answersFromHar, backendMarkdown, mapBackend, type BackendAnswer } from '../src/core/backend';
 import { HIDE_CONSENT_SCRIPT, MEASURE_SCRIPT, MOTION_SCRIPT, MOVING_ROWS_SCRIPT, SETTLE_SCRIPT, type LayoutSpec, type MotionObservation, type MovingRow } from '../src/core/layoutSpec';
 import { TEXT_LINES_SCRIPT, type TextLine } from '../src/core/textLines';
 import { fontFacesFromCss } from '../src/core/fonts';
@@ -549,13 +550,16 @@ export async function captureWebsite(opts: CaptureOptions, onProgress: (p: Captu
     } catch { /* fonts are a help, not required */ }
 
     if (savedNames.size) try { writeFileSync(join(scriptsDir, 'MANIFEST.json'), JSON.stringify({ site: startUrl, saved: new Date().toISOString(), note: 'Scripts as this capture downloaded them. Open this folder with File Lens\'s JavaScript tools (filelens_inspect_js_app, filelens_js_restore, filelens_js_locate).', scripts: [...scripts.values()].filter((s) => s.file).map((s) => ({ url: s.url, file: s.file, sha256: s.sha256, bytes: s.bytes, sourceMapUrl: s.sourceMapUrl, mapFile: s.mapFile })) }, null, 1)); } catch { /* manifest is a help */ }
+    let answers: BackendAnswer[] = [];
     if (har) try {
       onProgress({ stage: 'Saving the network answers', done: pages.length, total: pages.length });
       const h = await har.finish(new Date().toISOString().slice(0, 10), async (u) => {
         const res = await Promise.race([ses.fetch(u, { bypassCustomProtocolHandlers: true }), sleep(15000).then(() => undefined)]); if (!res) return undefined;
         const body = Buffer.from(await res.arrayBuffer()); const headers: Record<string, string> = {}; res.headers.forEach((v, k) => { if (k !== 'content-encoding' && k !== 'content-length') headers[k] = v; });
         return { status: res.status, statusText: res.statusText, headers, mime: res.headers.get('content-type') ?? '', body };
-      }); writeFileSync(join(folder, 'network.har'), JSON.stringify(h.har));
+      });
+      try { answers = answersFromHar(h.har as Parameters<typeof answersFromHar>[0], startUrl); } catch { /* the map is made without answers */ }
+      writeFileSync(join(folder, 'network.har'), JSON.stringify(h.har));
       networkFile = { file: 'network.har', entries: h.entries, bodies: h.bodies, notSaved: h.notSaved, refetched: h.refetched };
     } catch { /* the rest of the capture is still useful */ }
     const cookies = (await ses.cookies.get({})).map((k) => ({
@@ -574,6 +578,14 @@ export async function captureWebsite(opts: CaptureOptions, onProgress: (p: Captu
       const layouts = pages.filter((p) => !p.error).map((p) => ({ desktop: read(p.screenshots.find((x) => x.view === 'desktop')?.layoutFile), phone: read(p.screenshots.find((x) => x.view === 'phone')?.layoutFile) }));
       capture.assembly = buildAssembly(capture, layouts);
       writeFileSync(join(folder, 'ASSEMBLY.md'), capture.assembly);
+    } catch { /* the rest of the capture is still useful */ }
+    // The back end: servers, API calls and their answers, outside companies, AI providers and models, prices.
+    try {
+      onProgress({ stage: 'Mapping the back end', done: pages.length, total: pages.length });
+      const texts: Array<{ file: string; text: string }> = []; let total = 0;
+      for (const s of scripts.values()) { if (!s.file || total > 120 * 1024 * 1024) continue; try { const t = readFileSync(join(folder, s.file), 'utf8'); total += t.length; texts.push({ file: s.file, text: t }); } catch { /* not saved */ } }
+      capture.backend = backendMarkdown(mapBackend({ startUrl, requests: capture.requests, scripts: texts, answers }));
+      writeFileSync(join(folder, 'BACKEND.md'), capture.backend);
     } catch { /* the rest of the capture is still useful */ }
     const forDisk = { ...capture, pages: capture.pages.map((p) => ({ ...p, screenshots: p.screenshots.map(({ dataUrl: _d, ...rest }) => { void _d; return rest; }) })) };
     writeFileSync(join(folder, 'capture.json'), JSON.stringify(forDisk, null, 2));

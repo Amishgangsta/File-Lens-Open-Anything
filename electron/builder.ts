@@ -152,6 +152,24 @@ export function builderPrompt(req: BuildRequest): string {
   ].join('\n');
 }
 
+/**
+ * Standing rules every builder gets, whichever AI it is (see AiJob.rules): the original is the design.
+ * Codex's own "frontend-app-builder" skill makes a fresh design concept first ("clean, airy, distinctive"), which
+ * replaced a tested web site's dark look with a green one on 2026-12-09; these rules come before such skills.
+ */
+export function builderRules(req: Pick<BuildRequest, 'fidelity' | 'permission' | 'cleanRoom'>): string {
+  if (req.fidelity === 'own') return 'Build the original\'s pages, navigation and features; the look is yours to design. Never copy the original\'s code. Work only inside this folder.';
+  return [
+    '- The original is the design. BRIEF.md and the screenshots and measurements in reference/ are the accepted design spec: rebuild the layout, styling and behaviour from them exactly (same light or dark theme, colours, fonts, sizes, spacing, corner radii, shadows, motion), and make every control work as recorded.',
+    '- Do not make a design of your own: no new design concept, no generated design pictures, no restyling or "improving" the look, and do not follow a design or redesign skill or habit of your own (for example Codex\'s frontend-app-builder skill). Where these rules and such a skill disagree, these rules win.',
+    req.permission
+      ? '- Permission given: the person owns the original or has the owner\'s permission. Use its logos, brand names and exact words too.'
+      : '- Logos, photos, brand names and long passages of text: neutral placeholders (no permission confirmed); short labels keep their words.',
+    '- Never copy the original\'s code; write your own. Work only inside this folder.',
+    req.cleanRoom ? '- Clean room: work only from BRIEF.md and reference/; do not visit or download the original.' : '',
+  ].filter(Boolean).join('\n');
+}
+
 /** CLAUDE.md files Claude Code would pick up from the folders above the project, and the person's own. */
 export function parentInstructionFiles(projectDir: string, home = homedir()): string[] {
   const out = new Set<string>([join(home, '.claude', 'CLAUDE.md'), join(home, 'CLAUDE.md')]);
@@ -338,6 +356,7 @@ export function startBuild(
 
   const prompt = req.refine ? refinePrompt(req, latestCheckDir(req.projectDir)) : builderPrompt(req);
   const run = runAi(ai, {
+    rules: builderRules(req),
     cwd: req.projectDir, prompt, mode: 'build',
     claudeArgs: builderArgs(req, prompt),
     mcp: req.assets ? { filelens_assets: req.assets.server } : undefined,

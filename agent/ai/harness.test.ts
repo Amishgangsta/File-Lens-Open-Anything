@@ -124,4 +124,14 @@ describe('the AI programs File Lens drives', () => {
     const run = runAi({ harness: 'claude' }, { cwd: dir, prompt: 'x', mode: 'build' }, () => {}, { command: '/bin/true' });
     expect((await run.done).code).toBe(0);
   });
+  it('gives every program the standing rules its own way', () => {
+    const j = { cwd: '/tmp/b', prompt: 'build it', mode: 'build' as const, rules: 'The original is the design.' };
+    expect(launchFor({ harness: 'claude' }, j).args).toEqual(expect.arrayContaining(['--append-system-prompt', 'The original is the design.']));
+    expect(launchFor({ harness: 'grok' }, j).args).toEqual(expect.arrayContaining(['--rules', 'The original is the design.']));
+    expect(launchFor({ harness: 'codex' }, j).files['AGENTS.md']).toContain('The original is the design.');
+    expect(launchFor({ harness: 'opencode' }, j).files['AGENTS.md']).toContain('The original is the design.');
+    expect(launchFor({ harness: 'gemini' }, j).files['GEMINI.md']).toContain('The original is the design.');
+    expect(launchFor({ harness: 'extra' }, j, { baseUrl: 'https://openrouter.ai/api', key: 'k', model: 'm' }).args).toContain('--append-system-prompt');
+    expect(launchFor({ harness: 'codex' }, { ...j, rules: undefined }).files).toEqual({});
+  });
 });

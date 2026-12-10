@@ -92,6 +92,9 @@ export interface AiJob {
   claudeExtra?: string[];
   /** The whole Claude Code argument list, when the caller already made it (the builder); the model is added. */
   claudeArgs?: string[];
+  /** Standing rules for the job, given the way each program reads them best: Claude Code --append-system-prompt, Grok Build --rules,
+   *  Codex and OpenCode AGENTS.md, Gemini CLI GEMINI.md (in cwd). They come before the program's own skills and habits. */
+  rules?: string;
 }
 export interface Launch { command: string; args: string[]; env: Record<string, string | undefined>; files: Record<string, string> }
 
@@ -108,13 +111,15 @@ const toml = (v: unknown): string => typeof v === 'string' ? JSON.stringify(v) :
 /** The command line, environment and settings files (relative to cwd) that run one job on the chosen AI. */
 export function launchFor(choice: AiChoice, job: AiJob, extra?: ExtraSlot): Launch {
   const model = choice.model?.trim() || undefined; const mcp = job.mcp ?? {};
+  const appendRules = job.rules ? ['--append-system-prompt', job.rules] : [];
+  const rulesFile = (name: string): Record<string, string> => (job.rules ? { [name]: `# Rules for this job (written by File Lens)\n\n${job.rules}\n` } : {});
   switch (choice.harness) {
-    case 'claude': return { command: 'claude', args: job.claudeArgs ? [...job.claudeArgs, ...(model ? ['--model', model] : [])] : claudeArgs(job, model), env: {}, files: {} };
+    case 'claude': return { command: 'claude', args: [...(job.claudeArgs ? [...job.claudeArgs, ...(model ? ['--model', model] : [])] : claudeArgs(job, model)), ...appendRules], env: {}, files: {} };
     case 'extra': {
       if (!extra?.baseUrl) throw new Error('The extra slot has no address yet (OpenRouter: https://openrouter.ai/api).');
       if (!extra.key) throw new Error('The extra slot has no key yet.');
       const m = model ?? extra.model; if (!m) throw new Error('Choose a model for the extra slot (e.g. anthropic/claude-opus-5-5).');
-      return { command: 'claude', args: job.claudeArgs ? [...job.claudeArgs, '--model', m] : claudeArgs(job, m), env: { ANTHROPIC_BASE_URL: extra.baseUrl.replace(/\/+$/, ''), ANTHROPIC_AUTH_TOKEN: extra.key, ANTHROPIC_API_KEY: '', ANTHROPIC_MODEL: m, ANTHROPIC_SMALL_FAST_MODEL: m }, files: {} };
+      return { command: 'claude', args: [...(job.claudeArgs ? [...job.claudeArgs, '--model', m] : claudeArgs(job, m)), ...appendRules], env: { ANTHROPIC_BASE_URL: extra.baseUrl.replace(/\/+$/, ''), ANTHROPIC_AUTH_TOKEN: extra.key, ANTHROPIC_API_KEY: '', ANTHROPIC_MODEL: m, ANTHROPIC_SMALL_FAST_MODEL: m }, files: {} };
     }
     case 'codex': {
       const args = ['exec', '--json', '--skip-git-repo-check', '-C', job.cwd, '-s', job.mode === 'build' ? 'workspace-write' : 'read-only', '-c', 'approval_policy="never"',
@@ -124,26 +129,27 @@ export function launchFor(choice: AiChoice, job: AiJob, extra?: ExtraSlot): Laun
       for (const [n, s] of Object.entries(mcp)) args.push('-c', `mcp_servers.${n}.command=${toml(s.command)}`, '-c', `mcp_servers.${n}.args=${toml(s.args)}`, '-c', `mcp_servers.${n}.default_tools_approval_mode="approve"`, ...(s.env && Object.keys(s.env).length ? ['-c', `mcp_servers.${n}.env=${toml(s.env)}`] : []));
       for (const i of job.images ?? []) args.push('-i', i);
       args.push('--', job.prompt);
-      return { command: 'codex', args, env: {}, files: {} };
+      return { command: 'codex', args, env: {}, files: rulesFile('AGENTS.md') };
     }
     case 'grok': {
       const args = ['-p', job.prompt, '--output-format', 'streaming-json', '--cwd', job.cwd, '--no-auto-update', ...(job.mode === 'build' ? ['--always-approve'] : ['--permission-mode', 'dontAsk', ...GROK_READ_TOOLS.flatMap((t) => ['--allow', t])])];
       if (model) args.push('-m', model);
+      if (job.rules) args.push('--rules', job.rules);
       return { command: 'grok', args, env: {}, files: Object.keys(mcp).length ? { '.mcp.json': JSON.stringify({ mcpServers: mcp }, null, 2) } : {} };
     }
     case 'gemini': {
       const args = ['-p', job.prompt, '--output-format', 'stream-json', '--approval-mode', job.mode === 'build' ? 'yolo' : 'default'];
       if (model) args.push('-m', model);
-      return { command: 'gemini', args, env: {}, files: Object.keys(mcp).length ? { '.gemini/settings.json': JSON.stringify({ mcpServers: Object.fromEntries(Object.entries(mcp).map(([n, s]) => [n, { ...s, trust: true }])) }, null, 2) } : {} };
+      return { command: 'gemini', args, env: {}, files: Object.keys(mcp).length ? { ...rulesFile('GEMINI.md'), '.gemini/settings.json': JSON.stringify({ mcpServers: Object.fromEntries(Object.entries(mcp).map(([n, s]) => [n, { ...s, trust: true }])) }, null, 2) } : rulesFile('GEMINI.md') };
     }
     case 'opencode': {
       const args = ['run', '--format', 'json', ...(model ? ['-m', model] : []), job.prompt];
-      return { command: 'opencode', args, env: {}, files: Object.keys(mcp).length ? { 'opencode.json': JSON.stringify({ $schema: 'https://opencode.ai/config.json', mcp: { servers: Object.fromEntries(Object.entries(mcp).map(([n, s]) => [n, { type: 'local', command: [s.command, ...s.args], environment: s.env ?? {} }])) } }, null, 2) } : {} };
+      return { command: 'opencode', args, env: {}, files: Object.keys(mcp).length ? { ...rulesFile('AGENTS.md'), 'opencode.json': JSON.stringify({ $schema: 'https://opencode.ai/config.json', mcp: { servers: Object.fromEntries(Object.entries(mcp).map(([n, s]) => [n, { type: 'local', command: [s.command, ...s.args], environment: s.env ?? {} }])) } }, null, 2) } : rulesFile('AGENTS.md') };
     }
   }
 }
 /** Settings files an AI may get in a build folder; a build folder holding only these counts as empty. */
-export const AI_FILES = ['.mcp.json', '.gemini', 'opencode.json'];
+export const AI_FILES = ['.mcp.json', '.gemini', 'opencode.json', 'AGENTS.md', 'GEMINI.md'];
 
 // ── What the AI says, as events ───────────────────────────────────────────────
 

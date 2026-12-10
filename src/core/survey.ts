@@ -22,7 +22,7 @@ export const SURVEY_LEVELS: Array<{ level: SurveyLevel; name: string; about: str
   { level: 1, name: 'Quick look', about: 'The site\'s page list (sitemaps) and links: sections, page counts, languages, areas behind sign-in.', minutes: 'under a minute' },
   { level: 2, name: 'Standard', about: 'Quick look, plus one example of each kind of page opened: its title, the outside companies it loads (payments, AI, sign-in, age check, tracking) and its size.', minutes: 'a few minutes' },
   { level: 3, name: 'Deep', about: 'Standard, plus the scripts read for the back end: API calls, AI providers, models, routes and costs, plans, prices and coin packs.', minutes: 'a few minutes' },
-  { level: 4, name: 'Everything', about: 'Deep, plus a design check (two pages of each group compared, so look-alike pages really share one design) and each page\'s buttons, tabs and switches counted.', minutes: 'about 5 minutes on a 4,800-page site' },
+  { level: 4, name: 'Everything', about: 'Deep, plus a design check (two pages of each group compared, so look-alike pages really share one design) and each page\'s buttons, tabs and switches counted.', minutes: 'about 5 minutes' },
 ];
 
 export type SurveyRow = {

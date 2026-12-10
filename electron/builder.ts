@@ -155,7 +155,7 @@ export function builderPrompt(req: BuildRequest): string {
 /**
  * Standing rules every builder gets, whichever AI it is (see AiJob.rules): the original is the design.
  * Codex's own "frontend-app-builder" skill makes a fresh design concept first ("clean, airy, distinctive"), which
- * replaced a tested web site's dark look with a green one on 2026-12-09; these rules come before such skills.
+ * can replace the original's look with one of its own; these rules come before such skills.
  */
 export function builderRules(req: Pick<BuildRequest, 'fidelity' | 'permission' | 'cleanRoom'>): string {
   if (req.fidelity === 'own') return 'Build the original\'s pages, navigation and features; the look is yours to design. Never copy the original\'s code. Work only inside this folder.';

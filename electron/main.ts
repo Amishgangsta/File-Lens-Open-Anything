@@ -15,7 +15,7 @@ import { app, BrowserWindow, ipcMain, dialog, session, shell } from 'electron';
 // Raise V8 heap limit for the renderer — large APKs with many images + decoded
 // DEX string pools can easily push past the default 1.5 GB auto-limit.
 app.commandLine.appendSwitch('js-flags', '--max-old-space-size=4096');
-import { exec, execFile } from 'child_process';
+import { exec } from 'child_process';
 import { promisify } from 'util';
 import { readFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, openSync, fstatSync, readSync, closeSync, statSync } from 'fs';
 import { randomUUID } from 'crypto';
@@ -44,7 +44,10 @@ import { compareWalkthroughs, desktopPictures, listDesktopApps, listWalkthroughs
 import type { Compression } from '../src/core/kernelImage';
 import { basename, join, dirname, isAbsolute, resolve, sep } from 'path';
 import { fileURLToPath } from 'url';
-import { readSettings, writeSettings, assetKeyStatus, setAssetKey, assetKeys } from './settings.js';
+import { readSettings, writeSettings, assetKeyStatus, setAssetKey, assetKeys, setExtraKey, extraKey } from './settings.js';
+import { aiChoice, aiModels, aiModelSet, extraSlot, settingsSet } from '../agent/settingsStore';
+import { harnessOf, harnessStatus, type AiChoice, type HarnessId } from '../agent/ai/harness';
+import { aiAsk, askHistory } from '../agent/ai/ask';
 import { startBuild, type BuildRequest, type RunningBuild } from './builder.js';
 import { inspectPath, inspectUrl, normaliseUrl } from './targets.js';
 import { captureWebsite } from './website.js';
@@ -87,7 +90,6 @@ import { gamesReport, setLevel as gamesSetLevel } from './games/catalog.js';
 import { playing as gamePlaying, startGame, stopGame } from './games/session.js';
 
 const execAsync = promisify(exec);
-const execFileAsync = promisify(execFile);
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const DEV_SERVER_URL = process.env['VITE_DEV_SERVER_URL'];
 
@@ -189,14 +191,14 @@ ipcMain.handle('dialog:openApk', async () => {
 // ── Settings ───────────────────────────────────────────────────────────────
 
 ipcMain.handle('settings:get', async () => ({
-  ...readSettings(),
+  ...readSettings(), aiExtraKey: undefined,
   bundledJadxPath: bundledJadxPath(),
   javaVersion: await checkJava(),
 }));
 
 ipcMain.handle('assets:keys', () => assetKeyStatus());
 ipcMain.handle('assets:setKey', (_e, provider: string, key: string | null) => {
-  if (!['fal', 'openai', 'meshy'].includes(provider)) return { ok: false, error: 'Unknown provider.' };
+  if (!['fal', 'openai', 'meshy', 'openrouter', 'xai'].includes(provider)) return { ok: false, error: 'Unknown provider.' };
   if (key !== null && (typeof key !== 'string' || key.trim().length < 8 || key.length > 400)) return { ok: false, error: 'That does not look like an API key.' };
   try { return { ok: true, result: setAssetKey(provider as 'fal' | 'openai' | 'meshy' | 'openrouter' | 'xai', key) }; } catch (err) { return { ok: false, error: errText(err) }; }
 });
@@ -207,6 +209,36 @@ ipcMain.handle('settings:set', (_e, patch: { jadxPath?: string | null; readMode?
   if (patch && (patch.readMode === 'deep' || patch.readMode === 'clean')) clean.readMode = patch.readMode;
   return writeSettings(clean);
 });
+
+// ── AI: which AI tears down and inspects, which puts it back together, and the extra slot ───────
+
+/** The File Lens tool server for an AI that inspects (the same tools agents use). */
+function fileLensMcp() {
+  const agent = app.isPackaged ? join(process.resourcesPath, 'agent', 'filelens.mjs') : join(app.getAppPath(), 'dist-agent', 'filelens.mjs');
+  return { command: process.execPath, args: [agent, 'mcp'], env: { ELECTRON_RUN_AS_NODE: '1' } };
+}
+ipcMain.handle('ai:status', () => { try { return { ok: true, result: aiModels(extraKey()) }; } catch (err) { return { ok: false, error: errText(err) }; } });
+ipcMain.handle('ai:set', (_e, role: string, harness: string, model: string | null) => { try { return { ok: true, result: aiModelSet(String(role), String(harness), model ? String(model).slice(0, 200) : null) }; } catch (err) { return { ok: false, error: errText(err) }; } });
+ipcMain.handle('ai:extra', (_e, patch: { name?: string | null; address?: string | null; model?: string | null; key?: string | null }) => {
+  try {
+    if (patch && 'name' in patch) settingsSet('aiExtraName', patch.name ?? null);
+    if (patch && 'address' in patch) settingsSet('aiExtraAddress', patch.address ?? null);
+    if (patch && 'model' in patch) settingsSet('aiExtraModel', patch.model ?? null);
+    if (patch && 'key' in patch) { const k = patch.key; if (k !== null && (typeof k !== 'string' || k.trim().length < 8 || k.length > 400)) return { ok: false, error: 'That does not look like a key.' }; setExtraKey(k); }
+    return { ok: true, result: aiModels(extraKey()) };
+  } catch (err) { return { ok: false, error: errText(err) }; }
+});
+let runningAsk = false;
+ipcMain.handle('ai:ask', async (e, target: string, question: string, harness?: string, model?: string) => {
+  if (runningAsk) return { ok: false, error: 'The AI is already answering a question.' };
+  runningAsk = true; const sender = e.sender;
+  try {
+    const chosen = aiChoice('inspect'); const choice: AiChoice = harness ? { harness: harnessOf(String(harness)).id, ...(model ? { model: String(model) } : {}) } : { ...chosen, ...(model ? { model: String(model) } : {}) };
+    const entry = await aiAsk(String(target ?? ''), String(question ?? ''), { choice, mcp: fileLensMcp(), extra: extraSlot(extraKey()), onEvent: (ev) => { if (!sender.isDestroyed()) sender.send('ai:event', ev); } });
+    return { ok: true, result: entry };
+  } catch (err) { return { ok: false, error: errText(err) }; } finally { runningAsk = false; }
+});
+ipcMain.handle('ai:askHistory', () => askHistory());
 
 // ── JADX: browse for executable ────────────────────────────────────────────
 
@@ -300,17 +332,27 @@ ipcMain.handle('jadx:readSource', async (_e, outputDir: string, className: strin
 
 let runningBuild: RunningBuild | null = null;
 
+/** The AI for a build: the one the build asked for, else the one chosen in the AI settings. */
+function buildChoice(ai?: Partial<AiChoice> | null, model?: unknown): AiChoice {
+  const chosen = aiChoice('build');
+  const harness = (ai?.harness && ['claude', 'codex', 'grok', 'gemini', 'opencode', 'extra'].includes(ai.harness) ? ai.harness : chosen.harness) as HarnessId;
+  // an older build saved only a Claude model name; it applies only when Claude Code builds
+  const m = (typeof ai?.model === 'string' && ai.model) || (typeof model === 'string' && model && harness === 'claude' ? model : '') || (harness === chosen.harness ? chosen.model : undefined);
+  return { harness, ...(m ? { model: m.slice(0, 200) } : {}) };
+}
+
 function slug(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) || 'app';
 }
 
+// The AI chosen for building: installed and ready?
 ipcMain.handle('builder:check', async () => {
-  try {
-    const { stdout } = await execFileAsync('claude', ['--version'], { timeout: 15000 });
-    return { ok: true, version: stdout.trim() };
-  } catch (err) {
-    return { ok: false, error: `Claude Code (the \`claude\` command) was not found or did not start: ${String(err)}` };
-  }
+  const c = aiChoice('build'); const extra = extraSlot(extraKey());
+  const st = harnessStatus(process.env, extra).find((h) => h.id === c.harness)!;
+  const name = c.harness === 'extra' ? (extra.name ?? 'Extra slot') : st.name;
+  if (!st.installed) return { ok: false, error: `${name}${c.harness === 'extra' ? ' (it runs through Claude Code)' : ''} is not installed on this computer. Choose another AI for building in the AI settings, or install it.` };
+  if (c.harness === 'extra' && !extra.key) return { ok: false, error: 'The extra slot has no key yet. Add it in the AI settings.' };
+  return { ok: true, version: st.version ?? undefined, name, model: c.model ?? (c.harness === 'extra' ? extra.model : undefined), signedIn: st.signedIn };
 });
 
 ipcMain.handle('builder:defaultFolder', (_e, appName: string) =>
@@ -338,8 +380,8 @@ ipcMain.handle('builder:start', (e, req: BuildRequest) => {
     // for File Lens's own generation server, which only writes inside this project's app/ folder.
     let keysFile: string | null = null;
     let assets: BuildRequest['assets'];
-    const ask = (req as { assets?: { budgetUsd?: number; avoidNames?: string[] } }).assets;
-    if (ask && typeof ask.budgetUsd === 'number' && ask.budgetUsd > 0) {
+    const ask = (req as { assets?: { avoidNames?: string[] } }).assets;
+    if (ask) {
       // keys saved in the app first; then keys.env and the environment (set with filelens asset-key-set)
       const env = keysFromEnvironment(); const saved = assetKeys();
       const keys = { fal: saved.fal ?? env.fal, openai: saved.openai ?? env.openai, meshy: saved.meshy ?? env.meshy, openrouter: saved.openrouter ?? env.openrouter, xai: saved.xai ?? env.xai };
@@ -353,7 +395,7 @@ ipcMain.handle('builder:start', (e, req: BuildRequest) => {
       if (!existsSync(agent)) return { ok: false, error: `The File Lens agent is missing (${agent}); run npm run agent:build.` };
       const avoid = [...new Set([...(Array.isArray(ask.avoidNames) ? ask.avoidNames : [])].map(String).map((x) => x.replace(/\|/g, ' ').trim()).filter((x) => x.length >= 3))].slice(0, 10);
       assets = {
-        budgetUsd: Math.min(ask.budgetUsd, 100), providers: providers.map((p) => (p === 'fal' ? 'fal.ai' : p === 'openai' ? 'OpenAI' : 'Meshy')),
+        providers: providers.map((p) => ({ fal: 'fal.ai', openai: 'OpenAI', meshy: 'Meshy', openrouter: 'OpenRouter', xai: 'xAI' } as Record<string, string>)[p] ?? p),
         server: { command: process.execPath, args: [agent, 'mcp-assets', '--project', req.projectDir, '--avoid', avoid.join('|')], env: { ELECTRON_RUN_AS_NODE: '1', FILELENS_KEYS_FILE: keysFile } },
       };
     }
@@ -369,9 +411,8 @@ ipcMain.handle('builder:start', (e, req: BuildRequest) => {
       refine: req.refine === true,
       briefMarkdown: req.briefMarkdown,
       notes: typeof req.notes === 'string' ? req.notes.slice(0, 2000) : undefined,
-      maxBudgetUsd: typeof req.maxBudgetUsd === 'number' ? req.maxBudgetUsd : readSettings().builderBudgetUsd,
-      // the builder's AI model chosen in settings (filelens ai-model-set), unless this build chose one
-      model: typeof req.model === 'string' && req.model ? req.model : readSettings().builderModel,
+      // the AI chosen for building in the AI settings (filelens ai-model-set build …), unless this build chose its own
+      ai: buildChoice(req.ai, req.model), extra: extraSlot(extraKey()),
       sourceKind: typeof req.sourceKind === 'string' ? req.sourceKind.slice(0, 40) : undefined,
       // Only pictures File Lens itself saved (website captures) may be copied into a build.
       references: Array.isArray(req.references)
@@ -889,8 +930,8 @@ ipcMain.handle('rebuild:matchRounds', async (e, projectDir: string, limits: Part
         try {
           runningBuild = startBuild({
             projectDir, refine: true, appName: String(saved.appName ?? 'App'), stack: (['apple', 'rust', 'godot', 'unity', 'unreal'] as const).find((x) => x === saved.stack) ?? 'web',
-            fidelity: saved.fidelity === 'own' ? 'own' : 'close', cleanRoom: readMode() === 'clean', briefMarkdown: '', sourceKind: saved.sourceKind, model: saved.model ?? readSettings().builderModel,
-            maxBudgetUsd: saved.maxBudgetUsd ?? readSettings().builderBudgetUsd,
+            fidelity: saved.fidelity === 'own' ? 'own' : 'close', cleanRoom: readMode() === 'clean', briefMarkdown: '', sourceKind: saved.sourceKind,
+            ai: buildChoice(saved.ai, saved.model), extra: extraSlot(extraKey()),
           }, (ev) => {
             send('builder:event', ev);
             if (ev.type === 'result') res = ev;

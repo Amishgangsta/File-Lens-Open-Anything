@@ -26,7 +26,7 @@ if (process.argv[2] === 'mcp') {
   serve(assetTools({
     projectDir: resolve(projectDir), avoidNames: (arg('avoid') ?? '').split('|').filter(Boolean),
     imageProvider: arg('image-provider') as 'fal' | 'openai' | undefined, modelProvider: arg('model-provider') as 'fal' | 'meshy' | undefined,
-  }), { name: 'filelens_assets', title: 'File Lens assets', instructions: 'Makes original pictures (PNG) and 3D models (GLB) for the app being built, within a spending limit. Use them only where a picture or model makes the app better; prefer CSS, SVG or code-drawn shapes for simple things. Check asset_budget first.' });
+  }), { name: 'filelens_assets', title: 'File Lens assets', instructions: 'Makes original pictures (PNG) and 3D models (GLB) for the app being built. Use them only where a picture or model makes the app better; prefer CSS, SVG or code-drawn shapes for simple things. asset_budget shows what has been spent.' });
 } else if (process.argv[2] === 'deep') {
   // Deep Lens (the Deep Lens tab's forensic cases) from the command line: filelens deep <command> …
   process.argv.splice(2, 1);

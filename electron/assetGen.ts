@@ -1,3 +1,15 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// Free to use, copy, change and share, including commercially,
+// as long as this copyright notice and the MIT license are kept.
+// See the LICENSE file.
+// ============================================================
 /**
  * Image and 3D model generation with the person's own provider key, for builds and rebuilds:
  * textures, backgrounds, icons, concept art (images) and props, furniture, characters (GLB models).
@@ -6,8 +18,8 @@
  *   images  fal.ai Nano Banana Pro (fal-ai/nano-banana-pro, queue API) or OpenAI (images/generations)
  *   models  fal.ai Tripo (tripo3d/h3.1/text-to-3d and image-to-3d, queue API) or Meshy (text-to-3d preview)
  *
- * Every call is checked against a spending limit kept in the project folder
- * (.filelens-assets/budget.json); costs are the provider's list prices as estimates.
+ * Every call's cost is kept in the project folder (.filelens-assets/budget.json); costs are the provider's list
+ * prices as estimates. There is no limit unless the person sets one themselves (limit_usd).
  * Files are only written inside the project's app/ folder.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -71,9 +83,10 @@ function charge(projectDir: string, entry: BudgetEntry): Budget {
   writeFileSync(budgetFile(projectDir), JSON.stringify(b, null, 1));
   return b;
 }
+/** Only a limit the person set themselves (set_budget) stops generation; File Lens sets none (0 = no limit). */
 function checkBudget(projectDir: string, cost: number): void {
   const b = readBudget(projectDir);
-  if (b.spentUsd + cost > b.limitUsd + 1e-9) throw new Error(`Over the asset budget: this costs about $${cost.toFixed(2)}, $${(b.limitUsd - b.spentUsd).toFixed(2)} of $${b.limitUsd.toFixed(2)} is left. Reuse an existing picture or model, or draw it in code.`);
+  if (b.limitUsd > 0 && b.spentUsd + cost > b.limitUsd + 1e-9) throw new Error(`Over the asset budget: this costs about $${cost.toFixed(2)}, $${(b.limitUsd - b.spentUsd).toFixed(2)} of $${b.limitUsd.toFixed(2)} is left. Reuse an existing picture or model, or draw it in code.`);
 }
 
 // ── Checks ───────────────────────────────────────────────────────────────────

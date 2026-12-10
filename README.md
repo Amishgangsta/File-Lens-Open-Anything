@@ -430,10 +430,10 @@ File Lens combines a visual desktop workbench with a command-line interface and 
 | Desktop | Interactive inspection, build briefs, website capture, reconstruction verification and game X-ray |
 | CLI | Repeatable analysis and machine-readable output |
 | MCP | 248 tools: 10 Deep Lens forensic tools and 5 Game Enhancement tools among them; each is also a CLI command |
-| Builder | Claude Code integration for project generation and refinement |
+| AI choice | Two choices, like REA and Craft: which AI tears a target down and inspects it, and which puts it back together. Your own Claude Code, Codex, Grok Build, Gemini CLI or OpenCode subscription, or the extra slot (OpenRouter or any Anthropic-API address with your key). No spending limits. |
 | Evidence notebook | Stable evidence identifiers, target hashes, findings and Markdown export |
 
-An MCP-capable agent can be configured to call the available inspection tools; native builder integration and live testing of other agent backends are separate questions. Desktop-only functionality is not necessarily exposed through MCP.
+An MCP-capable agent can be configured to call the available inspection tools. Claude Code, Codex and Grok Build were checked on the development laptop; Gemini CLI and OpenCode follow their published command lines. Desktop-only functionality is not necessarily exposed through MCP.
 
 ```bash
 # From the source: npm install && npm run agent:build, then node dist-agent/filelens.mjs help

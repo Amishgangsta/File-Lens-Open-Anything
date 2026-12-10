@@ -57,19 +57,34 @@ type BuilderEvent =
   | { type: 'exit'; code: number | null; signal: string | null }
   | { type: 'error'; message: string };
 
+type AiHarnessId = 'claude' | 'codex' | 'grok' | 'gemini' | 'opencode' | 'extra';
+interface AiStatus {
+  inspect: { harness: AiHarnessId; model?: string };
+  build: { harness: AiHarnessId; model?: string };
+  extra: { name: string; address: string; model: string | null; keySaved: boolean };
+  ais: Array<{ id: AiHarnessId; name: string; plan: string; installed: boolean; version: string | null; signedIn: boolean | null; models: string[]; modelHint: string; note?: string }>;
+}
+interface AiAskEntry { id: string; target: string; question: string; answer: string; ai: string; model: string | null; at: string; seconds: number; ok: boolean; inputTokens?: number; outputTokens?: number }
+type AiEvent =
+  | { type: 'activity'; text: string }
+  | { type: 'tool'; name: string; detail: string }
+  | { type: 'plan'; steps: Array<{ text: string; state: 'todo' | 'doing' | 'done' }> }
+  | { type: 'result'; ok: boolean; text: string; costUsd?: number; inputTokens?: number; outputTokens?: number };
+
 interface BuilderStartRequest {
   /** How closely to match the original's look (default close). */
   fidelity?: 'close' | 'own';
   /** Improve the build already in projectDir so it matches the original more closely. */
   refine?: boolean;
-  /** Pictures and 3D models with the person's saved provider keys, up to budgetUsd. */
-  assets?: { budgetUsd: number; avoidNames: string[] };
+  /** Pictures and 3D models with the person's saved provider keys. */
+  assets?: { avoidNames: string[] };
+  /** This build only: which AI builds it (default: the one chosen in the AI settings). */
+  ai?: { harness: AiHarnessId; model?: string };
   projectDir: string;
   appName: string;
   stack: 'web' | 'apple' | 'rust' | 'godot' | 'unity' | 'unreal';
   briefMarkdown: string;
   notes?: string;
-  maxBudgetUsd?: number;
   sourceKind?: string;
   references?: Array<{ from: string; name: string }>;
 }
@@ -219,12 +234,18 @@ interface ElectronApi {
   deviceMakeTraceable: (req: { serial: string; pkg?: string; files?: string[] }) => Promise<IpcResult<import('../../electron/fridaGadget').TraceableCopy & { originals: string[] }>>;
   deviceInstallReplacing: (req: { serial: string; pkg: string; files: string[]; replace?: boolean; confirmed: boolean }) => Promise<IpcResult<{ removedFirst: boolean; output: string; traceable: boolean }>>;
   onDeviceProgress: (listener: (p: { stage: string }) => void) => () => void;
-  builderCheck: () => Promise<{ ok: boolean; version?: string; error?: string }>;
+  builderCheck: () => Promise<{ ok: boolean; version?: string; error?: string; name?: string; model?: string; signedIn?: boolean | null }>;
+  aiStatus: () => Promise<IpcResult<AiStatus>>;
+  aiSet: (role: 'inspect' | 'build', harness: AiHarnessId, model: string | null) => Promise<IpcResult<AiStatus>>;
+  aiExtra: (patch: { name?: string | null; address?: string | null; model?: string | null; key?: string | null }) => Promise<IpcResult<AiStatus>>;
+  aiAsk: (target: string, question: string, harness?: AiHarnessId, model?: string) => Promise<IpcResult<AiAskEntry>>;
+  aiAskHistory: () => Promise<AiAskEntry[]>;
+  onAiEvent: (listener: (event: AiEvent) => void) => () => void;
   builderDefaultFolder: (appName: string) => Promise<string>;
   builderChooseFolder: () => Promise<string | null>;
   builderOpenFolder: (folder: string) => Promise<string>;
-  assetKeys: () => Promise<{ fal: boolean; openai: boolean; meshy: boolean }>;
-  assetSetKey: (provider: 'fal' | 'openai' | 'meshy', key: string | null) => Promise<IpcResult<{ fal: boolean; openai: boolean; meshy: boolean }>>;
+  assetKeys: () => Promise<{ fal: boolean; openai: boolean; meshy: boolean; openrouter: boolean; xai: boolean }>;
+  assetSetKey: (provider: 'fal' | 'openai' | 'meshy' | 'openrouter' | 'xai', key: string | null) => Promise<IpcResult<{ fal: boolean; openai: boolean; meshy: boolean; openrouter: boolean; xai: boolean }>>;
   builderStart: (req: BuilderStartRequest) => Promise<{ ok: boolean; projectDir?: string; error?: string }>;
   builderStop: () => Promise<{ ok: boolean }>;
   builderPreviewStart: (projectDir: string) => Promise<import('../../electron/preview').PreviewState>;

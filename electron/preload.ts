@@ -226,6 +226,16 @@ contextBridge.exposeInMainWorld('electron', {
   builderPreviewStart: (projectDir: string) => ipcRenderer.invoke('builder:previewStart', projectDir),
   builderPreviewStop: () => ipcRenderer.invoke('builder:previewStop'),
   builderOverlay: (previewUrl: string, state: unknown, original?: string) => ipcRenderer.invoke('builder:overlay', previewUrl, state, original),
+  aiStatus: () => ipcRenderer.invoke('ai:status'),
+  aiSet: (role: string, harness: string, model: string | null) => ipcRenderer.invoke('ai:set', role, harness, model),
+  aiExtra: (patch: unknown) => ipcRenderer.invoke('ai:extra', patch),
+  aiAsk: (target: string, question: string, harness?: string, model?: string) => ipcRenderer.invoke('ai:ask', target, question, harness, model),
+  aiAskHistory: () => ipcRenderer.invoke('ai:askHistory'),
+  onAiEvent: (listener: (event: unknown) => void) => {
+    const handler = (_e: unknown, ev: unknown) => listener(ev);
+    ipcRenderer.on('ai:event', handler);
+    return () => { ipcRenderer.removeListener('ai:event', handler); };
+  },
   onBuilderEvent: (listener: (event: unknown) => void) => {
     const handler = (_e: unknown, ev: unknown) => listener(ev);
     ipcRenderer.on('builder:event', handler);

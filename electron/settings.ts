@@ -1,3 +1,15 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// Free to use, copy, change and share, including commercially,
+// as long as this copyright notice and the MIT license are kept.
+// See the LICENSE file.
+// ============================================================
 import { app, safeStorage } from 'electron';
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { join, dirname } from 'path';
@@ -8,9 +20,8 @@ export type AppSettings = {
   assetKeys?: Partial<Record<AssetProvider, string>>;
   /** deep (default): every tool, reading inside targets. clean: only what can be seen from outside. */
   readMode?: 'deep' | 'clean';
-  /** The builder's AI model and most it may spend per build, when a build does not say (set from the tools too). */
-  builderModel?: string;
-  builderBudgetUsd?: number;
+  /** The extra AI slot's key (OpenRouter or another address), encrypted like the asset keys. The AI choices themselves are in agent/settingsStore. */
+  aiExtraKey?: string;
 };
 export type AssetProvider = 'fal' | 'openai' | 'meshy' | 'openrouter' | 'xai';
 
@@ -51,6 +62,20 @@ export function setAssetKey(provider: AssetProvider, key: string | null): Record
   } else delete keys[provider];
   writeSettings({ assetKeys: keys });
   return assetKeyStatus();
+}
+
+/** Save (or with null remove) the extra AI slot's key, encrypted with the system keychain. */
+export function setExtraKey(key: string | null): boolean {
+  if (key) {
+    if (!safeStorage.isEncryptionAvailable()) throw new Error('This system has no keychain File Lens can use to protect the key.');
+    writeSettings({ aiExtraKey: safeStorage.encryptString(key.trim()).toString('base64') });
+  } else { const s = readSettings(); delete s.aiExtraKey; writeFileSync(settingsFile(), JSON.stringify(s, null, 2)); }
+  return !!readSettings().aiExtraKey;
+}
+/** The extra AI slot's key, decrypted (undefined when none is saved or this system cannot read it). */
+export function extraKey(): string | undefined {
+  const v = readSettings().aiExtraKey; if (!v) return undefined;
+  try { return safeStorage.decryptString(Buffer.from(v, 'base64')); } catch { return undefined; }
 }
 
 /** The saved keys, decrypted, for one build. */

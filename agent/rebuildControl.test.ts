@@ -34,7 +34,7 @@ describe('the builder from the tools', () => {
     const dir = join(home, 'shop');
     await expect(rebuildStart({ projectDir: dir, brief, appName: 'Shop' })).rejects.toThrow(/confirmed: true/);
     await expect(rebuildStart({ projectDir: dir, brief: 'short', appName: 'Shop', confirmed: true })).rejects.toThrow(/brief/);
-    const r = await rebuildStart({ projectDir: dir, brief, appName: 'Shop', confirmed: true, wait: true, claudeCommand: fake });
+    const r = await rebuildStart({ projectDir: dir, brief, appName: 'Shop', confirmed: true, wait: true, ai: 'claude', command: fake });
     expect(r.result).toMatchObject({ ok: true, costUsd: 0.42, turns: 7, minutes: 1.5 }); expect(r.running).toBe(false);
     expect(JSON.parse(readFileSync(join(dir, 'REQUEST.json'), 'utf8')).appName).toBe('Shop');
     expect(rebuildActivity(dir).lines.join('\n')).toContain('Reading BRIEF.md');
@@ -42,10 +42,10 @@ describe('the builder from the tools', () => {
     expect(rebuildNoteWithdraw(dir, 'n2').notes.map((n) => n.id)).toEqual(['n1']);
     writeFileSync(join(dir, 'app'), ''); // refine needs an earlier build (app/)
     process.env.FAKE_SLOW = '1';
-    const s = await rebuildStart({ projectDir: dir, refine: true, confirmed: true, claudeCommand: fake });
+    const s = await rebuildStart({ projectDir: dir, refine: true, confirmed: true, ai: 'claude', command: fake });
     expect(s.running).toBe(true); expect(s.notesGiven).toBe(1); expect(rebuildStatus(dir).notes[0].used).toBeTruthy();
     expect(() => rebuildNoteWithdraw(dir, 'n1')).toThrow(/already given/);
-    await expect(rebuildStart({ projectDir: dir, refine: true, confirmed: true, claudeCommand: fake })).rejects.toThrow(/already running/);
+    await expect(rebuildStart({ projectDir: dir, refine: true, confirmed: true, ai: 'claude', command: fake })).rejects.toThrow(/already running/);
     rebuildStop(dir); for (let i = 0; i < 50 && rebuildStatus(dir).running; i++) await new Promise((res) => setTimeout(res, 100));
     expect(rebuildStatus(dir).running).toBe(false);
   }, 60_000);

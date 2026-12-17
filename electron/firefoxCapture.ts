@@ -113,7 +113,7 @@ export async function useMyFirefox(port = FIREFOX_PORT): Promise<void> {
   try {
     ff = await puppeteer.connect({ browserWSEndpoint: `ws://127.0.0.1:${port}/session`, protocol: 'webDriverBiDi' });
   } catch {
-    throw new Error(`Your Firefox is not open for File Lens. Close Firefox and open it again from the taskbar (or start it with: firefox --remote-debugging-port ${port}), then try again.`);
+    throw new Error(`Firefox is not letting File Lens control it yet. It needs its control switch, which Firefox only reads when it starts: close Firefox completely and open it again from the taskbar (or start it with: firefox --remote-debugging-port ${port}), then click "Use my Firefox" again.`);
   }
   attached = true;
   ff.on('disconnected', () => { ff = null; attached = false; });

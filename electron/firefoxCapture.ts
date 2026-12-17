@@ -54,6 +54,7 @@ const MAX_TOTAL = 300 * 1024 * 1024;
 const MAX_SCRIPT_BYTES = 8 * 1024 * 1024;
 const PHONE_UA = 'Mozilla/5.0 (Android 14; Mobile; rv:130.0) Gecko/130.0 Firefox/130.0';
 const IP_URL = 'https://api.ipify.org?format=json';
+const IP_TEXT_URL = 'https://api.ipify.org/';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const within = <T,>(p: Promise<T>, ms: number, what: string) => Promise.race([p, sleep(ms).then(() => { throw new Error(`${what} timed out after ${ms / 1000} s.`); })]);
@@ -132,7 +133,8 @@ export function setupFirefox(profile: string): void {
 }
 
 async function ipThrough(page: Page): Promise<string | undefined> {
-  try { await within(page.goto(IP_URL, { waitUntil: 'load' }), 20000, 'Checking the address'); const t = await page.evaluate('document.body.innerText') as string; return (JSON.parse(t) as { ip?: string }).ip; } catch { return undefined; }
+  // Plain-text answer: Firefox shows JSON answers in its own viewer, which is not the raw text.
+  try { await within(page.goto(IP_TEXT_URL, { waitUntil: 'load' }), 20000, 'Checking the address'); const t = (await page.evaluate('document.body.innerText') as string).trim(); return /^[0-9a-f.:]{3,45}$/i.test(t) ? t : undefined; } catch { return undefined; }
 }
 
 /** The public address Firefox's scans use, and the computer's own address without the VPN (to compare). */

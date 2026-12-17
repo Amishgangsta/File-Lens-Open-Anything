@@ -76,7 +76,13 @@ contextBridge.exposeInMainWorld('electron', {
   pathForFile: (file: File) => { try { return webUtils.getPathForFile(file) || null; } catch { return null; } },
 
   // Website inspection
-  websiteCapture: (url: string, maxPages: number, maxDepth: number, urls?: string[]) => ipcRenderer.invoke('website:capture', url, maxPages, maxDepth, urls),
+  websiteCapture: (url: string, maxPages: number, maxDepth: number, urls?: string[], engine?: 'chrome' | 'firefox', signedIn?: boolean) => ipcRenderer.invoke('website:capture', url, maxPages, maxDepth, urls, engine, signedIn),
+  firefoxStatus: () => ipcRenderer.invoke('firefox:status'),
+  firefoxOpen: () => ipcRenderer.invoke('firefox:open'),
+  firefoxMine: () => ipcRenderer.invoke('firefox:mine'),
+  firefoxSetup: () => ipcRenderer.invoke('firefox:setup'),
+  firefoxAddress: () => ipcRenderer.invoke('firefox:address'),
+  firefoxClose: () => ipcRenderer.invoke('firefox:close'),
   surveyRun: (url: string, level: number) => ipcRenderer.invoke('survey:run', url, level),
   surveyList: () => ipcRenderer.invoke('survey:list'),
   surveyLoad: (folder: string) => ipcRenderer.invoke('survey:load', folder),

@@ -65,6 +65,14 @@ For a text file, the Overview also shows its **Contents** (the first 2 MB). Mark
 
 1. Type the address and press **Inspect website**.
 2. Choose how many **Pages** and how deep (**Link depth**) to go, then **Run full inspection**.
+   - **No limit**: any number of pages and any link depth. File Lens shows an estimate beside them (roughly a minute a page).
+   - **Browser**: **Chrome (built in)** or **Firefox (your VPN)**. Firefox scans use your own Firefox, with its VPN add-on and sign-ins.
+     Firefox must be started with its control switch: `firefox --remote-debugging-port 9222` (add it to the Firefox launcher once).
+     Each scan: **1. Use my Firefox**, then **2. Check VPN address**. File Lens shows the address Firefox uses beside the computer's own and
+     warns in red when they match (VPN off); the scan starts only after this check. File Lens opens its own tabs, closes only those, and
+     **Let go of my Firefox** leaves Firefox open. Every page and file is fetched through Firefox, so all of it goes through the VPN.
+     Each scan runs in a private container emptied afterwards; tick **Scan signed in** to use your sign-ins instead (cookies and tokens
+     are blanked in network.har). Without a Firefox started that way, a separate Firefox profile can be used instead. Firefox capture folders end in "-firefox".
    - **Watch it live**: while it runs you see the page as File Lens's hidden browser draws it (desktop and phone size), the step it is on, a clock, and every page with a tick when done.
    - **It presses every control**: on each page File Lens presses each button, tab, switch, menu and folding section, one at a time, and writes down what happened (what opened, what changed, where it went), putting the page back after each. It never presses sign-out, delete, buy or pay, and never sends forms. The results go into the Build Brief ("What each control did when pressed") so the copy works the same.
    - **Survey first** (top of the website screen): four levels. 1 Quick look reads robots.txt, every sitemap and the home page links and groups the pages into one-off pages and groups sharing a design (translations fold into their pages; sections that exist only in translations are marked and left unticked; areas that probably need sign-in are marked and left unticked). 2 Standard opens one example of each kind of page (title, size, outside companies). 3 Deep reads the scripts those pages loaded and maps the back end. 4 Everything opens a second example of each group to check the design is shared (if not, more examples are ticked) and counts each page's controls. The table's ticked rows go to the full inspection with **Scan these**, which visits exactly those pages. Saved as survey.json and SURVEY.md under website-surveys.

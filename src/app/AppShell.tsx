@@ -166,6 +166,7 @@ const FEATURES: { group: PlateGroup; label: string; plate?: string; tab?: string
   { group: 'case', label: 'Linux program (protections, imports, strings)', plate: 'case-inspect', needs: 'an ELF program' },
   { group: 'case', label: 'Code view (rizin, Ghidra)', plate: 'case-code', needs: 'a Windows or Linux program' },
   { group: 'case', label: 'Website (pages, network, scripts, cookies)', plate: 'case-inspect', needs: 'a website address' },
+  { group: 'case', label: 'Website scan in your own Firefox (your VPN, optional sign-in)', plate: 'case-inspect', needs: 'a website address' },
   { group: 'case', label: 'Office macros, Excel 4, DDE, embedded objects', plate: 'case-inspect', needs: 'an Office document' },
   { group: 'case', label: 'PDF scripts, actions, attachments', plate: 'case-inspect', needs: 'a PDF' },
   { group: 'case', label: 'Windows shortcut', plate: 'case-inspect', needs: 'a .lnk file' },

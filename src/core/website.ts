@@ -87,6 +87,12 @@ export type CapturedCookie = {
 };
 
 export type WebsiteCapture = {
+  /** Which browser made the capture (older captures: Chrome). */
+  engine?: 'chrome' | 'firefox';
+  /** Firefox scans: the public address the scan used (to check a VPN was on). */
+  publicIp?: string;
+  /** Firefox scans: made with the person's sign-in (sign-in codes blanked in saved files). */
+  signedIn?: boolean;
   startUrl: string;
   startedAt: string;
   finishedAt: string;

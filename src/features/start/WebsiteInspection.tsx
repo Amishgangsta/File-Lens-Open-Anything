@@ -45,6 +45,19 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { if (!running) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [running]);
   const [error, setError] = useState<string | null>(null);
+  // Engine: the built-in Chrome, or the Firefox installed on the computer (File Lens's own profile, with the person's VPN add-on).
+  const [engine, setEngine] = useState<'chrome' | 'firefox'>('chrome');
+  const [ff, setFf] = useState<{ installed: boolean; open: boolean; mine?: boolean } | null>(null);
+  const [addr, setAddr] = useState<{ firefox: string; direct?: string } | null>(null);
+  const [ffBusy, setFfBusy] = useState<string | null>(null);
+  const [signedIn, setSignedIn] = useState(false);
+  const ffCall = async <T,>(label: string, f: () => Promise<{ ok: true; result: T } | { ok: false; error: string }>): Promise<T | undefined> => {
+    setFfBusy(label); setError(null);
+    try { const r = await f(); if (!r.ok) { setError(r.error); return undefined; } return r.result; } finally {
+      setFfBusy(null); const st = await window.electron?.firefoxStatus(); if (st?.ok) { setFf(st.result); if (!st.result.open) setAddr(null); }
+    }
+  };
+  useEffect(() => { if (engine === 'firefox') void window.electron?.firefoxStatus().then((r) => r.ok && setFf(r.result)); }, [engine]);
   const [capture, setCapture] = useState<WebsiteCapture | null>(null);
   const [tab, setTab] = useState<'assembly' | 'backend' | 'findings' | 'pages' | 'network' | 'scripts' | 'behaviour' | 'cookies' | 'compare' | 'offline' | 'ledger' | 'build'>('assembly');
   const findings = useMemo(() => (capture ? analyzeWebsite(capture) : []), [capture]);
@@ -71,7 +84,8 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
 
   async function run(urls?: string[]) {
     setRunning(true); setError(null); setCapture(null); setFrame(null); setStage(null); setVisited([]); setStartedAt(Date.now());
-    const r = await api!.websiteCapture(target.path ?? target.name, maxPages, maxDepth, urls);
+    if (engine === 'firefox' && !addr) { setError('Firefox: click "Use my Firefox", then "Check VPN address" before scanning.'); setRunning(false); return; }
+    const r = await api!.websiteCapture(target.path ?? target.name, maxPages, maxDepth, urls, engine, engine === 'firefox' && signedIn);
     setRunning(false); setProgress(null);
     if (!r.ok) { setError(r.error); return; }
     setCapture(r.result);
@@ -88,10 +102,38 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
         takes desktop and phone screenshots, records every network request, reads the scripts and cookies, and lists
         findings. It only reads public pages; it does not sign in or submit forms.
       </p>
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-300">
+        <span>Browser:</span>
+        {(['chrome', 'firefox'] as const).map((k) => <button key={k} disabled={running} onClick={() => setEngine(k)} className={engine === k ? 'rounded bg-cyan-700 px-3 py-1 font-semibold text-white' : btn}>{k === 'chrome' ? 'Chrome (built in)' : 'Firefox (your VPN)'}</button>)}
+      </div>
+      {engine === 'firefox' && (
+        <div className="mt-2 max-w-3xl space-y-2 rounded border border-slate-700 bg-slate-950 p-3 text-xs text-slate-300">
+          {ff && !ff.installed ? <p className="text-amber-300">Firefox is not installed on this computer.</p> : <>
+            <p>Firefox scans use your own Firefox, with your VPN and your sign-ins. File Lens opens its own tabs there and closes only those; your Firefox stays open. Every page and file is fetched through Firefox, so it all goes through your VPN.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button className={btn} disabled={!!ffBusy || running || ff?.open} onClick={() => void ffCall('Connecting…', () => window.electron!.firefoxMine())}>1. Use my Firefox</button>
+              <button className={btn} disabled={!!ffBusy || running || !ff?.open} onClick={() => void ffCall('Checking…', () => window.electron!.firefoxAddress()).then((a) => { if (a) setAddr(a); })}>2. Check VPN address</button>
+              {ff?.open && <button className={btn} disabled={!!ffBusy || running} onClick={() => void ffCall('Letting go…', () => window.electron!.firefoxClose())}>{ff.mine ? 'Let go of my Firefox' : 'Close Firefox'}</button>}
+              {ffBusy && <span className="text-cyan-300">{ffBusy}</span>}
+            </div>
+            <details className="text-slate-500"><summary className="cursor-pointer">No Firefox open for File Lens? Use a separate one instead</summary>
+              <div className="mt-1 flex flex-wrap items-center gap-2">
+                <button className={btn} disabled={!!ffBusy || running || ff?.open} onClick={() => void ffCall('Opening set-up…', () => window.electron!.firefoxSetup())}>Add VPN to a separate Firefox profile</button>
+                <button className={btn} disabled={!!ffBusy || running || ff?.open} onClick={() => void ffCall('Opening Firefox…', () => window.electron!.firefoxOpen())}>Open the separate Firefox</button>
+              </div></details>
+            <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={signedIn} disabled={running} onChange={(e) => setSignedIn(e.target.checked)} />
+              <span>Scan signed in: the scan uses your Firefox sign-ins and sees what you see. It never signs out, buys, deletes or sends forms. Your sign-in codes (cookies, tokens) are blanked in the saved files.</span></label>
+            {addr && (addr.direct && addr.direct === addr.firefox
+              ? <p className="rounded bg-red-950/40 px-2 py-1 text-red-300">Firefox is using this computer&apos;s own address ({addr.firefox}): the VPN looks OFF. Switch it on and check again.</p>
+              : <p className="rounded bg-emerald-950/40 px-2 py-1 text-emerald-300">Firefox scans will use address {addr.firefox}{addr.direct ? ` (this computer without the VPN: ${addr.direct})` : ''}. Ready to scan.</p>)}
+          </>}
+        </div>
+      )}
       <div className="mt-3 flex flex-wrap items-end gap-3 text-xs text-slate-300">
-        <label>Pages (max 50)<input type="number" min={1} max={50} value={maxPages} disabled={running} onChange={(e) => setMaxPages(Number(e.target.value))} className="ml-2 w-16 rounded border border-slate-600 bg-slate-900 px-2 py-1" /></label>
-        <label>Link depth<input type="number" min={0} max={5} value={maxDepth} disabled={running} onChange={(e) => setMaxDepth(Number(e.target.value))} className="ml-2 w-14 rounded border border-slate-600 bg-slate-900 px-2 py-1" /></label>
-        <button className={primary} onClick={() => void run()} disabled={running}>{running ? 'Inspecting…' : capture ? 'Inspect again' : 'Run full inspection'}</button>
+        <label>Pages<input type="number" min={1} value={maxPages} disabled={running} onChange={(e) => setMaxPages(Number(e.target.value))} className="ml-2 w-16 rounded border border-slate-600 bg-slate-900 px-2 py-1" /></label>
+        <label>Link depth<input type="number" min={0} value={maxDepth} disabled={running} onChange={(e) => setMaxDepth(Number(e.target.value))} className="ml-2 w-14 rounded border border-slate-600 bg-slate-900 px-2 py-1" /></label>
+        <span className="text-slate-500">about {maxPages < 60 ? `${maxPages} min` : `${Math.round(maxPages / 6) / 10} hours`} (roughly a minute a page)</span>
+        <button className={primary} onClick={() => void run()} disabled={running || (engine === 'firefox' && !addr)}>{running ? 'Inspecting…' : capture ? 'Inspect again' : 'Run full inspection'}</button>
         {capture && <button className={btn} onClick={() => window.electron?.builderOpenFolder(capture.folder)}>Open capture folder</button>}
       </div>
       {running && (
@@ -123,7 +165,7 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
       {capture && (
         <div className="mt-4">
           <p className="text-xs text-slate-400">
-            {capture.pages.length} page{capture.pages.length === 1 ? '' : 's'} · {capture.requests.length} requests to {hosts.length} hosts ·{' '}
+            {capture.engine === 'firefox' ? `Firefox${capture.signedIn ? ', signed in' : ''}${capture.publicIp ? ` (address ${capture.publicIp})` : ''} · ` : ''}{capture.pages.length} page{capture.pages.length === 1 ? '' : 's'} · {capture.requests.length} requests to {hosts.length} hosts ·{' '}
             {capture.scripts.length} scripts · {capture.cookies.length} cookies{capture.notVisited.length ? ` · ${capture.notVisited.length} more pages found but not visited (page limit)` : ''}
           </p>
           <PlateTabs plate="case-inspect" active={tab} select={setTab} items={([...(capture.assembly ? ['assembly'] as const : []), ...(capture.backend ? ['backend'] as const : []), ...(['findings', 'pages', 'network', 'scripts'] as const), ...(capture.pages.some((p) => p.runtime) ? ['behaviour'] as const : []), ...(['cookies', 'compare', 'offline', 'ledger', 'build'] as const)]).map((t) => ({ id: t, label: t === 'backend' ? 'Back end' : t === 'compare' ? 'Compare' : t === 'offline' ? 'Run offline' : t === 'ledger' ? 'Rebuild checklist' : t === 'behaviour' ? 'While it ran' : t === 'assembly' ? 'How it\'s put together' : t === 'findings' ? `Findings (${findings.length})` : t === 'pages' ? `Pages (${capture.pages.length})` : t === 'network' ? `Network (${hosts.length} hosts)` : t === 'scripts' ? `Scripts (${capture.scripts.length})` : t === 'cookies' ? `Cookies (${capture.cookies.length})` : 'Build Brief' }))} />

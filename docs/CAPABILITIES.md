@@ -23,6 +23,12 @@ Everything File Lens does, area by area, in the current build (Deep Lens include
 Visits pages in an off-screen, sandboxed browser with a temporary session: desktop and phone screenshots, exact
 layout measurements, structure, every network request, scripts scanned for secrets, public source maps, cookies,
 trackers, security headers, mixed content and insecure forms.
+- **No page or depth limit**: scans as many pages and links deep as chosen, with a time estimate shown.
+- **Chrome or Firefox**: the built-in Chrome engine, or the person's own Firefox (attached over WebDriver BiDi when
+  started with `--remote-debugging-port 9222`), with its VPN add-on and sign-ins. The public address is checked against
+  the computer's own before the scan (red warning when the VPN is off); every page and file is fetched through Firefox.
+  File Lens closes only its own tabs. Private container per scan, or **Scan signed in** with sign-in cookies and tokens
+  blanked in the saved files. A separate Firefox profile can be used instead.
 - **While it ran**: every script and source map saved; event listeners, code actually used (coverage) and tools a
   page offers AI agents (WebMCP; recorded, never called).
 - **Compare**: two captures (two times, or a test copy and the live site) page by page, request by request, and every

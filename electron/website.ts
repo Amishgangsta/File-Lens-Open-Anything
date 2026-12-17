@@ -40,7 +40,8 @@ import {
 
 /** clean: Clean room — the site's scripts are not downloaded or read (no script contents, secrets scan or source maps). */
 /** urls: visit exactly these pages (from a survey) instead of following links. */
-export type CaptureOptions = { url: string; maxPages: number; maxDepth: number; outRoot: string; clean?: boolean; urls?: string[] };
+/** signedIn (Firefox only): scan in Firefox's own window, with what the person is signed in to (sign-in codes blanked in saved files). */
+export type CaptureOptions = { url: string; maxPages: number; maxDepth: number; outRoot: string; clean?: boolean; urls?: string[]; signedIn?: boolean };
 export type CaptureProgress = { stage: string; page?: string; done: number; total: number };
 /** A picture of the page as the hidden browser draws it, for watching the inspection live. */
 export type CaptureFrame = { page: string; view: 'desktop' | 'phone'; data: string };
@@ -55,7 +56,7 @@ const PAGE_TIMEOUT_MS = 30000;
 const PROBE_MAX = 30;
 const PROBE_MS = 90000;
 // Marks the controls a visitor can press (skipping sign-out, delete, buy, pay and form sending) and lists them.
-const PROBE_LIST = `(() => {
+export const PROBE_LIST = `(() => {
   const bad = /(log ?out|sign ?out|delete|remove|buy|purchase|checkout|\\bpay\\b|place order|unsubscribe|cancel (my )?account)/i;
   const sel = 'button, [role=button], [role=tab], [role=menuitem], [role=switch], [role=checkbox], summary, [aria-expanded], [aria-haspopup], [aria-controls], a[href^="#"]:not([href="#"]), input[type=checkbox], input[type=radio], [onclick]';
   document.querySelectorAll('[data-fl-probe]').forEach((e) => e.removeAttribute('data-fl-probe'));
@@ -75,7 +76,7 @@ const PROBE_LIST = `(() => {
   return out;
 })()`;
 // What a visitor can see now: visible text pieces, open dialogs, open/closed states, scroll place.
-const PROBE_SNAP = `(() => {
+export const PROBE_SNAP = `(() => {
   const texts = []; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n;
   while ((n = w.nextNode()) && texts.length < 3000) {
     const t = (n.textContent || '').trim().replace(/\\s+/g, ' '); if (!t) continue;
@@ -88,15 +89,15 @@ const PROBE_SNAP = `(() => {
   return { url: location.href, texts, expanded: [...document.querySelectorAll('[aria-expanded]')].map((e) => e.getAttribute('aria-expanded')).join(','),
     dialogs: document.querySelectorAll('[role=dialog]:not([hidden]), dialog[open], [aria-modal=true]').length, y: Math.round(scrollY) };
 })()`;
-type ProbeSnap = { url: string; texts: string[]; expanded: string; dialogs: number; y: number };
-const probeClick = (i: number) => `(() => { const el = document.querySelector('[data-fl-probe="${i}"]'); if (!el) return false; el.scrollIntoView({ block: 'center' }); el.click(); return true; })()`;
+export type ProbeSnap = { url: string; texts: string[]; expanded: string; dialogs: number; y: number };
+export const probeClick = (i: number) => `(() => { const el = document.querySelector('[data-fl-probe="${i}"]'); if (!el) return false; el.scrollIntoView({ block: 'center' }); el.click(); return true; })()`;
 const noHash = (u: string) => u.replace(/#.*$/, '');
 const MAX_SCRIPT_BYTES = 8 * 1024 * 1024;
 const MAX_TOTAL_SCRIPT_BYTES = 60 * 1024 * 1024;
 const PHONE_UA = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36';
 
 // Runs inside the page; returns plain data only.
-const EXTRACT = `(() => {
+export const EXTRACT = `(() => {
   const abs = (h) => { try { return new URL(h, location.href).toString(); } catch { return h; } };
   const text = (el) => (el.innerText || el.textContent || '').replace(/\\s+/g, ' ').trim();
   const cs = (el, p) => el ? getComputedStyle(el).getPropertyValue(p) : '';
@@ -123,7 +124,7 @@ const EXTRACT = `(() => {
   };
 })()`;
 
-type Extracted = Omit<CapturedPage, 'url' | 'requestedUrl' | 'depth' | 'status' | 'headers' | 'screenshots' | 'error'> & { inlineScriptText: string; scrollHeight: number };
+export type Extracted = Omit<CapturedPage, 'url' | 'requestedUrl' | 'depth' | 'status' | 'headers' | 'screenshots' | 'error'> & { inlineScriptText: string; scrollHeight: number };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -131,22 +132,22 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * Runs inside the page before the plain picture: stops what moves on its own (timers, carousels scrolled
  * sideways back to their start) and hides pictures and videos, keeping their frames. Returns nothing.
  */
-const STOP_SCRIPT = `(() => {
+export const STOP_SCRIPT = `(() => {
   for (const a of document.getAnimations()) { try { const t = a.effect && a.effect.getComputedTiming ? a.effect.getComputedTiming() : null; if (t && isFinite(t.endTime)) a.finish(); else { a.pause(); a.currentTime = 0; } } catch (e) {} }
   const hi = window.setInterval(() => {}, 1e9); for (let i = 1; i <= hi; i++) { window.clearInterval(i); window.clearTimeout(i); }
   for (const el of document.querySelectorAll('*')) { if (el.scrollWidth > el.clientWidth + 2 && getComputedStyle(el).overflowX !== 'visible') el.scrollTo({ left: 0, behavior: 'instant' }); }
   return true;
 })()`;
-const PLAIN_SCRIPT = `(() => {
+export const PLAIN_SCRIPT = `(() => {
   const st = document.createElement('style'); st.id = '__filelens_plain';
   st.textContent = '*,*::before,*::after{transition:none!important;caret-color:transparent!important} img,video,picture,canvas,iframe{visibility:hidden!important}';
   document.head.appendChild(st);
   return true;
 })()`;
-const UNPLAIN_SCRIPT = `(() => { const s = document.getElementById('__filelens_plain'); if (s) s.remove(); return true; })()`;
+export const UNPLAIN_SCRIPT = `(() => { const s = document.getElementById('__filelens_plain'); if (s) s.remove(); return true; })()`;
 
 /** Font faces declared in style sheets the page can read (its own); other sites' sheets are parsed from their text. */
-const FONT_FACES_SCRIPT = `(() => {
+export const FONT_FACES_SCRIPT = `(() => {
   const out = [];
   const scan = (rules, base) => { for (const r of Array.from(rules)) { if (r instanceof CSSFontFaceRule) out.push({ family: r.style.getPropertyValue('font-family'), weight: r.style.getPropertyValue('font-weight') || '400', style: r.style.getPropertyValue('font-style') || 'normal', src: r.style.getPropertyValue('src'), base }); else if (r.cssRules) scan(r.cssRules, base); } };
   for (const s of Array.from(document.styleSheets)) { try { scan(s.cssRules, s.href || location.href); } catch (e) {} }
@@ -574,7 +575,7 @@ export async function captureWebsite(opts: CaptureOptions, onProgress: (p: Captu
     }));
 
     const capture: WebsiteCapture = {
-      startUrl, startedAt, finishedAt: new Date().toISOString(), options: { maxPages: opts.maxPages, maxDepth: opts.maxDepth },
+      engine: 'chrome', startUrl, startedAt, finishedAt: new Date().toISOString(), options: { maxPages: opts.maxPages, maxDepth: opts.maxDepth },
       pages, requests: requests.map(({ url, method, type, status, mimeType, bytes, failed, pageUrl }) => ({ url, method, type, status, mimeType, bytes, failed, pageUrl })),
       scripts: [...scripts.values()], cookies, folder, notVisited: queue.map((q) => q.url).slice(0, 200), fonts, network: networkFile,
     };

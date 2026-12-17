@@ -54,6 +54,7 @@ import { aiAsk, askHistory } from '../agent/ai/ask';
 import { startBuild, type BuildRequest, type RunningBuild } from './builder.js';
 import { inspectPath, inspectUrl, normaliseUrl } from './targets.js';
 import { captureWebsite } from './website.js';
+import { captureWebsiteFirefox, closeFirefox, firefoxAddress, firefoxAttached, firefoxOpen, firefoxPath, openFirefox, setupFirefox, useMyFirefox } from './firefoxCapture.js';
 import { compareFunctionSets } from '../src/core/fnCompare';
 import { RizinSession, openCodeSession, runGhidra, readDecompileCache, stopGhidra, type CodeSession } from './codeview.js';
 import { findCallPath, findFeature } from './featureFind.js';
@@ -745,18 +746,29 @@ ipcMain.handle('survey:list', async () => { try { return { ok: true, result: lis
 ipcMain.handle('survey:load', async (_e, folder: string) => {
   try { const f = resolve(String(folder)); if (!f.startsWith(surveyRoot() + sep)) throw new Error('Not a saved survey.'); return { ok: true, result: loadSurvey(f) }; } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) }; }
 });
-ipcMain.handle('website:capture', async (e, url: string, maxPages: number, maxDepth: number, urls?: string[]) => {
+const firefoxProfile = () => join(app.getPath('userData'), 'firefox-profile');
+const ffResult = async <T,>(f: () => Promise<T> | T) => { try { return { ok: true, result: await f() }; } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) }; } };
+ipcMain.handle('firefox:status', () => ffResult(() => ({ installed: !!firefoxPath(), open: firefoxOpen(), mine: firefoxAttached(), profile: firefoxProfile() })));
+ipcMain.handle('firefox:mine', () => ffResult(async () => { await useMyFirefox(); return { open: firefoxOpen() }; }));
+ipcMain.handle('firefox:open', () => ffResult(async () => { await openFirefox(firefoxProfile()); return { open: firefoxOpen() }; }));
+ipcMain.handle('firefox:setup', () => ffResult(() => { setupFirefox(firefoxProfile()); return { started: true }; }));
+ipcMain.handle('firefox:address', () => ffResult(() => firefoxAddress()));
+ipcMain.handle('firefox:close', () => ffResult(async () => { await closeFirefox(); return { open: false }; }));
+app.on('before-quit', () => { void closeFirefox(); });
+ipcMain.handle('website:capture', async (e, url: string, maxPages: number, maxDepth: number, urls?: string[], engine?: string, signedIn?: boolean) => {
   if (websiteCaptureRunning) return { ok: false, error: 'A website inspection is already running.' };
   websiteCaptureRunning = true;
   const sender = e.sender;
   try {
-    const capture = await captureWebsite({
+    const capture = await (engine === 'firefox' ? captureWebsiteFirefox : captureWebsite)({
       url: normaliseUrl(String(url ?? '')),
-      maxPages: Math.max(1, Math.min(50, Number(maxPages) || 8)),
-      maxDepth: Math.max(0, Math.min(5, Number(maxDepth) || 2)),
+      // No page or depth limit: the person decides how big a scan is.
+      maxPages: Math.max(1, Math.floor(Number(maxPages) || 8)),
+      maxDepth: Number.isFinite(Number(maxDepth)) ? Math.max(0, Math.floor(Number(maxDepth))) : 2,
       outRoot: join(app.getPath('userData'), 'website-captures'),
       clean: readMode() === 'clean',
-      urls: Array.isArray(urls) ? urls.filter((u) => typeof u === 'string' && /^https?:\/\//.test(u)).slice(0, 300) : undefined,
+      signedIn: engine === 'firefox' && signedIn === true,
+      urls: Array.isArray(urls) ? urls.filter((u) => typeof u === 'string' && /^https?:\/\//.test(u)) : undefined,
     }, (p) => { if (!sender.isDestroyed()) sender.send('website:progress', p); }, (f) => { if (!sender.isDestroyed()) sender.send('website:frame', f); });
     return { ok: true, result: capture };
   } catch (err) {

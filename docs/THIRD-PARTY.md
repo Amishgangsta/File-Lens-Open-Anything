@@ -17,6 +17,12 @@ See the LICENSE file.
 
 # Third-party notices
 
+## Puppeteer (`puppeteer-core`, used by `electron/firefoxCapture.ts`)
+
+Drives the person's own Firefox over WebDriver BiDi for Firefox website scans. No browser is downloaded
+or bundled. Licensed under the Apache License 2.0 (Copyright Google Inc.); see `node_modules/puppeteer-core/LICENSE`
+and https://www.apache.org/licenses/LICENSE-2.0.
+
 ## libvorbis (Vorbis setup headers in `src/core/vorbisSetups.ts`)
 
 File Lens carries a table of the Vorbis setup headers that libvorbis's encoder makes for each channel count, sample

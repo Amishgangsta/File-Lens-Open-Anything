@@ -176,6 +176,8 @@ trackers, security headers, mixed content and insecure forms.
 - **Office** (Word/Excel/PowerPoint, old and new formats): full VBA macro source, Excel 4 macros, DDE, remote
   templates, embedded and linked objects.
 - **Windows shortcuts** (.lnk): what the shortcut runs, hidden commands, and tracker data.
+- **Text and Markdown**: the file's contents in the Overview (first 2 MB); Markdown, such as a scan's BACKEND.md
+  and ASSEMBLY.md, shown formatted (headings, lists, tables, code), with a plain-text view. Displayed only, never run.
 
 ### X-ray: games
 - **Nintendo GameCube and Wii** discs (including NKit): game identity, every file, contents of game data

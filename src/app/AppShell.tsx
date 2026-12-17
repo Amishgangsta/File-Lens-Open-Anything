@@ -160,6 +160,7 @@ const FEATURES: { group: PlateGroup; label: string; plate?: string; tab?: string
   { group: 'live', label: 'Frida trace (traceable copy)', plate: 'phone' },
   { group: 'live', label: 'Run a Linux program in a sandbox', plate: 'case-inspect', tab: 'run', needs: 'a Linux program' },
   { group: 'case', label: 'Identification and evidence', plate: 'case-overview', needs: 'any file' },
+  { group: 'case', label: 'Text and Markdown contents (reports shown formatted)', plate: 'case-overview', needs: 'a text or .md file' },
   { group: 'case', label: 'Android app inspection', plate: 'apk', needs: 'an APK (then "Open full APK inspection")' },
   { group: 'case', label: 'Windows program (signature, sections, imports, interface)', plate: 'case-inspect', needs: 'a .exe or .dll' },
   { group: 'case', label: 'Linux program (protections, imports, strings)', plate: 'case-inspect', needs: 'an ELF program' },

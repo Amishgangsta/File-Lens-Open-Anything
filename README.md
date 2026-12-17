@@ -137,6 +137,8 @@ The **Back end** tab (also saved as BACKEND.md) documents the observable back-en
 - The **AI providers and models** named in its code, with their routes, costs, and whether each one is active
 - Its **plans, prices, and coin packs**, and the underlying technology stack
 
+Opening BACKEND.md or ASSEMBLY.md from a saved scan in File Lens displays the report formatted, with headings, lists, and tables, and a plain-text view is one click away.
+
 Every item identifies the file and the location where it was found. Code that runs privately on a company's servers cannot be observed externally, and File Lens states this clearly.
 
 ### 4. Front-End and Back-End Reconstruction
@@ -383,6 +385,7 @@ An overview follows. Every area is described in detail in the [full capability l
 | PDF | JavaScript, launch actions, forms, XFA, and embedded content |
 | Office | VBA source, Excel 4 macros, DDE, remote templates, and embedded and linked objects |
 | Windows shortcuts | Target commands, arguments, tracker metadata, and suspicious content indicators |
+| Text and Markdown | File contents displayed in the Overview; Markdown reports (including saved BACKEND.md and ASSEMBLY.md) displayed formatted, with a plain-text view |
 | Comparison | Changes between supported versions of files or application folders |
 | Controlled Linux execution | Optional bubblewrap and strace observation with explicit approval |
 

@@ -59,6 +59,8 @@ Use the **Open a study** plate, the command line, or drag a file onto the window
 
 File Lens first reads only the start of a file (64 KB) and its fingerprint, then says what it is (**Overview** plate) and opens the matching inspector. Large files are read in pieces, not loaded whole.
 
+For a text file, the Overview also shows its **Contents** (the first 2 MB). Markdown files, such as a scan's BACKEND.md and ASSEMBLY.md, are shown formatted with headings, lists and tables; **Show plain text** switches to the raw text. The file is only displayed, never run.
+
 ## 4. Websites
 
 1. Type the address and press **Inspect website**.

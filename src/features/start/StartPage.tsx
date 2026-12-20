@@ -31,6 +31,7 @@ import { LogicInspection } from './LogicInspection';
 import { NtfsInspection } from './NtfsInspection';
 import { JsAppInspection } from './JsAppInspection';
 import { TextContents } from './TextContents';
+import { ViewInPlainSight } from './ViewInPlainSight';
 import { FirmwareInspection } from './FirmwareInspection';
 import { useEffect, useRef, useState } from 'react';
 import { Card } from '../../components/Card';
@@ -218,6 +219,7 @@ function TargetView({ target, onOpenApk, onOpenPath }: { target: OpenedTarget; o
         {triage.nextSteps.length > 0 && (
           <ul className="mt-3 list-disc pl-5 text-xs text-slate-400">{triage.nextSteps.map((s, i) => <li key={i}>{s}</li>)}</ul>
         )}
+        <ViewInPlainSight target={ref} />
       </Card>
       {ref.kind === 'file' && triage.kind === 'text' && <TextContents target={ref} file={target.file} />}
       {ref.kind === 'folder' && <FolderContents entries={entries} truncated={!!target.entriesTruncated} path={ref.path} onOpenPath={onOpenPath} showAll={showAll} setShowAll={setShowAll} />}

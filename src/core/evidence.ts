@@ -1,3 +1,18 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
+
 /**
  * Evidence records: every observation File Lens shows can be traced to what it looked at
  * (the target's SHA-256 or address), how (operation), where (source) and with which version.
@@ -5,7 +20,8 @@
  * the same id and a changed one gets a new id.
  */
 
-export const FILE_LENS_VERSION = '0.2.0';
+import manifest from '../../package.json';
+export const FILE_LENS_VERSION = manifest.version;
 
 export type TargetRef = {
   /** File or folder name, or the website address. */

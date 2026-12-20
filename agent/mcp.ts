@@ -89,26 +89,28 @@ async function handle(m: Msg, tools: Tool[], info: ServerInfo) {
 /** File Lens tools plus the Deep Lens tab's tools (deeplens_*), served together. */
 /** Groups listed by tools/list; null = all. Tools outside them can still be called. */
 let enabledGroups: Set<string> | null = null;
-function groupTools(all: () => Tool[]): Tool[] {
-  const describe = () => GROUPS.map((g) => { const names = all().filter((t) => groupOf(t.name) === g.id).map((t) => t.name); return { id: g.id, title: g.title, about: g.about, tools: names.length, enabled: !enabledGroups || enabledGroups.has(g.id), names }; });
-  return [
+export function groupTools(notify = true): Tool[] {
+  const describe = () => GROUPS.map((g) => { const names = [...baseTools(), ...helpers].filter((t) => groupOf(t.name) === g.id).map((t) => t.name); return { id: g.id, title: g.title, about: g.about, tools: names.length, enabled: !enabledGroups || enabledGroups.has(g.id), names }; });
+  const helpers: Tool[] = [
     { name: 'filelens_toolsets', cli: 'toolsets', title: 'Tool groups', description: 'The groups of File Lens tools, what each is for, how many tools, and which are listed now.', inputSchema: { type: 'object', properties: {} }, run: async () => ({ report: { listing: enabledGroups ? 'only enabled groups' : 'all groups', groups: describe() }, evidence: [] }) },
     { name: 'filelens_toolset_enable', cli: 'toolset-enable', title: 'Turn tool groups on or off', description: 'List (enabled: true) or hide (false) groups of tools; the tool list changes at once. "all" lists every tool.', inputSchema: { type: 'object', properties: { groups: { type: 'array', items: { type: 'string' }, description: 'Group ids from filelens_toolsets, or "all".' }, enabled: { type: 'boolean', description: 'Default true.' } }, required: ['groups'] },
       run: async (a) => { const gs = (Array.isArray(a.groups) ? a.groups : String(a.groups).split(',')).map((x) => String(x).trim()); const on = a.enabled !== false && a.enabled !== 'false';
         const bad = gs.filter((g) => g !== 'all' && !GROUPS.some((x) => x.id === g)); if (bad.length) throw new Error(`Unknown group(s): ${bad.join(', ')}.`);
         if (gs.includes('all')) enabledGroups = on ? null : new Set(['essentials']);
         else { const set = enabledGroups ?? new Set(GROUPS.map((g) => g.id)); for (const g of gs) { if (on) set.add(g); else if (g !== 'essentials') set.delete(g); } enabledGroups = set.size === GROUPS.length ? null : set; }
-        write({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' }); return { report: { groups: describe().map((g) => ({ id: g.id, title: g.title, tools: g.tools, enabled: g.enabled })) }, evidence: [] }; } },
+        if (notify) write({ jsonrpc: '2.0', method: 'notifications/tools/list_changed' });
+        return { report: { groups: describe().map((g) => ({ id: g.id, title: g.title, tools: g.tools, enabled: g.enabled })) }, evidence: [] }; } },
     { name: 'filelens_guide', cli: 'guide', title: 'How-to guides', description: 'Short step-by-step guides for common jobs (find a feature, a game save file, compare builds, a Windows program, game engines, website rebuilds, Android, sharing results). No id: the list.', inputSchema: { type: 'object', properties: { id: { type: 'string', description: 'Guide id.' } } },
       run: async (a) => { if (!a.id) return { report: { guides: GUIDES.map(({ id, title, when }) => ({ id, title, when })) }, evidence: [] }; const g = GUIDES.find((x) => x.id === a.id); if (!g) throw new Error(`No guide ${String(a.id)} (${GUIDES.map((x) => x.id).join(', ')}).`); return { report: g, evidence: [] }; } },
     { name: 'filelens_guide_search', cli: 'guide-search', title: 'Search the guides', description: 'Guides whose title, use or steps contain the words.', inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] }, run: async (a) => ({ report: { guides: guideSearch(String(a.text ?? '')) }, evidence: [] }) },
   ];
+  return helpers;
 }
 /** Start the server listing only the essentials (and turn others on with filelens_toolset_enable). */
 export function listOnlyEssentials() { enabledGroups = new Set(['essentials']); }
 export function allTools(): Tool[] {
   registerDeepLens();
-  const base = baseTools(); return [...base, ...groupTools(() => base)];
+  return [...baseTools(), ...groupTools()];
 }
 function baseTools(): Tool[] {
   return [...TOOLS, ...DEEP_LENS_TOOLS.map((t): Tool => ({

@@ -52,10 +52,13 @@ import { readSettings, writeSettings, assetKeyStatus, setAssetKey, assetKeys, se
 import { aiChoice, aiModels, aiModelSet, extraSlot, settingsSet } from '../agent/settingsStore';
 import { harnessOf, harnessStatus, type AiChoice, type HarnessId } from '../agent/ai/harness';
 import { aiAsk, askHistory } from '../agent/ai/ask';
+import { aiJoint, jointHistory } from '../agent/ai/joint';
 import { startBuild, type BuildRequest, type RunningBuild } from './builder.js';
 import { inspectPath, inspectUrl, normaliseUrl } from './targets.js';
 import { captureWebsite, siteHistory } from './website.js';
-import { captureWebsiteFirefox, closeFirefox, firefoxAddress, firefoxAttached, firefoxOpen, firefoxPath, openFirefox, setupFirefox, useMyFirefox } from './firefoxCapture.js';
+import { captureWebsiteFirefox, FIREFOX_PORT, closeFirefox, firefoxAddress, firefoxAttached, firefoxOpen, firefoxPath, openFirefox, setupFirefox, useMyFirefox } from './firefoxCapture.js';
+import { launcherState, setUpLauncher } from './firefoxLauncher.js';
+import { plainsightPath, viewInPlainSight } from './plainsight.js';
 import { compareFunctionSets } from '../src/core/fnCompare';
 import { RizinSession, openCodeSession, runGhidra, readDecompileCache, stopGhidra, type CodeSession } from './codeview.js';
 import { findCallPath, findFeature } from './featureFind.js';
@@ -123,6 +126,38 @@ function bundledJadxPath(): string | null {
   return existsSync(p) ? p : null;
 }
 
+/** Web links only: other kinds of address (file:, smb:, custom app links) could start programs on this computer. */
+export function isWebLink(url: string): boolean {
+  try { return ['http:', 'https:', 'mailto:'].includes(new URL(url).protocol); } catch { return false; }
+}
+
+/**
+ * Keeps examined content from controlling File Lens: the File Lens window never leaves File Lens's own page, and a
+ * link that would open a new window goes to the browser instead (a new window would otherwise get File Lens's controls).
+ * Pictures shown full size (data:image) open in a plain window, made by File Lens, with no File Lens controls and no scripts.
+ */
+function guardMainWindow(win: BrowserWindow) {
+  const home = () => win.webContents.getURL().split('#')[0];
+  win.webContents.on('will-navigate', (e, url) => {
+    if (url.split('#')[0] === home()) return;
+    e.preventDefault();
+    if (isWebLink(url)) void shell.openExternal(url);
+  });
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^data:image\//i.test(url)) {
+      // Opened by File Lens itself (a page may not open a data: address in a new window); no File Lens controls, no scripts.
+      const pic = new BrowserWindow({ width: 1280, height: 900, title: 'Picture', backgroundColor: '#111111', webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false } });
+      pic.webContents.setWindowOpenHandler(() => ({ action: 'deny' })); pic.webContents.on('will-navigate', (ev) => ev.preventDefault());
+      pic.on('page-title-updated', (event) => event.preventDefault());
+      void pic.loadURL(url).catch(() => undefined);
+      return { action: 'deny' };
+    }
+    if (isWebLink(url)) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  win.webContents.on('will-attach-webview', (e) => e.preventDefault());
+}
+
 function createWindow() {
   const win = new BrowserWindow({
     width: 1440,
@@ -137,6 +172,7 @@ function createWindow() {
       nodeIntegration: false,
     },
   });
+  guardMainWindow(win);
   // "--games" (the Game Enhancement start-menu entry) opens File Lens on the Games tab.
   const games = process.argv.includes('--games');
   if (DEV_SERVER_URL) {
@@ -185,7 +221,7 @@ guardReadMode(ipcMain as unknown as Parameters<typeof guardReadMode>[0], readMod
 
 // ── Shell ──────────────────────────────────────────────────────────────────
 
-ipcMain.handle('shell:openExternal', (_e, url: string) => shell.openExternal(url));
+ipcMain.handle('shell:openExternal', (_e, url: string) => { if (!isWebLink(url)) throw new Error('Only web links (http, https, mailto) are opened in the browser.'); return shell.openExternal(url); });
 
 // ── File dialog ────────────────────────────────────────────────────────────
 
@@ -256,6 +292,20 @@ ipcMain.handle('ai:ask', async (e, target: string, question: string, harness?: s
   } catch (err) { return { ok: false, error: errText(err) }; } finally { runningAsk = false; }
 });
 ipcMain.handle('ai:askHistory', () => askHistory());
+let runningJoint = false;
+ipcMain.handle('ai:joint', async (e, target: string, question: string, picks: Array<{ harness: string; model?: string }>) => {
+  if (runningJoint) return { ok: false, error: 'A Joint Analysis is already running.' };
+  if (!Array.isArray(picks) || picks.length !== 2) return { ok: false, error: 'Choose two AIs.' };
+  runningJoint = true; const sender = e.sender;
+  try {
+    const choices = picks.map((p) => ({ harness: harnessOf(String(p.harness)).id, ...(p.model ? { model: String(p.model) } : {}) })) as [AiChoice, AiChoice];
+    const entry = await aiJoint(String(target ?? ''), String(question ?? ''), { choices, mcp: fileLensMcp(), extra: extraSlot(extraKey()),
+      onStep: (step, ai) => { if (!sender.isDestroyed()) sender.send('ai:jointStep', { step, ai }); },
+      onEvent: (n, ev) => { if (!sender.isDestroyed() && ev.type === 'tool') sender.send('ai:jointStep', { tool: n, name: ev.name }); } });
+    return { ok: true, result: entry };
+  } catch (err) { return { ok: false, error: errText(err) }; } finally { runningJoint = false; }
+});
+ipcMain.handle('ai:jointHistory', () => jointHistory());
 
 // ── JADX: browse for executable ────────────────────────────────────────────
 
@@ -766,11 +816,28 @@ const firefoxProfile = () => join(app.getPath('userData'), 'firefox-profile');
 const ffResult = async <T,>(f: () => Promise<T> | T) => { try { return { ok: true, result: await f() }; } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) }; } };
 ipcMain.handle('firefox:status', () => ffResult(() => ({ installed: !!firefoxPath(), open: firefoxOpen(), mine: firefoxAttached(), profile: firefoxProfile() })));
 ipcMain.handle('website:history', (_e, url: string) => ffResult(() => { const h = siteHistory(join(app.getPath('userData'), 'website-captures'), new URL(normaliseUrl(String(url ?? ''))).hostname); return { scans: h.scans, done: h.done.length, next: h.next.length }; }));
-ipcMain.handle('firefox:mine', () => ffResult(async () => { await useMyFirefox(); return { open: firefoxOpen() }; }));
+ipcMain.handle('firefox:mine', (e) => ffResult(async () => {
+  try { await useMyFirefox(); return { open: firefoxOpen() }; } catch (err) {
+    // Linux: offer to set up the person's own Firefox launcher so Firefox starts with its control switch.
+    const st = launcherState(undefined, undefined, FIREFOX_PORT);
+    if (!st.supported) throw err;
+    if (st.ready) throw new Error('Firefox is set up for File Lens, but this Firefox was started before that (or not from the taskbar or menu). Close Firefox completely, open it again from the taskbar or menu, then click "Use my Firefox" again.');
+    const win = BrowserWindow.fromWebContents(e.sender) ?? undefined;
+    const opts = { type: 'question' as const, buttons: ['Set up Firefox', 'Cancel'], defaultId: 0, cancelId: 1, title: 'Set up Firefox for File Lens',
+      message: 'Firefox needs its control switch before File Lens can scan with it.',
+      detail: `File Lens can add the switch (--remote-debugging-port ${FIREFOX_PORT}) to your own Firefox launcher:\n${st.mine}\n\nThe system's launcher is not changed. Your bookmarks, add-ons and sign-ins are not touched. The switch lets programs on this computer control Firefox while it is open.` };
+    const { response } = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
+    if (response !== 0) throw err;
+    if (!setUpLauncher(FIREFOX_PORT).ready) throw new Error(`File Lens could not set up Firefox's launcher (${st.mine}). Start Firefox with: firefox --remote-debugging-port ${FIREFOX_PORT}`);
+    throw new Error('Firefox is now set up for File Lens. Close Firefox completely, open it again from the taskbar or menu, then click "Use my Firefox" again.');
+  }
+}));
 ipcMain.handle('firefox:open', () => ffResult(async () => { await openFirefox(firefoxProfile()); return { open: firefoxOpen() }; }));
 ipcMain.handle('firefox:setup', () => ffResult(() => { setupFirefox(firefoxProfile()); return { started: true }; }));
 ipcMain.handle('firefox:address', () => ffResult(() => firefoxAddress()));
 ipcMain.handle('firefox:close', () => ffResult(async () => { await closeFirefox(); return { open: false }; }));
+ipcMain.handle('plainsight:status', () => ffResult(() => ({ installed: process.platform === 'linux' && !!plainsightPath() })));
+ipcMain.handle('plainsight:open', (_e, file: string) => ffResult(() => viewInPlainSight(String(file ?? ''))));
 app.on('before-quit', () => { void closeFirefox(); });
 ipcMain.handle('website:capture', async (e, url: string, maxPages: number, maxDepth: number, urls?: string[], engine?: string, signedIn?: boolean, skipScanned?: boolean) => {
   if (websiteCaptureRunning) return { ok: false, error: 'A website inspection is already running.' };

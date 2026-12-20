@@ -66,6 +66,8 @@ interface AiStatus {
   extra: { name: string; address: string; model: string | null; keySaved: boolean };
   ais: Array<{ id: AiHarnessId; name: string; plan: string; installed: boolean; version: string | null; signedIn: boolean | null; models: string[]; modelHint: string; note?: string }>;
 }
+interface AiJointEntry { id: string; target: string; question: string; at: string; seconds: number; folder: string; ais: [string, string]; first: [string, string]; reviews: [string, string]; report: string; approved: boolean; objections: string; approvalReply?: string; ok: boolean }
+type AiJointStep = { step: 'first' | 'review' | 'report' | 'approval'; ai: string } | { tool: number; name: string };
 interface AiAskEntry { id: string; target: string; question: string; answer: string; ai: string; model: string | null; at: string; seconds: number; ok: boolean; inputTokens?: number; outputTokens?: number }
 type AiEvent =
   | { type: 'activity'; text: string }
@@ -110,6 +112,8 @@ interface ElectronApi {
   isElectron: true;
   openApkFile: () => Promise<ElectronApkFile | null>;
   openExternal: (url: string) => Promise<void>;
+  plainsightStatus: () => Promise<{ ok: boolean; result?: { installed: boolean }; error?: string }>;
+  plainsightOpen: (file: string) => Promise<{ ok: boolean; result?: { opened: string; with: string }; error?: string }>;
   getSettings: () => Promise<AppSettings>;
   setSettings: (patch: Partial<AppSettings>) => Promise<AppSettings>;
   jadxBrowsePath: () => Promise<string | null>;
@@ -260,6 +264,9 @@ interface ElectronApi {
   aiExtra: (patch: { name?: string | null; address?: string | null; model?: string | null; key?: string | null }) => Promise<IpcResult<AiStatus>>;
   aiAsk: (target: string, question: string, harness?: AiHarnessId, model?: string) => Promise<IpcResult<AiAskEntry>>;
   aiAskHistory: () => Promise<AiAskEntry[]>;
+  aiJoint: (target: string, question: string, picks: Array<{ harness: AiHarnessId; model?: string }>) => Promise<IpcResult<AiJointEntry>>;
+  aiJointHistory: () => Promise<Array<Pick<AiJointEntry, 'id' | 'target' | 'question' | 'at' | 'ais' | 'approved' | 'folder'>>>;
+  onAiJointStep: (listener: (event: AiJointStep) => void) => () => void;
   onAiEvent: (listener: (event: AiEvent) => void) => () => void;
   builderDefaultFolder: (appName: string) => Promise<string>;
   builderChooseFolder: () => Promise<string | null>;

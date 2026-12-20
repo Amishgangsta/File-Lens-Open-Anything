@@ -20,6 +20,7 @@
 import { EventEmitter } from 'node:events';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
+import { isIPv4, isIPv6 } from 'node:net';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import * as zlib from 'node:zlib';
@@ -85,16 +86,36 @@ const running = new Map<string, Running>();
 export const standinEvents = new EventEmitter();
 let nextId = 1;
 
+/** A name or address meaning this computer: localhost, 127.x.x.x, ::1, ::ffff:127.x.x.x (one trailing dot allowed). */
+export function isLocalName(h: string): boolean {
+  const n = h.trim().toLowerCase().replace(/^\[(.*)\]$/, '$1').replace(/\.$/, '');
+  if (n === 'localhost') return true;
+  if (isIPv4(n)) return n.startsWith('127.');
+  if (isIPv6(n)) return n === '::1' || n === '0:0:0:0:0:0:0:1' || /^::ffff:127\.\d+\.\d+\.\d+$/.test(n) && isIPv4(n.slice(7));
+  return false;
+}
+/** A Host header naming this computer (with or without a port); no Host header (HTTP/1.0) counts as local. */
+export const isLocalHost = (h?: string) => h === undefined || (h !== '' && isLocalName(h.replace(/:\d+$/, '')));
+/** A browser page served from this computer (a rebuilt front end on a local dev server, for example). */
+export function isLocalOrigin(o: string) { try { const u = new URL(o); return /^https?:$/.test(u.protocol) && isLocalName(u.hostname); } catch { return false; } }
+
 /** Start answering requests. Builds the stand-in first when given a recording or a capture. */
 export async function startStandin(ref: string, o: { port?: number; host?: string; rewrite?: boolean; cors?: boolean } = {}) {
   const built = await buildStandinFolder(ref); const folder = built.folder; const file = loadStandin(folder);
-  const host = o.host ?? '127.0.0.1'; const rewrite = o.rewrite !== false, cors = o.cors !== false;
+  const host = o.host ?? '127.0.0.1'; const loopback = isLocalName(host); const rewrite = o.rewrite !== false, cors = o.cors !== false;
   const seen = new Map<string, number>(); const cache = new Map<string, Buffer>();
   const id = `standin-${nextId++}`;
   const r: Running = { id, url: '', folder, file, server: createServer(), started: new Date().toISOString(), log: [], answered: 0, unanswered: 0, rewrite, cors };
   r.server.on('request', (req, res) => {
     const t0 = Date.now(); const method = (req.method ?? 'GET').toUpperCase(); const path = req.url ?? '/';
-    const corsHeaders: [string, string][] = cors ? [['access-control-allow-origin', req.headers.origin ?? '*'], ['access-control-allow-credentials', 'true'], ['vary', 'Origin']] : [];
+    // Only pages on this computer may read the recorded answers: a web site open in a browser must not read what the
+    // recording holds (sign-ins, personal details). The Host check stops a web site reaching the stand-in by renaming
+    // its own address to 127.0.0.1 (DNS rebinding).
+    const origin = req.headers.origin;
+    // A web site's page (fetch, <script>, <img>) is refused too, not only kept from reading the answer.
+    const crossSite = !!origin && !isLocalOrigin(origin) || req.headers['sec-fetch-site'] === 'cross-site';
+    if (loopback && (!isLocalHost(req.headers.host) || crossSite)) { req.resume(); res.writeHead(403, { 'content-type': 'text/plain' }); res.end('File Lens stand-in: only this computer may use it.'); return; }
+    const corsHeaders: [string, string][] = cors && (!origin || !loopback || isLocalOrigin(origin)) ? [['access-control-allow-origin', origin ?? '*'], ...(origin ? [['access-control-allow-credentials', 'true'] as [string, string]] : []), ['vary', 'Origin']] : [];
     const done = (status: number, how: StandinLogLine['how'], answer?: number, recorded?: string) => {
       const line: StandinLogLine = { n: r.log.length + 1, time: new Date().toISOString(), method, path, status, how, answer, recorded, ms: Date.now() - t0 };
       r.log.push(line); if (r.log.length > 5000) r.log.splice(0, r.log.length - 5000); if (how === 'no answer') r.unanswered++; else r.answered++; standinEvents.emit('request', id, line);
@@ -122,7 +143,7 @@ export async function startStandin(ref: string, o: { port?: number; host?: strin
   const addr = r.server.address(); const port = typeof addr === 'object' && addr ? addr.port : o.port;
   r.url = `http://${host.includes(':') ? `[${host}]` : host}:${port}`; running.set(id, r);
   return { id, url: r.url, openPage: `${r.url}${pageOf(file)}`, folder, listening: host, rewrite, cors, ...describeStandin(file),
-    note: `Answers only from the recording; nothing goes to the internet. Point a rebuilt front end at ${r.url}${file.origins.length > 1 ? `; other recorded sites are under ${r.url}/__origin/<host>/` : ''}.` };
+    note: `${loopback ? '' : `Listening on ${host}: other computers on the network can read the recording, including any sign-ins in it. `}Answers only from the recording; nothing goes to the internet. Point a rebuilt front end at ${r.url}${file.origins.length > 1 ? `; other recorded sites are under ${r.url}/__origin/<host>/` : ''}.` };
 }
 /** The first page of the recorded site, to open in a browser. */
 function pageOf(file: StandinFile) { const p = file.answers.find((a) => a.origin === file.mainOrigin && a.method === 'GET' && a.status === 200 && /html/i.test(a.mime ?? '')); return p ? `${p.path}${p.query ? `?${p.query}` : ''}` : '/'; }

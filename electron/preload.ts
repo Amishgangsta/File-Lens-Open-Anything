@@ -26,6 +26,8 @@ contextBridge.exposeInMainWorld('electron', {
 
   // Shell
   openExternal: (url: string) => ipcRenderer.invoke('shell:openExternal', url),
+  plainsightStatus: () => ipcRenderer.invoke('plainsight:status'),
+  plainsightOpen: (file: string) => ipcRenderer.invoke('plainsight:open', file),
 
   // JADX
   jadxBrowsePath: () => ipcRenderer.invoke('jadx:browsePath'),
@@ -254,6 +256,13 @@ contextBridge.exposeInMainWorld('electron', {
   aiExtra: (patch: unknown) => ipcRenderer.invoke('ai:extra', patch),
   aiAsk: (target: string, question: string, harness?: string, model?: string) => ipcRenderer.invoke('ai:ask', target, question, harness, model),
   aiAskHistory: () => ipcRenderer.invoke('ai:askHistory'),
+  aiJoint: (target: string, question: string, picks: Array<{ harness: string; model?: string }>) => ipcRenderer.invoke('ai:joint', target, question, picks),
+  aiJointHistory: () => ipcRenderer.invoke('ai:jointHistory'),
+  onAiJointStep: (listener: (event: unknown) => void) => {
+    const handler = (_e: unknown, ev: unknown) => listener(ev);
+    ipcRenderer.on('ai:jointStep', handler);
+    return () => { ipcRenderer.removeListener('ai:jointStep', handler); };
+  },
   onAiEvent: (listener: (event: unknown) => void) => {
     const handler = (_e: unknown, ev: unknown) => listener(ev);
     ipcRenderer.on('ai:event', handler);

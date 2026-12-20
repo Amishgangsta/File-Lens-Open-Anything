@@ -17,12 +17,17 @@
  * Prints a readable summary by default, or the full result as JSON with --json.
  */
 import { keepEvidence } from '../electron/evidenceStore';
-import { TOOLS, type Tool } from './tools';
+import { TOOLS as baseTools, type Tool } from './tools';
+import { groupTools, serve } from './mcp';
+
+// Share MCP's group and guide handlers without writing JSON-RPC notifications to a terminal.
+const TOOLS = [...baseTools, ...groupTools(false)];
 import { hostPort } from '../src/core/pcap';
 import { closeAll, toolVersions } from './engine';
 import { FILE_LENS_VERSION } from '../src/core/evidence';
 
 const POSITIONAL: Record<string, string[]> = {
+  toolsets: [], 'toolset-enable': ['groups'], guide: ['id'], 'guide-search': ['text'],
   identify: ['target'], program: ['path'], rust: ['path'], go: ['path', 'query'], pyc: ['path'], flutter: ['path', 'query'], beam: ['path', 'query'], evm: ['path'], bpf: ['path'], jsc: ['path', 'query'], gpu: ['path', 'query'], model: ['path', 'query'], elfnotes: ['path', 'query'], kmod: ['path', 'query'], kernel: ['path', 'query'], dtb: ['path', 'query'], fwmap: ['path'], fwextract: ['path', 'out_dir'], crash: ['path'], gdb: ['path', 'script'], 'gdb-do': ['session', 'command'], 'gdb-show': ['session'], 'gdb-end': ['session'], rzdbg: ['path', 'script'], record: ['path', 'steps'], runs: [], 'js-app': ['path'], 'js-functions': ['path', 'query'], 'js-modules': ['path', 'file'], 'js-restore': ['path', 'out'], 'js-locate': ['path', 'line', 'column'], 'js-compare': ['path', 'other'], captures: [], backend: ['capture'], 'capture-compare': ['a', 'b'], 'screenshot-compare': ['a', 'b'], 'standin-build': ['source'], 'fn-compare': ['old', 'new'], 'bundle-export': ['capture'], 'bundle-verify': ['bundle'], 'bundle-import': ['bundle'], bundles: [], 'ledger-build': ['source'], 'ledger-check': ['ledger', 'rebuild'], 'ledger-mark': ['ledger', 'ids', 'status'], 'ledger-show': ['ledger'], ledgers: [], 'ledger-claim': ['ledger'], 'js-runtimes': ['endpoint'], 'js-watch': ['endpoint', 'target'], 'js-watches': [], 'js-runtime-match': ['watch', 'path'], 'endpoints-compare': ['path', 'observed'], 'standin-start': ['source'], 'standin-show': ['id'], 'standin-stop': ['id'], 'js-source-compare': ['path', 'source'], ntfs: ['path'], 'ntfs-files': ['path', 'query'], 'ntfs-journal': ['path', 'query'], logic: ['path'], 'logic-decode': ['path', 'decoder'], 'logic-decoders': ['id'], radio: ['path'], 'radio-decode': ['path'], 'radio-decoders': ['query'], webrec: ['path'], 'webrec-requests': ['path', 'filter'], 'webrec-request': ['path', 'n'], sqlite: ['path'], 'sqlite-rows': ['path', 'table'], 'sqlite-deleted': ['path'], pcap: ['path'], 'pcap-packets': ['path', 'filter'], 'pcap-fields': ['path', 'fields', 'filter'], 'tshark-fields': ['kind', 'query', 'protocol'], tshark: [], 'ui-apps': [], 'ui-tree': ['pid', 'pictures_dir'], walkthrough: ['path', 'steps'], walkthroughs: [], 'walkthrough-show': ['walkthrough'], 'walkthrough-compare': ['a', 'b'], 'run-show': ['run'], 'run-compare': ['a', 'b'], 'frida-pc': ['path'], 'frida-pc-do': ['session', 'action'], 'frida-pc-show': ['session'], 'frida-pc-end': ['session'], 'rzdbg-do': ['session', 'command'], 'rzdbg-show': ['session'], 'rzdbg-end': ['session'], unity: ['path'], 'unity-classes': ['path', 'query'], 'unity-objects': ['path', 'query', 'kind'], 'unity-source': ['path', 'assembly', 'type'], 'unity-export': ['path', 'out_dir', 'query', 'kind'], engines: [], unreal: ['path', 'query', 'key'], 'unreal-extract': ['path', 'out_dir', 'query', 'key'], 'unreal-textures': ['path', 'out_dir', 'query', 'key'], godot: ['path', 'query'], 'godot-script': ['path', 'script', 'out_dir'], 'godot-extract': ['path', 'out_dir', 'query'], 'godot-picture': ['path', 'texture', 'out'], apk: ['path'], electron: ['path'], 'dotnet-types': ['path', 'query'], 'dotnet-source': ['path', 'type'], java: ['path', 'query'], compare: ['old', 'new'], run: ['path'], pdf: ['path'], wasm: ['path'], 'java-source': ['path', 'class'], website: ['url'], code: ['path'], functions: ['path', 'query'],
   imports: ['path', 'query'], strings: ['path', 'query'], disasm: ['path', 'function'], uses: ['path', 'what'], feature: ['path', 'query'], changes: ['old', 'new'], name: ['path', 'where', 'name'], comment: ['path', 'where', 'text'], bookmark: ['path', 'where', 'label'], notes: ['path', 'where'], notebook: ['target'], goto: ['path', 'where'], evidence: ['target', 'query'], setup: [], 'build-start': ['command'], 'build-act': ['computer_id', 'action'], 'build-capture': ['computer_id'], 'build-checkpoint': ['computer_id', 'name'], 'build-capture-stop': ['computer_id'], 'build-export': ['computer_id', 'directory'], 'build-check': ['computer_id', 'task'], 'build-measure': ['bundle', 'task', 'model', 'budget_usd'], 'build-close': ['computer_id'], 'build-consent': ['computer_id', 'kind', 'subject', 'words'], 'build-computers': [], vectors: ['path'], nvs: ['path'], uefi: ['path'], 'uefi-extract': ['path', 'out_dir'], 'uefi-vars': ['path', 'query'], 'pe-overlay': ['path'], 'pe-unwind': ['path'], 'elf-deps': ['path'], 'elf-debuglink': ['path'], 'dwarf-units': ['path', 'query'], yara: ['path', 'rules'], deb: ['path', 'query'], vsix: ['path'], nupkg: ['path'], maven: ['path'], oci: ['path'], 'rebuild-ask': ['projectDir', 'question'], 'rebuild-questions': ['projectDir'], 'runtime-correlate': ['old', 'new', 'run_a', 'run_b'], 'source-import': ['path', 'query'], 'feature-follow': ['path', 'seed'], exports: ['path', 'query'], 'app-folder': ['path'], 'decompile-folder': ['path', 'out_dir'], games: [], 'game-level': ['system', 'level'], 'game-plan': ['game', 'mode'], 'game-play': ['game', 'mode'], 'game-stop': [], 'rebuild-start': ['projectDir'], 'rebuild-status': ['projectDir'], 'rebuild-stop': ['projectDir'], 'rebuild-activity': ['projectDir'], 'rebuild-note': ['projectDir', 'text'], 'rebuild-note-withdraw': ['projectDir', 'id'], 'rebuild-check': ['projectDir'], 'asset-keys': [], 'asset-key-set': ['provider', 'key'], 'asset-key-remove': ['provider'], 'signature-chain': ['path'], projects: [], project: ['project'], 'project-add': ['dir'], 'project-rename': ['project', 'name'], 'project-copy': ['project', 'to'], 'project-forget': ['project'], 'project-open': ['project'], settings: [], 'settings-set': ['key', 'value'], 'ai-models': [], 'ai-model-set': ['role', 'ai', 'model'], ask: ['target', 'question'], open: ['path'], targets: [], 'target-select': ['id'], 'target-close': ['id'], session: [], 'connect-plan': [], 'connect-apply': [], 'connect-remove': [], 'connect-check': [], 'setup-plan': [], 'setup-apply': [], 'evidence-show': ['id'], 'evidence-export': ['out', 'target'], 'evidence-import': ['file'], 'evidence-compare': ['a', 'b'], cursor: ['path', 'action'], address: ['path', 'where'], bytes: ['path', 'where', 'length'], 'bytes-find': ['path', 'hex'], rizin: ['path', 'command'], 'nb-brief': ['target', 'text'], 'nb-finding': ['target', 'text'], 'nb-question': ['target', 'text'], 'nb-idea': ['target', 'claim'], 'nb-plan': ['target'], 'nb-handoff': ['target', 'text'], 'nb-reset': ['target'], 'call-path': ['path', 'from', 'to'], 'flow-map': ['path', 'function'], decompile: ['path', 'function'],
   office: ['path', 'module'], 'gen-image': ['project', 'save_as'], 'gen-model': ['project', 'save_as'], 'gen-budget': ['project', 'limit_usd'], lnk: ['path'], phones: [], 'phone-apps': ['app'], 'phone-pull': ['app'], 'phone-run': ['app'], 'phone-traceable': ['target'], 'phone-install': [],
@@ -30,8 +35,9 @@ const POSITIONAL: Record<string, string[]> = {
 
 function usage(): string {
   const lines = [`File Lens ${FILE_LENS_VERSION} — inspect files, programs, Android apps and websites locally.`, '', 'Usage: filelens <command> <arguments> [--option value] [--json]', ''];
-  for (const t of TOOLS) lines.push(`  ${(t.cli + ' ' + POSITIONAL[t.cli].map((p) => `<${p}>`).join(' ')).padEnd(34)} ${t.title}`);
+  for (const t of TOOLS) lines.push(`  ${(t.cli + ' ' + (t.cli === 'guide' ? '[id]' : POSITIONAL[t.cli].map((p) => `<${p}>`).join(' '))).padEnd(34)} ${t.title}`);
   lines.push('', 'Options: --sort address|size|callers|name  --offset N  --limit N  --is_string  --max_instructions N  --json\n         run: --yes-run-it (required) --allow-network --seconds N -- <program arguments>\n         phone-run: --yes-run-it (required) --seconds N --random_taps N --trace   phone-apps: --system --query text\n         phone-install <apk...>: --yes-run-it (required) --replace (removes an app signed differently, deleting its data)', 'Also: filelens tools (installed helpers), filelens mcp (run as an MCP server), filelens deep help (Deep Lens forensic cases)');
+  lines.push('Guide ID is optional. Use toolset-enable <groups> [--enabled false] to preview groups, or add --serve to start an MCP server using them.');
   return lines.join('\n');
 }
 
@@ -60,6 +66,7 @@ function parse(tool: Tool, argv: string[]): { args: Record<string, unknown>; jso
     else pos.push(a);
   }
   POSITIONAL[tool.cli].forEach((k, i) => { if (pos[i] !== undefined) args[k] = pos[i]; });
+  if (tool.cli === 'guide-search' && pos.length) args.text = pos.join(' ');
   if (tool.cli === 'phone-install') args.files = pos;
   if (tool.cli === 'build-act') args._pos = pos.slice(2);
   return { args, json };
@@ -70,6 +77,21 @@ export function summary(cmd: string, r: Record<string, any>): string { // eslint
   const ev = (r.evidence as { id: string; observation: string }[] | undefined) ?? [];
   const out: string[] = [];
   switch (cmd) {
+    case 'guide':
+    case 'guide-search':
+      if (r.report.guides) {
+        for (const g of r.report.guides) out.push(g.id + ' — ' + g.title, '  ' + g.when);
+        if (!out.length) out.push('No matching guides.');
+      } else {
+        out.push(r.report.title, r.report.when);
+        r.report.steps.forEach((step: string, i: number) => out.push((i + 1) + '. ' + step));
+      }
+      break;
+    case 'toolsets':
+    case 'toolset-enable':
+      if (cmd === 'toolset-enable') out.push('Preview only. Add --serve to start an MCP server with these groups.');
+      for (const g of r.report.groups) out.push(g.id + ' — ' + g.title + ' (' + g.tools + ' tools, ' + (g.enabled ? 'enabled' : 'hidden') + ')');
+      break;
     case 'identify': out.push(`${r.label} — ${r.summary}`, `SHA-256 ${r.target.sha256}`, ...r.facts.map((f: { label: string; value: string }) => `  ${f.label}: ${f.value}`), ...r.nextSteps.map((s: string) => `  → ${s}`)); break;
     case 'dotnet-types': out.push(`${r.total} matches`, ...(r.types ?? []).map((t: { kind: string; fullName: string; methods: number }) => `  ${t.kind.padEnd(9)} ${t.fullName}  (${t.methods} methods)`), ...(r.memberRefs ?? []).map((m: string) => `  ${m}`)); break;
     case 'dotnet-source': case 'java-source': out.push(r.code); break;
@@ -753,9 +775,15 @@ export async function main(argv: string[]): Promise<number> {
   process.env.FILELENS_CLI = '1'; // a build started from the command line runs until it ends
   const tool = TOOLS.find((t) => t.cli === cmd);
   if (!tool) { console.error(`Unknown command "${cmd}".\n\n${usage()}`); return 2; }
-  const { args, json } = parse(tool, rest);
+  const startServer = cmd === 'toolset-enable' && rest.includes('--serve');
+  const { args, json } = parse(tool, startServer ? rest.filter(a => a !== '--serve') : rest);
+  if (cmd === 'toolset-enable' && (!args.groups || !String(args.groups).trim())) {
+    console.error('Specify a group id or all. Run toolsets to see the groups.');
+    return 2;
+  }
   try {
     const result = await tool.run(args, (s) => process.stderr.write(`… ${s}\n`));
+    if (startServer) { serve(); return 0; }
     try { keepEvidence((result as { evidence?: unknown } | null)?.evidence); } catch { /* keeping evidence must never fail a tool */ }
     console.log(json ? JSON.stringify(result, null, 1) : summary(cmd, result as Record<string, unknown>));
     if (cmd === 'standin-start') {

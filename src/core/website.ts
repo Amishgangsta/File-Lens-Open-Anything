@@ -114,7 +114,7 @@ export type WebsiteCapture = {
   /** Web fonts the pages loaded, with a saved copy of each file (fonts/ in the capture folder). */
   fonts?: Array<{ family: string; weight: string; style: string; url: string; file: string }>;
   /** Every request and answer with bodies (HAR, relative to the folder); the stand-in plays it back. Not in Clean room. */
-  network?: { file: string; entries: number; bodies: number; notSaved: number; refetched?: number };
+  network?: { file: string; entries: number; bodies: number; notSaved: number; refetched?: number; additionalEntries?: number };
 };
 
 // ── Hosts and trackers ──────────────────────────────────────────────────────

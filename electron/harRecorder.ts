@@ -26,7 +26,7 @@ const harHeaders = (h: P | undefined) => Object.entries(h ?? {}).flatMap(([name,
 const query = (url: string) => { try { return [...new URL(url).searchParams].map(([name, value]) => ({ name, value })); } catch { return []; } };
 
 export function harRecorder(cdp: Cdp, o: { maxTotal?: number } = {}) {
-  const recs: Rec[] = [], byId = new Map<string, Rec>(); const extra: P[] = []; const loadedByPage = new Set<string>();
+  const recs: Rec[] = [], byId = new Map<string, Rec>(); const loadedByPage = new Set<string>();
   let total = 0, planned = 0, skipped = 0; const maxTotal = o.maxTotal ?? 300 * 1024 * 1024;
   const entry = (r: Rec, res: P | undefined, body?: { text: string; encoding?: string; size: number }, note?: string): P => {
     const status = res?.status ?? 0;
@@ -44,8 +44,9 @@ export function harRecorder(cdp: Cdp, o: { maxTotal?: number } = {}) {
     onMessage(method: string, params: P) {
       if (method === 'Network.requestWillBeSent') {
         const url = String(params.request?.url ?? ''); if (!/^https?:/i.test(url)) return;
+        // Chromium reuses the request ID. Complete the prior hop in place so finish() emits it once.
         const prev = byId.get(params.requestId);
-        if (prev && params.redirectResponse) { prev.done = params.timestamp; extra.push(entry(prev, params.redirectResponse)); }
+        if (prev && params.redirectResponse) { prev.done = params.timestamp; prev.res = params.redirectResponse; }
         const r: Rec = { id: params.requestId, started: params.timestamp, wall: params.wallTime ?? Date.now() / 1000, method: params.request.method, url, reqHeaders: params.request.headers ?? {}, postData: params.request.postData, type: params.type ?? 'Other' };
         byId.set(params.requestId, r); recs.push(r);
       } else if (method === 'Network.responseReceived') {
@@ -66,7 +67,7 @@ export function harRecorder(cdp: Cdp, o: { maxTotal?: number } = {}) {
     pageLoaded(urls: string[]) { for (const u of urls) if (/^https?:/i.test(u)) loadedByPage.add(u.split('#')[0]); },
     /** The HAR, after every body read has finished. `refetch` downloads a file again through the capture's session. */
     async finish(creator: string, refetch?: (url: string) => Promise<{ status: number; statusText: string; headers: P; mime: string; body: Buffer } | undefined>): Promise<{ har: P; entries: number; bodies: number; notSaved: number; refetched: number }> {
-      const entries: P[] = [...extra]; let bodies = 0, notSaved = skipped, refetched = 0;
+      const entries: P[] = []; let bodies = 0, notSaved = skipped, refetched = 0;
       const have = new Set(recs.filter((r) => r.res || r.failed).map((r) => r.url));
       if (refetch) for (const url of [...loadedByPage].filter((u) => !have.has(u)).slice(0, 500)) {
         const got = await refetch(url).catch(() => undefined); if (!got) continue;

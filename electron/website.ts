@@ -596,7 +596,7 @@ export async function captureWebsite(opts: CaptureOptions, onProgress: (p: Captu
       });
       try { answers = answersFromHar(h.har as Parameters<typeof answersFromHar>[0], startUrl); } catch { /* the map is made without answers */ }
       writeFileSync(join(folder, 'network.har'), JSON.stringify(h.har));
-      networkFile = { file: 'network.har', entries: h.entries, bodies: h.bodies, notSaved: h.notSaved, refetched: h.refetched };
+      networkFile = { file: 'network.har', entries: h.entries, bodies: h.bodies, notSaved: h.notSaved, refetched: h.refetched, additionalEntries: h.har.log.entries.filter((e: { _refetched?: boolean }) => e._refetched).length };
     } catch { /* the rest of the capture is still useful */ }
     const cookies = (await ses.cookies.get({})).map((k) => ({
       name: k.name, domain: k.domain ?? '', path: k.path ?? '/', secure: !!k.secure, httpOnly: !!k.httpOnly,

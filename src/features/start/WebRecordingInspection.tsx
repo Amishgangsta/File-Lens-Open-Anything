@@ -13,6 +13,7 @@
 // See the LICENSE file.
 // ============================================================
 import { useEffect, useMemo, useState } from 'react';
+import { ViewInPlainSight } from './ViewInPlainSight';
 import { Card } from '../../components/Card';
 import type { Evidence, TargetRef } from '../../core/evidence';
 import { apiSurface, entryKind, filterEntries, maskHeader, maskUrl, readWebRecording, showBody, summariseRecording, type Header, type WebBody, type WebEntry, type WebRecording } from '../../core/netrec';
@@ -89,7 +90,8 @@ export function WebRecordingInspection({ target, file, onEvidence }: { target: T
     <Card className="p-5 text-xs text-slate-300">
       <h3 className="text-sm font-semibold text-slate-100">{rec.format}{rec.version ? ` · ${rec.version}` : ''}</h3>
       <p className="mt-1">{rec.creator ? `Made by ${rec.creator}` : 'Maker not recorded'}{rec.browser ? ` · browser ${rec.browser}` : ''} · {sum.requests} request{sum.requests === 1 ? '' : 's'} · {sum.hosts.length} host{sum.hosts.length === 1 ? '' : 's'} · {size(sum.bytes)} of responses{sum.from ? ` · ${when(sum.from)} to ${when(sum.to)}` : ''}</p>
-      <p className="text-slate-400">Read by File Lens itself: no recorded address is contacted. Passwords, tokens and cookies are hidden unless you choose to show them.</p>
+      <p className="text-slate-400">Read by File Lens itself: no recorded address is contacted. Common sensitive fields are masked by default. Review the recording before sharing.</p>
+      <ViewInPlainSight target={target} />
       {rec.notes.map((n) => <p key={n} className="text-amber-300">{n}</p>)}
       <div className="mt-3 flex flex-wrap items-center gap-1">{tabs.map(([k, l]) => <button key={k} className={tabBtn(tab === k)} onClick={() => setTab(k)}>{l}</button>)}
         <label className="ml-auto flex items-center gap-1 text-slate-400"><input type="checkbox" checked={secrets} onChange={(e) => setSecrets(e.target.checked)} /> Show secret values</label></div>

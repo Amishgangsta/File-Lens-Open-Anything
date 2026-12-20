@@ -108,7 +108,7 @@ export async function closeFirefox(): Promise<void> {
 
 /**
  * Attaches to the Firefox the person already has open (their VPN add-on switched on, their sign-ins), which must
- * have been started with its control switch: firefox --remote-debugging-port 9222 (File Lens's taskbar launcher does).
+ * have been started with its control switch: firefox --remote-debugging-port 9222 (File Lens can set up the person's Firefox launcher for this: firefoxLauncher.ts).
  */
 export async function useMyFirefox(port = FIREFOX_PORT): Promise<void> {
   if (ff?.connected) return;

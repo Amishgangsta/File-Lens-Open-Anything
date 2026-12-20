@@ -17,7 +17,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { afterAll, describe, expect, it } from 'vitest';
-import { buildStandinFolder, showStandins, startStandin, stopStandins } from './standin';
+import { request } from 'node:http';
+import { buildStandinFolder, isLocalHost, isLocalName, isLocalOrigin, showStandins, startStandin, stopStandins } from './standin';
 
 const dir = mkdtempSync(join(tmpdir(), 'fl-standin-'));
 const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
@@ -58,5 +59,23 @@ describe('stand-in server', () => {
   it('explains an old capture without network.har', async () => {
     const cap = join(dir, 'old-capture'); (await import('node:fs')).mkdirSync(cap); writeFileSync(join(cap, 'capture.json'), '{}');
     await expect(buildStandinFolder(cap)).rejects.toThrow(/before captures saved the network answers/);
+  });
+  it('only this computer may read the recording (other web sites and renamed addresses are refused)', async () => {
+    expect(isLocalHost('127.0.0.1:8080')).toBe(true); expect(isLocalHost('localhost')).toBe(true); expect(isLocalHost('[::1]:9')).toBe(true);
+    expect(isLocalHost('evil.example:8080')).toBe(false);
+    expect(isLocalOrigin('http://localhost:3000')).toBe(true); expect(isLocalOrigin('https://evil.example')).toBe(false);
+    const s = await startStandin(join(dir, 'standin'));
+    const local = await fetch(`${s.url}/api/orders/9`, { headers: { origin: 'http://localhost:3000' } });
+    expect(local.headers.get('access-control-allow-origin')).toBe('http://localhost:3000'); await local.text();
+    const site = await fetch(`${s.url}/api/orders/9`, { headers: { origin: 'https://evil.example' } });
+    expect(site.status).toBe(403); expect(site.headers.get('access-control-allow-origin')).toBeNull(); await site.text();
+    const script = await fetch(`${s.url}/api/orders/9`, { headers: { 'sec-fetch-site': 'cross-site' } }); expect(script.status).toBe(403); await script.text();
+    for (const ok of ['localhost.', '127.0.0.1.', '[::ffff:127.0.0.1]', '[0:0:0:0:0:0:0:1]', 'LOCALHOST', '::ffff:127.0.0.1']) expect(isLocalName(ok), ok).toBe(true);
+    for (const no of ['127.999.1.1', '127.0.0.1.evil.com', 'localhost.evil.com', '0.0.0.0', '::ffff:10.0.0.1', '']) expect(isLocalName(no), no).toBe(false);
+    expect(isLocalHost(undefined)).toBe(true); expect(isLocalHost('')).toBe(false);
+    const port = new URL(s.url).port;
+    const status = await new Promise<number>((ok, bad) => { const r = request({ host: '127.0.0.1', port, path: '/api/orders/9', headers: { host: `evil.example:${port}` } }, (res) => { res.resume(); ok(res.statusCode ?? 0); }); r.on('error', bad); r.end(); });
+    expect(status).toBe(403);
+    await stopStandins(s.id);
   });
 });

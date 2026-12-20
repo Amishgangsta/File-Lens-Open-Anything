@@ -34,10 +34,10 @@ See the LICENSE file.
 
 <p align="center">
   <img alt="Linux · Windows · macOS" src="https://img.shields.io/badge/Linux%20%C2%B7%20Windows%20%C2%B7%20macOS-desktop-2d81ff?style=flat-square">
-  <img alt="250 tools: CLI and MCP" src="https://img.shields.io/badge/tools-250%20%C2%B7%20CLI%20%2B%20MCP-f5a623?style=flat-square">
+  <img alt="250 MCP tools" src="https://img.shields.io/badge/tools-250%20MCP-f5a623?style=flat-square">
   <img alt="Runs on your computer" src="https://img.shields.io/badge/runs-on%20your%20computer-2ea043?style=flat-square">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2ea043?style=flat-square"></a>
-  <a href="https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest"><img alt="Download" src="https://img.shields.io/badge/download-v0.2.3-2d81ff?style=flat-square"></a>
+  <a href="https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest"><img alt="Download" src="https://img.shields.io/badge/download-releases-2d81ff?style=flat-square"></a>
 </p>
 
 <p align="center"><strong><a href="docs/USER-GUIDE.md">Getting Started Guide</a></strong> · <a href="#download-and-install">Download</a> · <a href="docs/MANUAL.md">Full Manual</a></p>
@@ -53,16 +53,19 @@ See the LICENSE file.
   <a href="#download-and-install">Download</a>
 </p>
 
-## What's New in 0.2.3
+## What's New in 0.2.4
 
-| Feature | What it does |
+| Feature | How to use it |
 |:--|:--|
-| **Resumable website scans** | **Skip pages already scanned** starts each new scan where earlier scans of the same site stopped, so every scan adds new pages instead of repeating earlier findings. |
-| **Application report** | Combines a saved website scan with HAR files, saved HTML pages, CSS files, screenshots, Chrome Recorder JSON and Playwright traces into one report of every screen, user step and back-end call. Typed text is recorded only as its length. |
-| **Stronger privacy in back-end maps** | Names, usernames, profile pictures and account details of the signed-in person are redacted, along with keys and email addresses. |
-| **Scans in your own Firefox** | Website scans run through your own Firefox, with its VPN add-on and sign-ins, with no page or depth limit. Requires a one-time [Firefox setup](#firefox-setup). |
-| **Text and Markdown in the Overview** | Text files display directly; Markdown reports are formatted. |
-| **Version in the window header** | The running version appears beside the File Lens name. |
+| **Joint Analysis** | Open **AI** and choose two different supported AI programs. Each answers independently and reviews the other’s answer. One drafts a joint report and the other reviews it. The report keeps unresolved objections. |
+| **View in PlainSight** | On Linux, this optional feature requires a separate PlainSight installation. PlainSight is not bundled with File Lens. Open a supported C++ source file or header, a .js file, a .json file or a .har recording. Select **View in PlainSight** to open the original file in a separate window. HAR requires a reader with HAR support, such as PlainSight 1.2. |
+| **Firefox setup** | On Linux, **Use my Firefox** can offer to set up your personal launcher after a connection failure. See [Firefox setup](#firefox-setup). |
+| **Website capture** | The summary reports browser requests and saved HAR entries separately. When the browser reports a redirect, the recorder attaches its response to the original request and avoids creating an empty duplicate. |
+| **Command line** | Browse guides and tool groups with `guide`, `guide-search`, `toolsets` and `toolset-enable`. New evidence, CLI and MCP version labels follow the application version. |
+| **Windows and local replay** | Screenshots open in a separate picture window. File Lens adds checks on links, new windows and which sites may access a local recording. |
+
+Joint Analysis requires two installed, signed-in AI programs. The extra API slot does not qualify. A complete run makes six AI requests and can consume both accounts’ allowances. Check what you share with providers before starting. The report and reviews are saved locally. Agreement does not guarantee correctness.
+
 
 <br>
 
@@ -110,7 +113,7 @@ See the LICENSE file.
     <td align="center">Mobile Layout Accuracy</td>
     <td align="center">Metroid main-program instructions rebuilt byte-for-byte</td>
     <td align="center">Game modules rebuilt byte-for-byte</td>
-    <td align="center">Tools accessible through both CLI and MCP interfaces</td>
+    <td align="center">Tools listed by MCP</td>
   </tr>
 </table>
 
@@ -118,7 +121,7 @@ See the LICENSE file.
 
 ---
 
-## Websites: The Most In-Depth Knowledge Base Currently Available
+## Website inspection
 
 File Lens extends beyond conventional website capture. It maps both front-end and back-end architectures based on all available code, network activity, API interactions, dependencies, and observable system behavior, and provides traceable evidence supporting each finding.
 
@@ -135,32 +138,29 @@ Select the desired depth of analysis, and File Lens catalogs all discoverable we
 
 Each row of the results table represents a distinct website section. It shows the number of pages, whether they share a design, whether sign-in is required, languages, external services, size, API calls, structural design validation, and the pages the full inspection will visit. Translations are grouped with the pages they translate rather than counted as new pages. A summary shows the total number of pages, the languages, and the time and disk space a full inspection of the selected rows will need. Select the rows you want and click **Scan these**. Surveys are saved and can be reopened at any time.
 
-### 2. Inspect Every Selected Page and Explore Every Usable Option
+### 2. Inspect selected pages
 
-File Lens records desktop and mobile screenshots, exact layout measurements, every network request and response, scripts, fonts, and cookies. On every selected page, File Lens activates each eligible interactive control (button, tab, switch, and menu) and documents the resulting application behavior. Sign-out, deletion, purchasing, and payment controls are excluded from automated interaction, and forms are never submitted. You can watch the entire process live.
+Choose how many pages and link levels to explore. The initial settings are eight pages and two levels. File Lens can capture desktop and mobile screenshots, layout measurements, requests, responses, scripts, fonts and cookies. It can exercise eligible controls on the page. Use an account and environment suitable for testing.
 
-**Choice of browser: Chrome or Firefox.** Scans run in File Lens's built-in Chrome engine, or in the person's own Firefox, with the VPN add-on and sign-ins already in it. **Use my Firefox** attaches to Firefox when it has been started with its control switch (`firefox --remote-debugging-port 9222`); File Lens opens its own tabs there, closes only those, and leaves Firefox open. Before a Firefox scan starts, File Lens displays the public address Firefox is using next to the computer's own and warns when they match (VPN off). Every page and file in a Firefox scan is fetched through Firefox, so the full scan travels through the VPN. Each scan runs in a private container that is emptied afterwards; alternatively, **Scan signed in** uses the existing sign-ins, and sign-in cookies and tokens are blanked in the saved files. A Firefox scan produces the same results as a Chrome scan (pictures, layout, presses, network.har, ASSEMBLY.md, BACKEND.md), and its folder name ends in "-firefox" so the two can be set side by side in **Compare versions**.
+The browser and HAR totals cover different records. The browser count tracks observed requests. The HAR lists saved HTTP transactions and may include extra downloads for resources the browser did not report. Some intermediate redirects may be missing from browser events. A retry can follow a redirect and return only the final response. Check server logs if you need to confirm every hop. Firefox limits response-body capture to 50 MiB per body and 300 MiB overall. Check the recording for missing responses.
+
+Use the built-in browser or connect to your own Firefox session. Firefox can use your existing add-ons and sign-ins.
 
 #### Firefox Setup
 
-**Use my Firefox** requires Firefox to start with its remote-control switch. Set this up once on Linux:
+Choose **Firefox** and **Use my Firefox**. If File Lens cannot connect and finds a supported Linux launcher, it offers to add `--remote-debugging-port 9222` to your personal launcher. This change persists. It lets programs on this computer control Firefox while the switch is active. You can cancel and use the built-in browser.
 
-```bash
-cp /usr/share/applications/firefox.desktop ~/.local/share/applications/
-sed -i 's|^Exec=firefox|Exec=firefox --remote-debugging-port 9222|' ~/.local/share/applications/firefox.desktop
-```
+After accepting, fully quit Firefox, reopen it from the menu, select **Use my Firefox** again and check the VPN address. To undo setup, remove the switch from the launcher shown in the prompt and restart Firefox.
 
-Then close and reopen Firefox. If Firefox is running without the switch, File Lens explains how to restart it. Firefox scans have not yet been tested on Windows or macOS.
+**Resume a scan.** Select **Skip pages already scanned** to reuse earlier scan history for that site. The number of new pages depends on what remains accessible.
 
-**Scans continue where earlier ones stopped.** With **Skip pages already scanned**, File Lens leaves out every page earlier scans of the same site already covered and starts from the pages they found but did not reach, so each new scan adds new pages instead of repeating earlier findings.
-
-**One application report from everything recorded.** The **Application report** (on the start screen) ties a saved website scan and files from other tools — HAR files from Chrome or Firefox, saved HTML pages, CSS files, screenshots, Chrome Recorder JSON and Playwright traces — into one report. Each page becomes a screen with its screenshot, headings, buttons, forms (with the request each form was sent as), style sheets and the classes it actually uses, the requests it loads and its back-end calls. Each recorded user step is listed with what it changed and, when the recording has times, the requests it set off. Typed text is never kept, only its length. Saved as REPORT.md and report.json.
+**Application report.** Combine a saved scan with HAR, HTML, CSS, screenshots, Chrome Recorder JSON or Playwright traces. File Lens connects steps, screens and requests when enough information is available. Check report notes for unreadable files, missing times and unmatched screenshots. Text changes appear as lengths, but individual keys, URLs and screenshots can still reveal private information. Review REPORT.md and report.json before sharing.
 
 ### 3. Map the Back End
 
 The **Back end** tab (also saved as BACKEND.md) documents the observable back-end architecture:
 
-- The site's own servers and every API call it made, grouped by type (tRPC, GraphQL, or REST), with the structure of each response and an example (personal information redacted)
+- Observed servers and API calls, with response structures and examples. Some common account and credential fields are masked. Review the examples before sharing.
 - The external services it uses for payments, sign-in, age verification, bot protection, storage, hosting, analytics, and monitoring
 - The **AI providers and models** named in its code, with their routes, costs, and whether each one is active
 - Its **plans, prices, and coin packs**, and the underlying technology stack
@@ -171,7 +171,7 @@ Every item identifies the file and the location where it was found. Code that ru
 
 ### 4. Front-End and Back-End Reconstruction
 
-The build brief includes the layout, the behavior of every control, and the back-end map. The selected AI development agent (Claude Code, Codex, Grok Build, Gemini CLI, OpenCode, or any OpenRouter model) is instructed to treat the original as the design. The development agent constructs a local back end with the same API calls, responses, prices, and AI model list, plus a single setting for connecting live AI service providers. The reconstructed application launches locally in your browser.
+The build brief includes the layout, observed control behavior, and the back-end map. The selected AI development agent (Claude Code, Codex, Grok Build, Gemini CLI, OpenCode, or any OpenRouter model) is instructed to treat the original as the design. The development agent constructs a local back end with the same API calls, responses, prices, and AI model list, plus a single setting for connecting live AI service providers. The reconstructed application launches locally in your browser.
 
 ### Website Case Study
 
@@ -400,7 +400,7 @@ An overview follows. Every area is described in detail in the [full capability l
 
 | Domain | Supported Inspection and Reconstruction |
 |:--|:--|
-| Websites | Complete site survey (4 levels, discoverable pages grouped by structural design), back-end map (API calls and responses, external services, AI providers, models and costs, and prices), every usable option explored, desktop and mobile browser capture in Chrome or Firefox (with a VPN add-on and optional signed-in scans), layout measurement, visible content, network requests, scripts, public source maps, cookies, trackers, security headers, and mixed-content findings |
+| Websites | Four survey levels, observed API calls and services, desktop and phone views, browser capture, back-end maps, saved reports and HAR inspection |
 | Windows PE | EXE/DLL structure, resources, manifests, imports/exports, sections, entropy, hardening, packer indicators, and Authenticode verification |
 | Linux ELF | Libraries, build ID, compiler indicators, PIE, NX, RELRO, canary, and FORTIFY |
 | Native code | **File Lens's integrated native analysis engine. No external program required:** function identification (symbols, exports, unwind tables, and calls), disassembly for x86, x86-64, ARM, ARM64, MIPS, PowerPC, and RISC-V, references, call trees, control-flow maps that follow switch tables, and **C-like pseudocode from File Lens's own decompiler** for x86 and x86-64 programs (if/else, loops, switch, calls with their arguments, strings; rapid full-program analysis); rizin and Ghidra optional (Ghidra also decompiles ARM and other processors) |
@@ -507,9 +507,11 @@ File Lens combines a visual desktop workbench with a command-line interface and 
 |:--|:--|
 | Desktop | Interactive inspection, build briefs, website capture, reconstruction verification, and game X-ray |
 | CLI | Repeatable analysis and machine-readable output |
-| MCP | 250 tools, including 10 Deep Lens forensic tools and 5 Game Enhancement tools; each is also available as a CLI command |
+| MCP | 250 tools listed by default, including 10 Deep Lens tools. Use CLI help and Deep Lens help for command-line availability. |
 | AI Agent Integration | File Lens provides independent AI agent selection for software analysis and reconstruction, supporting existing subscriptions and compatible API providers. File Lens imposes no spending limits; usage and expenditure are governed by user-configured limits and applicable provider subscription or billing arrangements. |
 | Evidence notebook | Stable evidence identifiers, target hashes, findings, and Markdown export |
+
+From the application directory, use `resources/agent/filelens-agent` on Linux. The AppImage contains that directory inside the image. Use `guide` to list topics, `guide start` for a walkthrough, `guide-search website` to find relevant guides and `toolsets` to list tool groups. `toolset-enable all --enabled false` previews the essentials-only list. Append `--serve` to start an MCP server with that selection for this session.
 
 An MCP-capable agent can be configured to call the available inspection tools. Claude Code, Codex, and Grok Build were tested on the development laptop; Gemini CLI and OpenCode follow their published command lines. Desktop-only functionality is not necessarily exposed through MCP.
 
@@ -551,10 +553,9 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 
 | Component | Current Documented State |
 |:--|:--|
-| File Lens desktop | Version 0.2.3, released December 20, 2026 |
-| Linux (AppImage and .deb) | Tested on two Linux computers, with independent checks by Claude, Codex and Grok |
-| Windows installer | Available; package contents verified; **not yet tested on Windows hardware**; unsigned |
-| macOS (Apple Silicon and Intel) | Available; built on GitHub's macOS machines; **not yet tested on a Mac**; unsigned |
+| File Lens desktop | 0.2.4 |
+| Linux x86-64 | AppImage and Debian builds. See the release notes for checks on each build. |
+| Windows and macOS | Check the release page for platform availability. This Linux review does not verify those builds. |
 | Deep Lens | Built into File Lens: Deep Lens tab, `filelens deep` command line, MCP tools, and 22 forensic plug-ins |
 | Game Enhancement | Built into File Lens: Games tab, start-menu entry, 5 CLI/MCP tools; rendering enhancements working; experimental native recompilation; broader remastering under development |
 | Commercial case study | Lock Witness publicly listed on Google Play |
@@ -566,17 +567,12 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 
 **New to File Lens? Start with the [Getting Started Guide](docs/USER-GUIDE.md).** It covers installation, configuring AI provider integration (Claude, Codex, Grok, Gemini, OpenCode, or OpenRouter), target selection, analysis, and software reconstruction.
 
-Get File Lens 0.2.3 from the **[Releases page](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest)**, or choose a file directly:
+Use the [Releases page](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases) and check the version beside each download. Features described above require 0.2.4. If a package is unavailable for your platform, build from the matching source or wait for a release for your system.
 
-| System | Download | Status |
-|---|---|---|
-| Linux (x86-64) | [FileLens-0.2.3-x86_64.AppImage](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/FileLens-0.2.3-x86_64.AppImage) | Tested. Run `chmod +x FileLens-0.2.3-x86_64.AppImage`, then start it; no installation is needed. |
-| Linux (Debian/Ubuntu) | [filelens_0.2.3_amd64.deb](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/filelens_0.2.3_amd64.deb) | `sudo apt install ./filelens_0.2.3_amd64.deb`; installs to `/opt/File Lens`. |
-| Windows 10/11 (64-bit) | [FileLens-Setup-0.2.3.exe](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/FileLens-Setup-0.2.3.exe) | **Not yet validated on physical Windows hardware.** Not code-signed yet, so SmartScreen will warn: *More info → Run anyway*. |
-| macOS, Apple Silicon | [FileLens-0.2.3-mac-arm64.zip](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/FileLens-0.2.3-mac-arm64.zip) | **Untested on a Mac.** Not signed: unzip, move to Applications, then run `xattr -cr "/Applications/File Lens.app"` once. |
-| macOS, Intel | [FileLens-0.2.3-mac-x64.zip](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/FileLens-0.2.3-mac-x64.zip) | **Untested on a Mac.** Same steps as above. |
+For Linux x86-64, download the package and the matching SHA256SUMS.txt to the same directory. Run `sha256sum --ignore-missing -c SHA256SUMS.txt` and confirm your filename shows OK before continuing.
 
-Use `SHA256SUMS.txt` on the Releases page to verify each download (`sha256sum -c SHA256SUMS.txt`).
+- AppImage — run `chmod +x FileLens-0.2.4-x86_64.AppImage`, then `./FileLens-0.2.4-x86_64.AppImage`.
+- Debian or Ubuntu — run `sudo apt install ./filelens_0.2.4_amd64.deb`.
 
 JADX and the Ghidra script are bundled. The command-line agent ships with every installation in `resources/agent/` and runs on File Lens's built-in Node.js, so a separate Node.js installation is not needed. Run `resources/agent/filelens-agent help` (Linux) or `resources\agent\filelens-agent.cmd help` (Windows); `... mcp` starts the MCP server. Optional helpers are installed separately and accessible through the system PATH: rizin (code view), Ghidra (C-like decompilation), ILSpy `ilspycmd` (.NET source), Java and Vineflower (Java source), and bubblewrap and strace (Linux sandbox).
 
@@ -589,9 +585,9 @@ Feedback and platform-specific compatibility reports are encouraged, especially 
 **Prerequisites:** Node.js 20.19+ or 22.12+, npm
 
 ```bash
-npm install
-npm run dist:linux     # release/File Lens-0.2.3.AppImage and filelens_0.2.3_amd64.deb
-npm run dist:win       # release/File Lens Setup 0.2.3.exe (works on Linux too)
+npm ci
+npm run dist:linux     # release/File Lens-0.2.4.AppImage and filelens_0.2.4_amd64.deb
+npm run dist:win       # release/File Lens Setup 0.2.4.exe (works on Linux too)
 ```
 
 JADX is downloaded automatically by the pre-build script if it is not already present in `vendor/jadx/`. `npm run electron:build` builds the app and the agent without packaging them.

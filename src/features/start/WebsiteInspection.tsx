@@ -171,9 +171,16 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
       {capture && (
         <div className="mt-4">
           <p className="text-xs text-slate-400">
-            {capture.skippedScanned ? `${capture.skippedScanned} pages skipped (already scanned) · ` : ''}{capture.engine === 'firefox' ? `Firefox${capture.signedIn ? ', signed in' : ''}${capture.publicIp ? ` (address ${capture.publicIp})` : ''} · ` : ''}{capture.pages.length} page{capture.pages.length === 1 ? '' : 's'} · {capture.requests.length} requests to {hosts.length} hosts ·{' '}
+            {capture.skippedScanned ? `${capture.skippedScanned} pages skipped (already scanned) · ` : ''}{capture.engine === 'firefox' ? `Firefox${capture.signedIn ? ', signed in' : ''}${capture.publicIp ? ` (address ${capture.publicIp})` : ''} · ` : ''}{capture.pages.length} page{capture.pages.length === 1 ? '' : 's'} · {capture.requests.length} browser requests to {hosts.length} {hosts.length === 1 ? 'host' : 'hosts'} ·{' '}
             {capture.scripts.length} scripts · {capture.cookies.length} cookies{capture.notVisited.length ? ` · ${capture.notVisited.length} more pages found but not visited (page limit)` : ''}
           </p>
+          {capture.network && <p className="text-xs text-slate-400">
+            HAR · {capture.network.entries} {capture.network.entries === 1 ? 'entry' : 'entries'} · {capture.network.bodies} saved response bodies
+             {!!capture.network.additionalEntries && <> · {capture.network.additionalEntries} extra {capture.network.additionalEntries === 1 ? 'entry' : 'entries'} for resources the browser missed</>}
+            {!!capture.network.refetched && <> · {capture.network.refetched} response bodies retrieved on retry</>}
+            {!!capture.network.notSaved && <> · {capture.network.notSaved} bodies unavailable</>}
+            {!capture.network.additionalEntries && capture.network.entries !== capture.requests.length && <> · The HAR lists saved HTTP transactions, including any extra downloads. The browser count tracks requests during inspection.</>}
+          </p>}
           <PlateTabs plate="case-inspect" active={tab} select={setTab} items={([...(capture.assembly ? ['assembly'] as const : []), ...(capture.backend ? ['backend'] as const : []), ...(['findings', 'pages', 'network', 'scripts'] as const), ...(capture.pages.some((p) => p.runtime) ? ['behaviour'] as const : []), ...(['cookies', 'compare', 'offline', 'ledger', 'build'] as const)]).map((t) => ({ id: t, label: t === 'backend' ? 'Back end' : t === 'compare' ? 'Compare' : t === 'offline' ? 'Run offline' : t === 'ledger' ? 'Rebuild checklist' : t === 'behaviour' ? 'While it ran' : t === 'assembly' ? 'How it\'s put together' : t === 'findings' ? `Findings (${findings.length})` : t === 'pages' ? `Pages (${capture.pages.length})` : t === 'network' ? `Network (${hosts.length} hosts)` : t === 'scripts' ? `Scripts (${capture.scripts.length})` : t === 'cookies' ? `Cookies (${capture.cookies.length})` : 'Build Brief' }))} />
 
           {tab === 'backend' && capture.backend && (

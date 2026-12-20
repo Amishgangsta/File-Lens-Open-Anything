@@ -37,7 +37,7 @@ See the LICENSE file.
   <img alt="250 tools: CLI and MCP" src="https://img.shields.io/badge/tools-250%20%C2%B7%20CLI%20%2B%20MCP-f5a623?style=flat-square">
   <img alt="Runs on your computer" src="https://img.shields.io/badge/runs-on%20your%20computer-2ea043?style=flat-square">
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-2ea043?style=flat-square"></a>
-  <a href="https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest"><img alt="Download" src="https://img.shields.io/badge/download-v0.2.1-2d81ff?style=flat-square"></a>
+  <a href="https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest"><img alt="Download" src="https://img.shields.io/badge/download-v0.2.2-2d81ff?style=flat-square"></a>
 </p>
 
 <p align="center"><strong><a href="docs/USER-GUIDE.md">Getting Started Guide</a></strong> · <a href="#download-and-install">Download</a> · <a href="docs/MANUAL.md">Full Manual</a></p>
@@ -64,6 +64,7 @@ See the LICENSE file.
   - every back-end call with the screens and steps that used it.
 
   Typed text is never kept, only its length. Saved as REPORT.md and report.json.
+- **More privacy in back-end maps.** Everything about the signed-in person — name, username, profile picture and account details — is now hidden, not only keys and email addresses.
 - **Version shown in the window**, beside the File Lens name.
 - **Website scans in your own Firefox, with your VPN**, with no page or depth limit, and an Overview that shows text files and formatted Markdown reports.
 - Getting Started Guide, Manual and Capabilities updated for all of the above.
@@ -544,7 +545,7 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 
 | Component | Current Documented State |
 |:--|:--|
-| File Lens desktop | Version 0.2.1 packaging documented |
+| File Lens desktop | Version 0.2.2 packaging documented |
 | Linux AppImage | Documented working inspection, code view, and Ghidra integration |
 | Windows installer | Available to download; contents verified; **not yet tested on physical Windows hardware**; unsigned |
 | macOS | Available to download (ZIP, Intel and Apple Silicon); built on Linux; **not yet tested on a Mac**; unsigned |
@@ -559,15 +560,15 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 
 **New to File Lens? Start with the [Getting Started Guide](docs/USER-GUIDE.md).** It covers installation, configuring AI provider integration (Claude, Codex, Grok, Gemini, OpenCode, or OpenRouter), target selection, analysis, and software reconstruction.
 
-Get File Lens 0.2.1 from the **[Releases page](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest)**, or choose a file directly:
+Get File Lens 0.2.2 from the **[Releases page](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest)**, or choose a file directly:
 
 | System | Download | Status |
 |---|---|---|
-| Linux (x86-64) | [FileLens-0.2.1-x86_64.AppImage](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/FileLens-0.2.1-x86_64.AppImage) | Tested. Run `chmod +x FileLens-0.2.1-x86_64.AppImage`, then start it; no installation is needed. |
-| Linux (Debian/Ubuntu) | [filelens_0.2.1_amd64.deb](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/filelens_0.2.1_amd64.deb) | `sudo apt install ./filelens_0.2.1_amd64.deb`; installs to `/opt/File Lens`. |
-| Windows 10/11 (64-bit) | [FileLens-Setup-0.2.1.exe](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/FileLens-Setup-0.2.1.exe) | **Not yet validated on physical Windows hardware.** Not code-signed yet, so SmartScreen will warn: *More info → Run anyway*. |
-| macOS, Apple Silicon | [FileLens-0.2.1-mac-arm64.zip](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/FileLens-0.2.1-mac-arm64.zip) | **Untested on a Mac.** Not signed: unzip, move to Applications, then run `xattr -cr "/Applications/File Lens.app"` once. |
-| macOS, Intel | [FileLens-0.2.1-mac-x64.zip](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/FileLens-0.2.1-mac-x64.zip) | **Untested on a Mac.** Same steps as above. |
+| Linux (x86-64) | [FileLens-0.2.2-x86_64.AppImage](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/FileLens-0.2.2-x86_64.AppImage) | Tested. Run `chmod +x FileLens-0.2.2-x86_64.AppImage`, then start it; no installation is needed. |
+| Linux (Debian/Ubuntu) | [filelens_0.2.2_amd64.deb](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/filelens_0.2.2_amd64.deb) | `sudo apt install ./filelens_0.2.2_amd64.deb`; installs to `/opt/File Lens`. |
+| Windows 10/11 (64-bit) | [FileLens-Setup-0.2.2.exe](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/FileLens-Setup-0.2.2.exe) | **Not yet validated on physical Windows hardware.** Not code-signed yet, so SmartScreen will warn: *More info → Run anyway*. |
+| macOS, Apple Silicon | [FileLens-0.2.2-mac-arm64.zip](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/FileLens-0.2.2-mac-arm64.zip) | **Untested on a Mac.** Not signed: unzip, move to Applications, then run `xattr -cr "/Applications/File Lens.app"` once. |
+| macOS, Intel | [FileLens-0.2.2-mac-x64.zip](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest/download/FileLens-0.2.2-mac-x64.zip) | **Untested on a Mac.** Same steps as above. |
 
 Use `SHA256SUMS.txt` on the Releases page to verify each download (`sha256sum -c SHA256SUMS.txt`).
 
@@ -583,8 +584,8 @@ Feedback and platform-specific compatibility reports are encouraged, especially 
 
 ```bash
 npm install
-npm run dist:linux     # release/File Lens-0.2.1.AppImage and filelens_0.2.1_amd64.deb
-npm run dist:win       # release/File Lens Setup 0.2.1.exe (works on Linux too)
+npm run dist:linux     # release/File Lens-0.2.2.AppImage and filelens_0.2.2_amd64.deb
+npm run dist:win       # release/File Lens Setup 0.2.2.exe (works on Linux too)
 ```
 
 JADX is downloaded automatically by the pre-build script if it is not already present in `vendor/jadx/`. `npm run electron:build` builds the app and the agent without packaging them.

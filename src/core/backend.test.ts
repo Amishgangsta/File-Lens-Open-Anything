@@ -80,5 +80,8 @@ describe('back-end map', () => {
   it('shapes and hides', () => {
     expect(jsonShape({ a: [1], b: { c: 'x' } })).toBe('{ a: number[], b: { c: string } }');
     expect(hidePrivate({ token: 'abc', name: 'Bo' })).toEqual({ token: '[hidden]', name: 'Bo' });
+    const signedIn = JSON.stringify(hidePrivate({ user: { name: 'someone', image: 'https://lh3.googleusercontent.com/a/x', createdAt: '2026' }, character: { name: 'Arabella' }, author: { displayName: 'pub', avatar: 'https://x.test/a.png' } }));
+    expect(signedIn).not.toMatch(/someone|googleusercontent|"pub"|a\.png/);
+    expect(signedIn).toContain('Arabella');
   });
 });

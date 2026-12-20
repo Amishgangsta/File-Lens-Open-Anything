@@ -53,22 +53,16 @@ See the LICENSE file.
   <a href="#download-and-install">Download</a>
 </p>
 
-## New in 0.2.3
+## What's New in 0.2.3
 
-- **Scans continue where earlier ones stopped.** With **Skip pages already scanned** ticked, a new scan of the same site leaves out every page earlier scans covered and starts from the pages they found but did not reach, so each scan adds new pages instead of repeating earlier findings.
-- **One application report from everything recorded.** The new **Application report** on the start screen ties a saved website scan together with HAR files from Chrome or Firefox, saved HTML pages, CSS files, screenshots, Chrome Recorder JSON and Playwright traces:
-  - every screen with its screenshot, headings, buttons and forms, each form matched to the request it sent;
-  - its style sheets, with the classes it actually uses;
-  - the requests it loads and its back-end calls, with external hosts marked;
-  - every recorded step with what it changed and, when the recording has times, the requests it set off;
-  - every back-end call with the screens and steps that used it.
-
-  Typed text is never kept, only its length. Saved as REPORT.md and report.json.
-- **More privacy in back-end maps.** Everything about the signed-in person — name, username, profile picture and account details — is now hidden, not only keys and email addresses.
-- **Version shown in the window**, beside the File Lens name.
-- **Website scans in your own Firefox, with your VPN and sign-ins**, with no page or depth limit. Firefox has to be started with its control switch, `--remote-debugging-port 9222`. Set it up once: on Linux, copy `/usr/share/applications/firefox.desktop` to `~/.local/share/applications/`, add `--remote-debugging-port 9222` after `firefox` on each `Exec=` line, then close and reopen Firefox. If Firefox was started without it, File Lens says so.
-- **The Overview shows text files**, with Markdown reports formatted.
-- Getting Started Guide, Manual and Capabilities updated for all of the above.
+| Feature | What it does |
+|:--|:--|
+| **Resumable website scans** | **Skip pages already scanned** starts each new scan where earlier scans of the same site stopped, so every scan adds new pages instead of repeating earlier findings. |
+| **Application report** | Combines a saved website scan with HAR files, saved HTML pages, CSS files, screenshots, Chrome Recorder JSON and Playwright traces into one report of every screen, user step and back-end call. Typed text is recorded only as its length. |
+| **Stronger privacy in back-end maps** | Names, usernames, profile pictures and account details of the signed-in person are redacted, along with keys and email addresses. |
+| **Scans in your own Firefox** | Website scans run through your own Firefox, with its VPN add-on and sign-ins, with no page or depth limit. Requires a one-time [Firefox setup](#firefox-setup). |
+| **Text and Markdown in the Overview** | Text files display directly; Markdown reports are formatted. |
+| **Version in the window header** | The running version appears beside the File Lens name. |
 
 <br>
 
@@ -146,6 +140,17 @@ Each row of the results table represents a distinct website section. It shows th
 File Lens records desktop and mobile screenshots, exact layout measurements, every network request and response, scripts, fonts, and cookies. On every selected page, File Lens activates each eligible interactive control (button, tab, switch, and menu) and documents the resulting application behavior. Sign-out, deletion, purchasing, and payment controls are excluded from automated interaction, and forms are never submitted. You can watch the entire process live.
 
 **Choice of browser: Chrome or Firefox.** Scans run in File Lens's built-in Chrome engine, or in the person's own Firefox, with the VPN add-on and sign-ins already in it. **Use my Firefox** attaches to Firefox when it has been started with its control switch (`firefox --remote-debugging-port 9222`); File Lens opens its own tabs there, closes only those, and leaves Firefox open. Before a Firefox scan starts, File Lens displays the public address Firefox is using next to the computer's own and warns when they match (VPN off). Every page and file in a Firefox scan is fetched through Firefox, so the full scan travels through the VPN. Each scan runs in a private container that is emptied afterwards; alternatively, **Scan signed in** uses the existing sign-ins, and sign-in cookies and tokens are blanked in the saved files. A Firefox scan produces the same results as a Chrome scan (pictures, layout, presses, network.har, ASSEMBLY.md, BACKEND.md), and its folder name ends in "-firefox" so the two can be set side by side in **Compare versions**.
+
+#### Firefox Setup
+
+**Use my Firefox** requires Firefox to start with its remote-control switch. Set this up once on Linux:
+
+```bash
+cp /usr/share/applications/firefox.desktop ~/.local/share/applications/
+sed -i 's|^Exec=firefox|Exec=firefox --remote-debugging-port 9222|' ~/.local/share/applications/firefox.desktop
+```
+
+Then close and reopen Firefox. If Firefox is running without the switch, File Lens explains how to restart it. Firefox scans have not yet been tested on Windows or macOS.
 
 **Scans continue where earlier ones stopped.** With **Skip pages already scanned**, File Lens leaves out every page earlier scans of the same site already covered and starts from the pages they found but did not reach, so each new scan adds new pages instead of repeating earlier findings.
 
@@ -546,10 +551,10 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 
 | Component | Current Documented State |
 |:--|:--|
-| File Lens desktop | Version 0.2.3 packaging documented |
-| Linux AppImage | Documented working inspection, code view, and Ghidra integration |
-| Windows installer | Available to download; contents verified; **not yet tested on physical Windows hardware**; unsigned |
-| macOS | Available to download (ZIP, Intel and Apple Silicon); built on Linux; **not yet tested on a Mac**; unsigned |
+| File Lens desktop | Version 0.2.3, released December 20, 2026 |
+| Linux (AppImage and .deb) | Tested on two Linux computers, with independent checks by Claude, Codex and Grok |
+| Windows installer | Available; package contents verified; **not yet tested on Windows hardware**; unsigned |
+| macOS (Apple Silicon and Intel) | Available; built on GitHub's macOS machines; **not yet tested on a Mac**; unsigned |
 | Deep Lens | Built into File Lens: Deep Lens tab, `filelens deep` command line, MCP tools, and 22 forensic plug-ins |
 | Game Enhancement | Built into File Lens: Games tab, start-menu entry, 5 CLI/MCP tools; rendering enhancements working; experimental native recompilation; broader remastering under development |
 | Commercial case study | Lock Witness publicly listed on Google Play |
@@ -581,7 +586,7 @@ Feedback and platform-specific compatibility reports are encouraged, especially 
 
 ## Build from Source
 
-**Prerequisites:** Node.js 20+, npm
+**Prerequisites:** Node.js 20.19+ or 22.12+, npm
 
 ```bash
 npm install

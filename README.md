@@ -582,6 +582,8 @@ Feedback and platform-specific compatibility reports are encouraged, especially 
 
 ## Build from Source
 
+Maintainers can follow the [public release checklist](docs/RELEASE-CHECKLIST.md) when preparing a new version.
+
 **Prerequisites:** Node.js 20.19+ or 22.12+, npm
 
 ```bash

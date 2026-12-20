@@ -46,6 +46,7 @@ import { compareWalkthroughs, desktopPictures, listDesktopApps, listWalkthroughs
 import type { Compression } from '../src/core/kernelImage';
 import { basename, join, dirname, isAbsolute, resolve, sep } from 'path';
 import { listSurveys, loadSurvey, runSurvey } from './survey';
+import { makeAppReport } from './appReport';
 import { fileURLToPath } from 'url';
 import { readSettings, writeSettings, assetKeyStatus, setAssetKey, assetKeys, setExtraKey, extraKey } from './settings.js';
 import { aiChoice, aiModels, aiModelSet, extraSlot, settingsSet } from '../agent/settingsStore';
@@ -53,7 +54,7 @@ import { harnessOf, harnessStatus, type AiChoice, type HarnessId } from '../agen
 import { aiAsk, askHistory } from '../agent/ai/ask';
 import { startBuild, type BuildRequest, type RunningBuild } from './builder.js';
 import { inspectPath, inspectUrl, normaliseUrl } from './targets.js';
-import { captureWebsite } from './website.js';
+import { captureWebsite, siteHistory } from './website.js';
 import { captureWebsiteFirefox, closeFirefox, firefoxAddress, firefoxAttached, firefoxOpen, firefoxPath, openFirefox, setupFirefox, useMyFirefox } from './firefoxCapture.js';
 import { compareFunctionSets } from '../src/core/fnCompare';
 import { RizinSession, openCodeSession, runGhidra, readDecompileCache, stopGhidra, type CodeSession } from './codeview.js';
@@ -672,6 +673,21 @@ ipcMain.handle('target:readFile', (_e, path: string) => {
 let websiteCaptureRunning = false;
 
 ipcMain.handle('website:captures', async () => { try { return { ok: true, result: listCaptures(join(app.getPath('userData'), 'website-captures')) }; } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) }; } });
+// Application report: a saved website scan and/or loose files (HAR, HTML, CSS, pictures, recordings) tied together.
+ipcMain.handle('appreport:pick', async () => {
+  const r = await dialog.showOpenDialog({ title: 'Files for the application report', properties: ['openFile', 'multiSelections'], filters: [
+    { name: 'Recordings, pages, styles, pictures', extensions: ['har', 'json', 'zip', 'html', 'htm', 'css', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'] }, { name: 'All files', extensions: ['*'] }] });
+  return r.canceled ? [] : r.filePaths;
+});
+ipcMain.handle('appreport:build', async (_e, captureFolder: string | null, files: string[]) => {
+  try {
+    if (captureFolder && !isSavedCapture(String(captureFolder))) return { ok: false, error: 'Not a saved website scan.' };
+    const list = Array.isArray(files) ? files.map(String).filter((f) => isAbsolute(f)) : [];
+    if (!captureFolder && !list.length) return { ok: false, error: 'Choose a saved scan or add some files first.' };
+    return { ok: true, result: await makeAppReport(join(app.getPath('userData'), 'app-reports'), captureFolder ? resolve(String(captureFolder)) : null, list) };
+  } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) }; }
+});
+ipcMain.handle('appreport:show', async (_e, folder: string) => { const root = join(app.getPath('userData'), 'app-reports'); if (resolve(String(folder)).startsWith(root + sep)) void shell.openPath(resolve(String(folder))); });
 ipcMain.handle('website:compare', async (_e, a: string, b: string, tolerance?: number) => {
   try {
     const root = join(app.getPath('userData'), 'website-captures'); const inRoot = (f: string) => resolve(f).startsWith(root + sep) && existsSync(join(resolve(f), 'capture.json'));
@@ -749,13 +765,14 @@ ipcMain.handle('survey:load', async (_e, folder: string) => {
 const firefoxProfile = () => join(app.getPath('userData'), 'firefox-profile');
 const ffResult = async <T,>(f: () => Promise<T> | T) => { try { return { ok: true, result: await f() }; } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) }; } };
 ipcMain.handle('firefox:status', () => ffResult(() => ({ installed: !!firefoxPath(), open: firefoxOpen(), mine: firefoxAttached(), profile: firefoxProfile() })));
+ipcMain.handle('website:history', (_e, url: string) => ffResult(() => { const h = siteHistory(join(app.getPath('userData'), 'website-captures'), new URL(normaliseUrl(String(url ?? ''))).hostname); return { scans: h.scans, done: h.done.length, next: h.next.length }; }));
 ipcMain.handle('firefox:mine', () => ffResult(async () => { await useMyFirefox(); return { open: firefoxOpen() }; }));
 ipcMain.handle('firefox:open', () => ffResult(async () => { await openFirefox(firefoxProfile()); return { open: firefoxOpen() }; }));
 ipcMain.handle('firefox:setup', () => ffResult(() => { setupFirefox(firefoxProfile()); return { started: true }; }));
 ipcMain.handle('firefox:address', () => ffResult(() => firefoxAddress()));
 ipcMain.handle('firefox:close', () => ffResult(async () => { await closeFirefox(); return { open: false }; }));
 app.on('before-quit', () => { void closeFirefox(); });
-ipcMain.handle('website:capture', async (e, url: string, maxPages: number, maxDepth: number, urls?: string[], engine?: string, signedIn?: boolean) => {
+ipcMain.handle('website:capture', async (e, url: string, maxPages: number, maxDepth: number, urls?: string[], engine?: string, signedIn?: boolean, skipScanned?: boolean) => {
   if (websiteCaptureRunning) return { ok: false, error: 'A website inspection is already running.' };
   websiteCaptureRunning = true;
   const sender = e.sender;
@@ -768,6 +785,7 @@ ipcMain.handle('website:capture', async (e, url: string, maxPages: number, maxDe
       outRoot: join(app.getPath('userData'), 'website-captures'),
       clean: readMode() === 'clean',
       signedIn: engine === 'firefox' && signedIn === true,
+      skipScanned: skipScanned === true,
       urls: Array.isArray(urls) ? urls.filter((u) => typeof u === 'string' && /^https?:\/\//.test(u)) : undefined,
     }, (p) => { if (!sender.isDestroyed()) sender.send('website:progress', p); }, (f) => { if (!sender.isDestroyed()) sender.send('website:frame', f); });
     return { ok: true, result: capture };

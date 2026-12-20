@@ -167,6 +167,8 @@ const FEATURES: { group: PlateGroup; label: string; plate?: string; tab?: string
   { group: 'case', label: 'Code view (rizin, Ghidra)', plate: 'case-code', needs: 'a Windows or Linux program' },
   { group: 'case', label: 'Website (pages, network, scripts, cookies)', plate: 'case-inspect', needs: 'a website address' },
   { group: 'case', label: 'Website scan in your own Firefox (your VPN, optional sign-in)', plate: 'case-inspect', needs: 'a website address' },
+  { group: 'case', label: 'Continue earlier website scans (skip pages already scanned)', plate: 'case-inspect', needs: 'a website address' },
+  { group: 'intake', label: 'Application report (HAR, HTML, CSS, screenshots and recorded steps tied together)', plate: 'app-report', needs: 'a saved website scan and/or HAR, HTML, CSS, pictures, Chrome Recorder JSON or a Playwright trace' },
   { group: 'case', label: 'Office macros, Excel 4, DDE, embedded objects', plate: 'case-inspect', needs: 'an Office document' },
   { group: 'case', label: 'PDF scripts, actions, attachments', plate: 'case-inspect', needs: 'a PDF' },
   { group: 'case', label: 'Windows shortcut', plate: 'case-inspect', needs: 'a .lnk file' },

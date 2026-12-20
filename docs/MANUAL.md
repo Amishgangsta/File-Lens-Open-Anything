@@ -66,6 +66,7 @@ For a text file, the Overview also shows its **Contents** (the first 2 MB). Mark
 1. Type the address and press **Inspect website**.
 2. Choose how many **Pages** and how deep (**Link depth**) to go, then **Run full inspection**.
    - **No limit**: any number of pages and any link depth. File Lens shows an estimate beside them (roughly a minute a page).
+   - **Skip pages already scanned** (shown once a site has been scanned): leaves out every page earlier scans of the site already did (Chrome or Firefox), starts from the pages they found but did not reach, and tries failed pages again. The count of pages done and still to do is shown beside it.
    - **Browser**: **Chrome (built in)** or **Firefox (your VPN)**. Firefox scans use your own Firefox, with its VPN add-on and sign-ins.
      Firefox must be started with its control switch: `firefox --remote-debugging-port 9222` (add it to the Firefox launcher once).
      Each scan: **1. Use my Firefox**, then **2. Check VPN address**. File Lens shows the address Firefox uses beside the computer's own and
@@ -83,6 +84,22 @@ For a text file, the Overview also shows its **Contents** (the first 2 MB). Mark
    - **Build Brief** — everything a builder needs to copy the site (see section 5).
 
 What File Lens measures on every page, at desktop (1366 px) and phone (390 px) width: every box's place and style, every line of text as drawn (words, line breaks, font, size, weight, colour), a full-length screenshot (also cut into sections), a plain screenshot with pictures hidden, rows that move by themselves (carousels: how far, how often, where they stop), the web fonts used, and how things animate.
+
+### Application report
+
+On the start screen, open **Application report** (Intake, 03).
+
+1. Pick a **Saved scan**, click **Add files…**, or both. Files can be HAR files (from Chrome, Firefox or other tools), saved HTML pages, CSS files, screenshots (PNG, JPEG, WebP, GIF, BMP), Chrome Recorder JSON and Playwright traces (.zip).
+2. Click **Build report**. A large HAR can take a minute.
+3. The tabs:
+   - **Screens** — each page with its screenshot, headings, buttons, forms (and the request each was sent as), style sheets, how many of its classes are styled, what it loads and its back-end calls.
+   - **What the user did** — every recorded step with what it changed. When the recording has times, the requests each step set off.
+   - **Back-end calls** — every call, how often, and which screens and steps used it.
+   - **Hosts** — every host, with external ones marked.
+   - **Report text** — the report as saved.
+4. **Open report folder** shows REPORT.md and report.json.
+
+How files are tied together: HTML by its saved address (Chrome's "saved from" note, canonical link or og:url); style sheets by the HTML that links them, or by shared classes; screenshots by address, page number in the name (page-03-…) or the time in the name ("Screenshot from 2026-12-18 10-04-33.png"); requests by the page the recording names, or the last page load before them. Typed text is never kept, only its length. Anything that could not be tied is listed at the top of the report.
 
 ## AI: tearing down and building
 

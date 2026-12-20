@@ -23,7 +23,8 @@
  */
 import { BrowserWindow, nativeImage, session, type WebContents } from 'electron';
 import { createHash } from 'crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'fs';
+import { pageKey, scanHistory, type PastCapture, type ScanHistory } from '../src/core/scanHistory';
 import { dirname, join } from 'path';
 import { cleanSourcePath } from '../src/core/sourcemap';
 import { harRecorder } from './harRecorder';
@@ -41,7 +42,34 @@ import {
 /** clean: Clean room — the site's scripts are not downloaded or read (no script contents, secrets scan or source maps). */
 /** urls: visit exactly these pages (from a survey) instead of following links. */
 /** signedIn (Firefox only): scan in Firefox's own window, with what the person is signed in to (sign-in codes blanked in saved files). */
-export type CaptureOptions = { url: string; maxPages: number; maxDepth: number; outRoot: string; clean?: boolean; urls?: string[]; signedIn?: boolean };
+/** skipScanned: leave out pages earlier captures of the site already scanned, and start from the ones they found but did not get to. */
+export type CaptureOptions = { url: string; maxPages: number; maxDepth: number; outRoot: string; clean?: boolean; urls?: string[]; signedIn?: boolean; skipScanned?: boolean };
+
+/** What earlier captures of one site (saved in outRoot) already scanned and still have to do. */
+export function siteHistory(outRoot: string, host: string): ScanHistory {
+  const caps: PastCapture[] = [];
+  let names: string[] = []; try { names = readdirSync(outRoot); } catch { /* no captures yet */ }
+  for (const n of names) {
+    if (!n.startsWith(`${host}-`)) continue;
+    try { caps.push(JSON.parse(readFileSync(join(outRoot, n, 'capture.json'), 'utf8')) as PastCapture); } catch { /* unfinished or unreadable */ }
+  }
+  return scanHistory(caps, host);
+}
+
+/** Applies the site's history to a new scan's queue. Returns the pages to leave out when following links, and how many were left out. */
+export function applyHistory(opts: CaptureOptions, startUrl: string, startHost: string, queue: Array<{ url: string; depth: number }>, seen: Set<string>): { done: Set<string>; skipped: number } {
+  const done = new Set<string>();
+  if (!opts.skipScanned) return { done, skipped: 0 };
+  const h = siteHistory(opts.outRoot, startHost);
+  for (const u of h.done) { done.add(pageKey(u)); seen.add(u); }
+  const before = queue.length;
+  const keep = queue.filter((q) => !done.has(pageKey(q.url)));
+  if (!opts.urls?.length && keep.length === 0) keep.push(...h.next.map((u) => ({ url: u, depth: Math.min(1, opts.maxDepth) })));
+  for (const q of keep) seen.add(q.url);
+  queue.splice(0, queue.length, ...keep);
+  if (!queue.length) throw new Error(`Every page found so far on ${startHost} has already been scanned (${h.done.length} pages in ${h.scans} scans). Untick "Skip pages already scanned" to scan them again.`);
+  return { done, skipped: opts.urls?.length ? before - keep.length : h.done.length };
+}
 export type CaptureProgress = { stage: string; page?: string; done: number; total: number };
 /** A picture of the page as the hidden browser draws it, for watching the inspection live. */
 export type CaptureFrame = { page: string; view: 'desktop' | 'phone'; data: string };
@@ -265,6 +293,7 @@ export async function captureWebsite(opts: CaptureOptions, onProgress: (p: Captu
   if (listed) { opts = { ...opts, maxPages: listed.length }; }
   const queue: Array<{ url: string; depth: number }> = listed ? listed.map((u) => ({ url: u, depth: opts.maxDepth })) : [{ url: startUrl, depth: 0 }];
   const seen = new Set<string>(listed ?? [startUrl]);
+  const history = applyHistory(opts, startUrl, startHost, queue, seen);
 
   async function shoot(view: 'desktop' | 'phone', index: number, scrollHeight: number, watchedRows?: MovingRow[] | null): Promise<CapturedPage['screenshots'][number]> {
     const size = view === 'desktop' ? DESKTOP : PHONE;
@@ -490,7 +519,7 @@ export async function captureWebsite(opts: CaptureOptions, onProgress: (p: Captu
         if (depth < opts.maxDepth) {
           for (const l of [...page.navLinks, ...page.links]) {
             const next = crawlableLink(l.href, page.url, startHost);
-            if (next && !seen.has(next)) { seen.add(next); queue.push({ url: next, depth: depth + 1 }); }
+            if (next && !seen.has(next) && !history.done.has(pageKey(next))) { seen.add(next); queue.push({ url: next, depth: depth + 1 }); }
           }
         }
       } catch (err) {
@@ -575,7 +604,7 @@ export async function captureWebsite(opts: CaptureOptions, onProgress: (p: Captu
     }));
 
     const capture: WebsiteCapture = {
-      engine: 'chrome', startUrl, startedAt, finishedAt: new Date().toISOString(), options: { maxPages: opts.maxPages, maxDepth: opts.maxDepth },
+      engine: 'chrome', skippedScanned: history.skipped || undefined, startUrl, startedAt, finishedAt: new Date().toISOString(), options: { maxPages: opts.maxPages, maxDepth: opts.maxDepth },
       pages, requests: requests.map(({ url, method, type, status, mimeType, bytes, failed, pageUrl }) => ({ url, method, type, status, mimeType, bytes, failed, pageUrl })),
       scripts: [...scripts.values()], cookies, folder, notVisited: queue.map((q) => q.url).slice(0, 200), fonts, network: networkFile,
     };

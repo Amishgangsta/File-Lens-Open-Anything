@@ -24,11 +24,18 @@ Visits pages in an off-screen, sandboxed browser with a temporary session: deskt
 layout measurements, structure, every network request, scripts scanned for secrets, public source maps, cookies,
 trackers, security headers, mixed content and insecure forms.
 - **No page or depth limit**: scans as many pages and links deep as chosen, with a time estimate shown.
+- **Continues earlier scans**: pages already scanned are skipped; a new scan starts from pages earlier scans found but
+  did not reach, so repeated scans add new pages instead of repeating findings.
 - **Chrome or Firefox**: the built-in Chrome engine, or the person's own Firefox (attached over WebDriver BiDi when
   started with `--remote-debugging-port 9222`), with its VPN add-on and sign-ins. The public address is checked against
   the computer's own before the scan (red warning when the VPN is off); every page and file is fetched through Firefox.
   File Lens closes only its own tabs. Private container per scan, or **Scan signed in** with sign-in cookies and tokens
   blanked in the saved files. A separate Firefox profile can be used instead.
+- **Application report**: a saved scan and/or HAR, HTML, CSS, screenshots, Chrome Recorder JSON and Playwright traces
+  tied into one report: each screen with its screenshot, HTML (headings, buttons, forms matched to the requests that sent
+  them), style sheets (linked or sharing classes, with used and unused styled classes), requests and back-end calls; each
+  recorded step with what it changed and, when timed, the requests it set off; every back-end call with the screens and
+  steps that used it; external hosts marked. Typed text is kept only as its length. Saved as REPORT.md and report.json.
 - **While it ran**: every script and source map saved; event listeners, code actually used (coverage) and tools a
   page offers AI agents (WebMCP; recorded, never called).
 - **Compare**: two captures (two times, or a test copy and the live site) page by page, request by request, and every

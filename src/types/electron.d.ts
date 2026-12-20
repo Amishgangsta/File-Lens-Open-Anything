@@ -127,11 +127,12 @@ interface ElectronApi {
   targetReadFile: (path: string) => Promise<ElectronApkFile | null>;
   targetReadRange: (path: string, start: number, length: number) => Promise<{ size: number; bytes: Uint8Array } | null>;
   pathForFile: (file: File) => string | null;
-  websiteCapture: (url: string, maxPages: number, maxDepth: number, urls?: string[], engine?: 'chrome' | 'firefox', signedIn?: boolean) => Promise<IpcResult<import('../core/website').WebsiteCapture>>;
+  websiteCapture: (url: string, maxPages: number, maxDepth: number, urls?: string[], engine?: 'chrome' | 'firefox', signedIn?: boolean, skipScanned?: boolean) => Promise<IpcResult<import('../core/website').WebsiteCapture>>;
   surveyRun: (url: string, level: number) => Promise<IpcResult<import('../core/survey').Survey>>;
   surveyList: () => Promise<IpcResult<Array<{ folder: string; startUrl: string; level: 1 | 2 | 3 | 4; at: string; totalPages: number }>>>;
   surveyLoad: (folder: string) => Promise<IpcResult<import('../core/survey').Survey>>;
   onSurveyProgress: (cb: (p: { stage: string; done: number; total: number }) => void) => () => void;
+  websiteHistory: (url: string) => Promise<IpcResult<{ scans: number; done: number; next: number }>>;
   firefoxStatus: () => Promise<IpcResult<{ installed: boolean; open: boolean; mine: boolean; profile: string }>>;
   firefoxMine: () => Promise<IpcResult<{ open: boolean }>>;
   firefoxOpen: () => Promise<IpcResult<{ open: boolean }>>;
@@ -139,6 +140,9 @@ interface ElectronApi {
   firefoxAddress: () => Promise<IpcResult<{ firefox: string; direct?: string }>>;
   firefoxClose: () => Promise<IpcResult<{ open: boolean }>>;
   websiteCaptures: () => Promise<IpcResult<Array<{ name: string; startUrl: string; startedAt: string; pages: number; folder: string }>>>;
+  appReportPick: () => Promise<string[]>;
+  appReportBuild: (captureFolder: string | null, files: string[]) => Promise<IpcResult<{ report: import('../core/appReport').AppReport; folder: string; markdown: string; previews: Record<string, string> }>>;
+  appReportShow: (folder: string) => Promise<void>;
   websiteCompare: (a: string, b: string, tolerance?: number) => Promise<IpcResult<import('../core/captureCompare').CaptureCompare & { folder: string; notes: string[]; screenshots: Array<{ page: string; view: string; kind: string; report: import('../core/pictureCompare').PictureCompare; diffFile: string }>; pictures: Array<{ page: string; view: string; kind: string; dataUrl: string }> }>>;
   ledgerForCapture: (folder: string) => Promise<IpcResult<ReturnType<typeof import('../../agent/ledger').ledgerShow> | null>>;
   ledgerBuild: (folder: string) => Promise<IpcResult<ReturnType<typeof import('../../agent/ledger').ledgerShow>>>;

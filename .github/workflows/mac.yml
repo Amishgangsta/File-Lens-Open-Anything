@@ -25,9 +25,7 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      - name: Tests (some need Linux-only files and tools; the full suite runs on Linux before each release)
-        run: npm test
-        continue-on-error: true
+      - run: npm test
       - name: Build the app and the agent, then package
         run: npm run dist:mac
         env:

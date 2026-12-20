@@ -88,6 +88,12 @@ const PAYMENT_NAMES: Record<string, string> = { stripe: 'Stripe', chargebee: 'Ch
 const AI_WORDS = /\b(gpt-?[\w.]*|o[134](-mini)?|claude[\w.-]*|gemini[\w.-]*|imagen|veo[\w.-]*|llama[\w.-]*|mistral[\w.-]*|mixtral|qwen[\w.-]*|deepseek[\w.-]*|grok[\w.-]*|flux[\w.-]*|sdxl|stable[- ]?diffusion|wan[- ]?\d[\w.-]*|seedream[\w.-]*|seedance[\w.-]*|kling[\w.-]*|minimax[\w.-]*|hailuo|sora|runway|luma|pika|hunyuan[\w.-]*|ltx[\w.-]*|z-image[\w.-]*|ideogram|recraft|dall-?e[\w.-]*|whisper|elevenlabs|bytedance|alibaba|wavespeed|replicate|fal-ai|together|openrouter|fireworks|groq|deepinfra|novita|runpod|openai|anthropic|xai|dashscope|mulerouter|self-hosted|comfyui|lora)\b/i;
 const MODEL_KEYS = /^(providerModelPath|modelPath|model|modelId|modelName|baseModel|engine|route|costMultiplier|coinCost|creditCost|credits|checkpoint|usesLoras)$/;
 const PRICE_KEYS = /^(monthly|yearly|annual|annually|weekly|quarterly|price|prices|amount|unitAmount|unit_amount|priceMonthly|priceYearly|monthlyPrice|yearlyPrice|annualPrice|perMonth|originalMonthly|originalPrice|yearlyMonthlyRate|salePrice|trialPrice)$/i;
+/** Objects that describe the signed-in person. */
+const PERSON_KEY = /^(user|me|viewer|account|currentUser|current_user|profile|owner|customer)$/i;
+/** Fields that name a person wherever they appear. */
+const PERSONAL_NAME = /^(username|user_name|userName|nickname|fullName|full_name|firstName|first_name|lastName|last_name|displayName|avatar|avatarUrl|avatar_url|picture|photoUrl|photo_url)$/i;
+/** Profile pictures from sign-in providers. */
+const PICTURE_URL = /googleusercontent\.com|gravatar\.com|graph\.facebook\.com|pbs\.twimg\.com\/profile|avatars\.githubusercontent|cdn\.discordapp\.com\/avatars/i;
 const SECRET_KEY = /token|secret|password|passwd|email|session|cookie|auth|apikey|api_key|phone|card|iban|ssn|address|^ip$|signature/i;
 
 // ── Small helpers ───────────────────────────────────────────────────────────
@@ -129,11 +135,13 @@ export function jsonShape(v: unknown, depth = 0): string {
   return typeof v;
 }
 /** The value with anything personal or secret hidden (tokens, emails, sessions, keys). */
-export function hidePrivate(v: unknown, key = ''): unknown {
+export function hidePrivate(v: unknown, key = '', personal = false): unknown {
   if (SECRET_KEY.test(key)) return v === null || v === undefined ? v : '[hidden]';
-  if (typeof v === 'string') return /^eyJ[\w-]+\.[\w-]+/.test(v) || /^[\w.+-]+@[\w-]+\.[\w.]+$/.test(v) ? '[hidden]' : v.length > 160 ? `${v.slice(0, 160)}…` : v;
-  if (Array.isArray(v)) return v.slice(0, 3).map((x) => hidePrivate(x));
-  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, hidePrivate(x, k)]));
+  // Everything about the signed-in person (their name, picture, ids) is hidden, not only secrets.
+  const mine = personal || PERSON_KEY.test(key);
+  if (typeof v === 'string') return mine || PERSONAL_NAME.test(key) || PICTURE_URL.test(v) || /^eyJ[\w-]+\.[\w-]+/.test(v) || /^[\w.+-]+@[\w-]+\.[\w.]+$/.test(v) ? '[hidden]' : v.length > 160 ? `${v.slice(0, 160)}…` : v;
+  if (Array.isArray(v)) return v.slice(0, 3).map((x) => hidePrivate(x, '', mine));
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, hidePrivate(x, k, mine)]));
   return v;
 }
 const clip = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);

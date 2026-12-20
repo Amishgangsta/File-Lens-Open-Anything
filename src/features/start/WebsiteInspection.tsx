@@ -51,6 +51,10 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
   const [addr, setAddr] = useState<{ firefox: string; direct?: string } | null>(null);
   const [ffBusy, setFfBusy] = useState<string | null>(null);
   const [signedIn, setSignedIn] = useState(false);
+  // Skip pages earlier scans of this site already did, and start from the ones they found but did not reach.
+  const [skipScanned, setSkipScanned] = useState(true);
+  const [history, setHistory] = useState<{ scans: number; done: number; next: number } | null>(null);
+  useEffect(() => { void window.electron?.websiteHistory(target.path ?? target.name).then((r) => setHistory(r.ok ? r.result : null)); }, [target.path, target.name, running]);
   const ffCall = async <T,>(label: string, f: () => Promise<{ ok: true; result: T } | { ok: false; error: string }>): Promise<T | undefined> => {
     setFfBusy(label); setError(null);
     try { const r = await f(); if (!r.ok) { setError(r.error); return undefined; } return r.result; } finally {
@@ -85,7 +89,7 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
   async function run(urls?: string[]) {
     setRunning(true); setError(null); setCapture(null); setFrame(null); setStage(null); setVisited([]); setStartedAt(Date.now());
     if (engine === 'firefox' && !addr) { setError('Firefox: click "Use my Firefox", then "Check VPN address" before scanning.'); setRunning(false); return; }
-    const r = await api!.websiteCapture(target.path ?? target.name, maxPages, maxDepth, urls, engine, engine === 'firefox' && signedIn);
+    const r = await api!.websiteCapture(target.path ?? target.name, maxPages, maxDepth, urls, engine, engine === 'firefox' && signedIn, skipScanned && !!history?.scans);
     setRunning(false); setProgress(null);
     if (!r.ok) { setError(r.error); return; }
     setCapture(r.result);
@@ -133,6 +137,8 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
         <label>Pages<input type="number" min={1} value={maxPages} disabled={running} onChange={(e) => setMaxPages(Number(e.target.value))} className="ml-2 w-16 rounded border border-slate-600 bg-slate-900 px-2 py-1" /></label>
         <label>Link depth<input type="number" min={0} value={maxDepth} disabled={running} onChange={(e) => setMaxDepth(Number(e.target.value))} className="ml-2 w-14 rounded border border-slate-600 bg-slate-900 px-2 py-1" /></label>
         <span className="text-slate-500">about {maxPages < 60 ? `${maxPages} min` : `${Math.round(maxPages / 6) / 10} hours`} (roughly a minute a page)</span>
+        {!!history?.scans && <label className="flex items-center gap-1"><input type="checkbox" checked={skipScanned} disabled={running} onChange={(e) => setSkipScanned(e.target.checked)} />
+          Skip pages already scanned <span className="text-slate-500">({history.done} done in {history.scans} scan{history.scans === 1 ? '' : 's'}, {history.next} found but not yet scanned)</span></label>}
         <button className={primary} onClick={() => void run()} disabled={running || (engine === 'firefox' && !addr)}>{running ? 'Inspecting…' : capture ? 'Inspect again' : 'Run full inspection'}</button>
         {capture && <button className={btn} onClick={() => window.electron?.builderOpenFolder(capture.folder)}>Open capture folder</button>}
       </div>
@@ -165,7 +171,7 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
       {capture && (
         <div className="mt-4">
           <p className="text-xs text-slate-400">
-            {capture.engine === 'firefox' ? `Firefox${capture.signedIn ? ', signed in' : ''}${capture.publicIp ? ` (address ${capture.publicIp})` : ''} · ` : ''}{capture.pages.length} page{capture.pages.length === 1 ? '' : 's'} · {capture.requests.length} requests to {hosts.length} hosts ·{' '}
+            {capture.skippedScanned ? `${capture.skippedScanned} pages skipped (already scanned) · ` : ''}{capture.engine === 'firefox' ? `Firefox${capture.signedIn ? ', signed in' : ''}${capture.publicIp ? ` (address ${capture.publicIp})` : ''} · ` : ''}{capture.pages.length} page{capture.pages.length === 1 ? '' : 's'} · {capture.requests.length} requests to {hosts.length} hosts ·{' '}
             {capture.scripts.length} scripts · {capture.cookies.length} cookies{capture.notVisited.length ? ` · ${capture.notVisited.length} more pages found but not visited (page limit)` : ''}
           </p>
           <PlateTabs plate="case-inspect" active={tab} select={setTab} items={([...(capture.assembly ? ['assembly'] as const : []), ...(capture.backend ? ['backend'] as const : []), ...(['findings', 'pages', 'network', 'scripts'] as const), ...(capture.pages.some((p) => p.runtime) ? ['behaviour'] as const : []), ...(['cookies', 'compare', 'offline', 'ledger', 'build'] as const)]).map((t) => ({ id: t, label: t === 'backend' ? 'Back end' : t === 'compare' ? 'Compare' : t === 'offline' ? 'Run offline' : t === 'ledger' ? 'Rebuild checklist' : t === 'behaviour' ? 'While it ran' : t === 'assembly' ? 'How it\'s put together' : t === 'findings' ? `Findings (${findings.length})` : t === 'pages' ? `Pages (${capture.pages.length})` : t === 'network' ? `Network (${hosts.length} hosts)` : t === 'scripts' ? `Scripts (${capture.scripts.length})` : t === 'cookies' ? `Cookies (${capture.cookies.length})` : 'Build Brief' }))} />

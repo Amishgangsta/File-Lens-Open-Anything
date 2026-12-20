@@ -55,6 +55,7 @@ import type { Evidence } from '../../core/evidence';
 import { GODOT_FACT } from '../../core/triage';
 import { LedgerPortal, Plate, useWorkbench } from '../../app/Workbench';
 import { ToolsPanel } from './ToolsPanel';
+import { AppReportPanel } from './AppReportPanel';
 
 type Props = {
   /** Opens the full APK inspector for an APK: a desktop path, or a browser File. */
@@ -142,6 +143,7 @@ export function StartPage({ onOpenApk }: Props) {
       {busy && <p className="text-sm text-slate-400">{busy}</p>}
       {error && <p className="rounded bg-red-950/40 px-3 py-2 text-sm text-red-300">{error}</p>}
       </Plate>
+      {desktop && <Plate id="app-report" title="Application report" group="intake" order={3} intro="One report of a web application from a saved website scan and/or HAR, HTML, CSS, screenshots and recorded user steps, all tied together by screen and step."><AppReportPanel /></Plate>}
       {desktop && <Plate id="all-tools" title="All tools" group="intake" order={2} intro="Every File Lens tool in one place: pick one, fill in its form, run it. Includes the build computers (Docker desktops), firmware, package and program readers."><ToolsPanel /></Plate>}
       {desktop && <Plate id="phone" title="Android phone" group="live" order={1} mode="live" intro="A phone connected by USB with USB debugging on: its apps, copying an app here, run and watch, and Frida tracing through a traceable copy."><DevicePanel onOpenApk={(t) => onOpenApk(t)} /></Plate>}
       {target && <TargetView key={`${target.ref.kind}:${target.ref.sha256}:${target.ref.path ?? ''}`} target={target} onOpenApk={onOpenApk} onOpenPath={(p) => run('Reading the file…', () => openPath(p))} />}

@@ -31,6 +31,7 @@ import { createHash } from 'crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { cleanSourcePath } from '../src/core/sourcemap';
+import { pageKey } from '../src/core/scanHistory';
 import { WATCH_READ_SCRIPT, WATCH_SCRIPT, type PageRuntime } from '../src/core/webRuntime';
 import { buildAssembly } from '../src/core/assembly';
 import { answersFromHar, backendMarkdown, mapBackend, type BackendAnswer } from '../src/core/backend';
@@ -39,7 +40,7 @@ import { TEXT_LINES_SCRIPT, type TextLine } from '../src/core/textLines';
 import { fontFacesFromCss } from '../src/core/fonts';
 import { crawlableLink, scanScriptSecrets, sourceMapComment, type CapturedPage, type CapturedRequest, type CapturedScript, type PageInteraction, type WebsiteCapture } from '../src/core/website';
 import {
-  EXTRACT, FONT_FACES_SCRIPT, PLAIN_SCRIPT, PROBE_LIST, PROBE_SNAP, STOP_SCRIPT, UNPLAIN_SCRIPT, probeClick,
+  applyHistory, EXTRACT, FONT_FACES_SCRIPT, PLAIN_SCRIPT, PROBE_LIST, PROBE_SNAP, STOP_SCRIPT, UNPLAIN_SCRIPT, probeClick,
   type CaptureFrame, type CaptureOptions, type CaptureProgress, type Extracted, type ProbeSnap,
 } from './website';
 
@@ -322,6 +323,7 @@ export async function captureWebsiteFirefox(opts: CaptureOptions, onProgress: (p
     if (listed) opts = { ...opts, maxPages: listed.length };
     const queue: Array<{ url: string; depth: number }> = listed ? listed.map((u) => ({ url: u, depth: opts.maxDepth })) : [{ url: startUrl, depth: 0 }];
     const seen = new Set<string>(listed ?? [startUrl]);
+    const history = applyHistory(opts, startUrl, startHost, queue, seen);
     total = () => Math.min(opts.maxPages, pages.length + queue.length + 1);
 
     while (queue.length && pages.length < opts.maxPages) {
@@ -361,7 +363,7 @@ export async function captureWebsiteFirefox(opts: CaptureOptions, onProgress: (p
           await load(pg.url); await settle();
           pg.interactions = await probeInteractions(pg.url, (label) => onProgress({ stage: `Pressing: ${label}`, page: pg.url, done: pages.length, total: total() }));
         } catch { /* the page did not allow it */ }
-        if (depth < opts.maxDepth) for (const l of [...pg.navLinks, ...pg.links]) { const next = crawlableLink(l.href, pg.url, startHost); if (next && !seen.has(next)) { seen.add(next); queue.push({ url: next, depth: depth + 1 }); } }
+        if (depth < opts.maxDepth) for (const l of [...pg.navLinks, ...pg.links]) { const next = crawlableLink(l.href, pg.url, startHost); if (next && !seen.has(next) && !history.done.has(pageKey(next))) { seen.add(next); queue.push({ url: next, depth: depth + 1 }); } }
       } catch (err) { pg.error = err instanceof Error ? err.message : String(err); }
       pages.push(pg);
       onProgress({ stage: pg.error ? 'Page failed' : 'Page done', page: pg.url, done: pages.length, total: Math.min(opts.maxPages, pages.length + queue.length) });
@@ -426,7 +428,7 @@ export async function captureWebsiteFirefox(opts: CaptureOptions, onProgress: (p
     } catch { /* cookies not read */ }
 
     const capture: WebsiteCapture = {
-      engine: 'firefox', publicIp, signedIn: !!opts.signedIn, startUrl, startedAt, finishedAt: new Date().toISOString(), options: { maxPages: opts.maxPages, maxDepth: opts.maxDepth },
+      engine: 'firefox', skippedScanned: history.skipped || undefined, publicIp, signedIn: !!opts.signedIn, startUrl, startedAt, finishedAt: new Date().toISOString(), options: { maxPages: opts.maxPages, maxDepth: opts.maxDepth },
       pages, requests: requests.map(({ url, method, type, status, mimeType, bytes, failed, pageUrl }) => ({ url, method, type, status, mimeType, bytes, failed, pageUrl })),
       scripts: [...scripts.values()], cookies, folder, notVisited: queue.map((q) => q.url).slice(0, 200), fonts, network: networkFile,
     };

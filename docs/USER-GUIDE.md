@@ -92,15 +92,9 @@ For a website, start with the **survey** at the top of the screen. Pick a level 
 
 To scan through your VPN, click **Firefox (your VPN)** above the page limits. File Lens uses your own Firefox, with your VPN add-on and sign-ins, when Firefox was started with its control switch (`firefox --remote-debugging-port 9222`, added to the Firefox launcher once). Switch your VPN on in Firefox, click **1. Use my Firefox**, then **2. Check VPN address**. A green line shows the address the scan will use; a red line means the VPN looks off. Tick **Scan signed in** if you want the scan to see what you see when signed in. Then run the scan as usual; File Lens closes only its own tabs.
 
-Scanning a site again? Leave **Skip pages already scanned** ticked: the new scan skips pages earlier scans already did and starts on the ones they found but did not reach.
-
 Or skip the survey and click **Run full inspection** to follow links up to the page limit. You watch it live: the page as File Lens sees it, the step it is on, and each page ticking off. On every page File Lens presses each button, tab, switch and menu to see what it does (never sign-out, delete, buy or pay, and it never sends forms), so the copy can do the same.
 
 When it finishes, the **Back end** tab shows what runs behind the site: its servers, every API call it made and what each answered, the outside companies it uses (payments, sign-in, age check, storage, tracking), the AI providers and models named in its code with their routes and costs, and its prices. It is saved as BACKEND.md in the scan folder, and the build uses it to give your copy a working local back end, not just the look. To read it again later, open the scan folder in File Lens and click BACKEND.md: the Overview shows it formatted.
-
----
-
-Want one report of a web app from everything you recorded? Open **Application report** on the start screen, pick a saved scan and/or add HAR, HTML, CSS, screenshots, a Chrome Recorder file or a Playwright trace, and click **Build report**. It shows each screen with its picture, styles and calls, and each step you recorded with what it set off.
 
 ---
 

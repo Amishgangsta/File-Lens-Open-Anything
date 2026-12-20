@@ -179,7 +179,7 @@ export function Workbench({ children }: { children: ReactNode }) {
         <header className="wb-case">
           <div className="wb-brand">
             <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor"><circle cx="13" cy="13" r="10" /><circle cx="13" cy="13" r="4" stroke="var(--amber)" /><path d="M13 1v5M13 20v5M1 13h5M20 13h5" /></svg>
-            <div className="wb-brandname"><b>FILE&nbsp;LENS</b><small>Open Anything <span className="wb-version" title="File Lens version">v{__APP_VERSION__}</span></small></div>
+            <div className="wb-brandname"><b>FILE&nbsp;LENS</b><small>Open Anything</small></div>
           </div>
           <div className="wb-specimen">
             {caseInfo ? (

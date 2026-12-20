@@ -76,8 +76,7 @@ contextBridge.exposeInMainWorld('electron', {
   pathForFile: (file: File) => { try { return webUtils.getPathForFile(file) || null; } catch { return null; } },
 
   // Website inspection
-  websiteCapture: (url: string, maxPages: number, maxDepth: number, urls?: string[], engine?: 'chrome' | 'firefox', signedIn?: boolean, skipScanned?: boolean) => ipcRenderer.invoke('website:capture', url, maxPages, maxDepth, urls, engine, signedIn, skipScanned),
-  websiteHistory: (url: string) => ipcRenderer.invoke('website:history', url),
+  websiteCapture: (url: string, maxPages: number, maxDepth: number, urls?: string[], engine?: 'chrome' | 'firefox', signedIn?: boolean) => ipcRenderer.invoke('website:capture', url, maxPages, maxDepth, urls, engine, signedIn),
   firefoxStatus: () => ipcRenderer.invoke('firefox:status'),
   firefoxOpen: () => ipcRenderer.invoke('firefox:open'),
   firefoxMine: () => ipcRenderer.invoke('firefox:mine'),
@@ -89,9 +88,6 @@ contextBridge.exposeInMainWorld('electron', {
   surveyLoad: (folder: string) => ipcRenderer.invoke('survey:load', folder),
   onSurveyProgress: (cb: (p: { stage: string; done: number; total: number }) => void) => { const h = (_e: unknown, p: { stage: string; done: number; total: number }) => cb(p); ipcRenderer.on('survey:progress', h); return () => { ipcRenderer.removeListener('survey:progress', h); }; },
   websiteCaptures: () => ipcRenderer.invoke('website:captures'),
-  appReportPick: () => ipcRenderer.invoke('appreport:pick'),
-  appReportBuild: (captureFolder: string | null, files: string[]) => ipcRenderer.invoke('appreport:build', captureFolder, files),
-  appReportShow: (folder: string) => ipcRenderer.invoke('appreport:show', folder),
   websiteCompare: (a: string, b: string, tolerance?: number) => ipcRenderer.invoke('website:compare', a, b, tolerance),
   ledgerForCapture: (folder: string) => ipcRenderer.invoke('ledger:forCapture', folder),
   ledgerBuild: (folder: string) => ipcRenderer.invoke('ledger:build', folder),

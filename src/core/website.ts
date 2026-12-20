@@ -93,8 +93,6 @@ export type WebsiteCapture = {
   publicIp?: string;
   /** Firefox scans: made with the person's sign-in (sign-in codes blanked in saved files). */
   signedIn?: boolean;
-  /** Pages left out because earlier scans of the site already did them. */
-  skippedScanned?: number;
   startUrl: string;
   startedAt: string;
   finishedAt: string;

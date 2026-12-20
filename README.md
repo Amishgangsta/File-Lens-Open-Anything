@@ -53,21 +53,6 @@ See the LICENSE file.
   <a href="#download-and-install">Download</a>
 </p>
 
-## New in 0.2.2
-
-- **Scans continue where earlier ones stopped.** With **Skip pages already scanned** ticked, a new scan of the same site leaves out every page earlier scans covered and starts from the pages they found but did not reach, so each scan adds new pages instead of repeating earlier findings.
-- **One application report from everything recorded.** The new **Application report** on the start screen ties a saved website scan together with HAR files from Chrome or Firefox, saved HTML pages, CSS files, screenshots, Chrome Recorder JSON and Playwright traces:
-  - every screen with its screenshot, headings, buttons and forms, each form matched to the request it sent;
-  - its style sheets, with the classes it actually uses;
-  - the requests it loads and its back-end calls, with external hosts marked;
-  - every recorded step with what it changed and, when the recording has times, the requests it set off;
-  - every back-end call with the screens and steps that used it.
-
-  Typed text is never kept, only its length. Saved as REPORT.md and report.json.
-- **Version shown in the window**, beside the File Lens name.
-- **Website scans in your own Firefox, with your VPN**, with no page or depth limit, and an Overview that shows text files and formatted Markdown reports.
-- Getting Started Guide, Manual and Capabilities updated for all of the above.
-
 <br>
 
 <p align="center">
@@ -144,10 +129,6 @@ Each row of the results table represents a distinct website section. It shows th
 File Lens records desktop and mobile screenshots, exact layout measurements, every network request and response, scripts, fonts, and cookies. On every selected page, File Lens activates each eligible interactive control (button, tab, switch, and menu) and documents the resulting application behavior. Sign-out, deletion, purchasing, and payment controls are excluded from automated interaction, and forms are never submitted. You can watch the entire process live.
 
 **Choice of browser: Chrome or Firefox.** Scans run in File Lens's built-in Chrome engine, or in the person's own Firefox, with the VPN add-on and sign-ins already in it. **Use my Firefox** attaches to Firefox when it has been started with its control switch (`firefox --remote-debugging-port 9222`); File Lens opens its own tabs there, closes only those, and leaves Firefox open. Before a Firefox scan starts, File Lens displays the public address Firefox is using next to the computer's own and warns when they match (VPN off). Every page and file in a Firefox scan is fetched through Firefox, so the full scan travels through the VPN. Each scan runs in a private container that is emptied afterwards; alternatively, **Scan signed in** uses the existing sign-ins, and sign-in cookies and tokens are blanked in the saved files. A Firefox scan produces the same results as a Chrome scan (pictures, layout, presses, network.har, ASSEMBLY.md, BACKEND.md), and its folder name ends in "-firefox" so the two can be set side by side in **Compare versions**.
-
-**Scans continue where earlier ones stopped.** With **Skip pages already scanned**, File Lens leaves out every page earlier scans of the same site already covered and starts from the pages they found but did not reach, so each new scan adds new pages instead of repeating earlier findings.
-
-**One application report from everything recorded.** The **Application report** (on the start screen) ties a saved website scan and files from other tools — HAR files from Chrome or Firefox, saved HTML pages, CSS files, screenshots, Chrome Recorder JSON and Playwright traces — into one report. Each page becomes a screen with its screenshot, headings, buttons, forms (with the request each form was sent as), style sheets and the classes it actually uses, the requests it loads and its back-end calls. Each recorded user step is listed with what it changed and, when the recording has times, the requests it set off. Typed text is never kept, only its length. Saved as REPORT.md and report.json.
 
 ### 3. Map the Back End
 

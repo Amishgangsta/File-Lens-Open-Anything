@@ -1,0 +1,26 @@
+<!--
+============================================================
+ORIGINAL SOFTWARE
+
+Creator: Randy Vickers
+Software Architect: Randy Vickers
+Copyright (c) 2026 Randy Vickers
+
+License: MIT
+File Lens is distributed under the MIT License, permitting use,
+modification, redistribution, and commercial application, subject to
+preservation of the original copyright and license notices; attribution
+to File Lens by Randy Vickers is encouraged.
+See the LICENSE file.
+============================================================
+-->
+
+# File Lens 0.2.6 · Français
+
+## Premiers pas
+
+1. Dans le menu du globe, choisissez Français et cliquez sur **Appliquer**.
+2. Utilisez **Ouvrir un fichier…** ou déposez un fichier dans la fenêtre. Dans **Rapport d’application**, ajoutez un fichier HAR puis cliquez sur **Générer le rapport**.
+3. L’interface et les rapports fonctionnent hors ligne. Choisissez séparément la langue des rapports et des réponses de l’IA. Vérifiez les données avant tout envoi à un fournisseur externe. Traduction provisoire.
+
+[English](../README.md) · [Manual](MANUAL.md) · [GitHub](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest)

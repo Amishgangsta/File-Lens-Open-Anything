@@ -26,7 +26,7 @@ export function LanguageMenu() {
       onClick={() => { setDraft(preferences()); dialog.current?.showModal(); }}>
       <svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" className="inline-block align-middle">
         <circle cx="10" cy="10" r="9" /><ellipse cx="10" cy="10" rx="4" ry="9" /><path d="M1 10h18M3 5h14M3 15h14" />
-      </svg> {currentLanguage().toUpperCase()}
+      </svg> {currentLanguage().split('-')[0].toUpperCase()}
     </button>
     <dialog ref={dialog} aria-labelledby="language-title" className="fl-languages">
       <form onSubmit={e => { e.preventDefault(); if (saveLanguages(draft)) dialog.current?.close(); else setTemporary(true); }}>
@@ -39,7 +39,7 @@ export function LanguageMenu() {
             </select>
           </label>)}
         <p>{tr('Changes apply to new reports and replies. Original files stay unchanged.')}</p>
-        <p>{tr('German and Spanish are previews. Some technical text is still in English.')}</p>
+        <p>{tr('Translations are previews. Some technical text is still in English.')}</p>
         {temporary && <p role="alert">{tr('Language saved for this session only.')}</p>}
         <footer><button type="button" onClick={() => dialog.current?.close()}>{tr('Close')}</button>
           <button type="submit">{tr('Apply')}</button></footer>

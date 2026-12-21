@@ -46,7 +46,7 @@ import { compareWalkthroughs, desktopPictures, listDesktopApps, listWalkthroughs
 import type { Compression } from '../src/core/kernelImage';
 import { basename, join, dirname, isAbsolute, resolve, sep } from 'path';
 import { listSurveys, loadSurvey, runSurvey } from './survey';
-import { supported } from '../src/locales/language';
+import { dialogTitle, supported } from '../src/locales/language';
 import { makeAppReport } from './appReport';
 import { fileURLToPath } from 'url';
 import { readSettings, writeSettings, assetKeyStatus, setAssetKey, assetKeys, setExtraKey, extraKey } from './settings.js';
@@ -228,7 +228,7 @@ ipcMain.handle('shell:openExternal', (_e, url: string) => { if (!isWebLink(url))
 
 ipcMain.handle('dialog:openApk', async (_event, language?: unknown) => {
   const { canceled, filePaths } = await dialog.showOpenDialog({
-    title: language === 'de' ? 'APK-Datei öffnen' : language === 'es' ? 'Abrir archivo APK' : 'Open APK File',
+    title: dialogTitle(language, 'Open APK File'),
     filters: [
       { name: 'Android Package', extensions: ['apk'] },
       { name: 'All Files', extensions: ['*'] },
@@ -548,12 +548,12 @@ ipcMain.handle('tools:run', async (e, runId: string, name: string, args: Record<
 });
 
 ipcMain.handle('target:pickFile', async (_event, language?: unknown) => {
-  const { canceled, filePaths } = await dialog.showOpenDialog({ title: language === 'de' ? 'Datei zur Untersuchung öffnen' : language === 'es' ? 'Abrir un archivo para examinarlo' : 'Open a file to inspect', properties: ['openFile'] });
+  const { canceled, filePaths } = await dialog.showOpenDialog({ title: dialogTitle(language, 'Open a file to inspect'), properties: ['openFile'] });
   return canceled ? null : filePaths[0];
 });
 
 ipcMain.handle('target:pickFolder', async (_event, language?: unknown) => {
-  const { canceled, filePaths } = await dialog.showOpenDialog({ title: language === 'de' ? 'Ordner zur Untersuchung öffnen' : language === 'es' ? 'Abrir una carpeta para examinarla' : 'Open a folder to inspect', properties: ['openDirectory'] });
+  const { canceled, filePaths } = await dialog.showOpenDialog({ title: dialogTitle(language, 'Open a folder to inspect'), properties: ['openDirectory'] });
   return canceled ? null : filePaths[0];
 });
 
@@ -726,7 +726,7 @@ let websiteCaptureRunning = false;
 ipcMain.handle('website:captures', async () => { try { return { ok: true, result: listCaptures(join(app.getPath('userData'), 'website-captures')) }; } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) }; } });
 // Application report: a saved website scan and/or loose files (HAR, HTML, CSS, pictures, recordings) tied together.
 ipcMain.handle('appreport:pick', async (_event, language?: unknown) => {
-  const r = await dialog.showOpenDialog({ title: language === 'de' ? 'Dateien für den Anwendungsbericht' : language === 'es' ? 'Archivos para el informe de aplicación' : 'Files for the application report', properties: ['openFile', 'multiSelections'], filters: [
+  const r = await dialog.showOpenDialog({ title: dialogTitle(language, 'Files for the application report'), properties: ['openFile', 'multiSelections'], filters: [
     { name: 'Recordings, pages, styles, pictures', extensions: ['har', 'json', 'zip', 'html', 'htm', 'css', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'] }, { name: 'All files', extensions: ['*'] }] });
   return r.canceled ? [] : r.filePaths;
 });

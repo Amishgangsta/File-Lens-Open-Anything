@@ -139,7 +139,7 @@ export function notebookToMarkdown(n: Notebook, target: TargetRef, summary: { la
   const byId = new Map(evidence.map((e) => [e.id, e]));
   const out: string[] = [];
   out.push(`# ${word('Investigation')}: ${target.name}`, '');
-  out.push(`${word('Report written by File Lens')} ${FILE_LENS_VERSION} ${language === 'es' ? 'el' : language === 'de' ? 'am' : 'on'} ${at.toISOString()}.`, '');
+  out.push(`${word('Report written by File Lens')} ${FILE_LENS_VERSION} ${language === 'en' ? 'on' : language === 'es' ? 'el' : language === 'de' ? 'am' : '·'} ${at.toISOString()}.`, '');
   out.push(`- **${word('Target')}:** ${target.name} (${target.kind})`);
   if (target.path) out.push(`- **${word('Path')}:** ${target.path}`);
   out.push(`- **SHA-256:** \`${target.sha256}\``);

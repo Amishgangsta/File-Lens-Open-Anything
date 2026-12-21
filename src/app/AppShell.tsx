@@ -21,14 +21,23 @@ import { Card } from '../components/Card';
 import { MarkdownView } from '../components/MarkdownView';
 import deGuide from '../../docs/README.de.md?raw';
 import esGuide from '../../docs/README.es.md?raw';
+import pbGuide from '../../docs/README.pt-BR.md?raw';
+import frGuide from '../../docs/README.fr.md?raw';
+import itGuide from '../../docs/README.it.md?raw';
+import plGuide from '../../docs/README.pl.md?raw';
+import zhGuide from '../../docs/README.zh-CN.md?raw';
+import jaGuide from '../../docs/README.ja.md?raw';
+import ruGuide from '../../docs/README.ru.md?raw';
 import manual from '../../docs/MANUAL.md?raw';
 import { Plate, Workbench, useWorkbench, GROUP_TITLE, type PlateGroup } from './Workbench';
+
+const guides = { en: '', 'de': deGuide, 'es': esGuide, 'pt-BR': pbGuide, 'fr': frGuide, 'it': itGuide, 'pl': plGuide, 'zh-CN': zhGuide, 'ja': jaGuide, 'ru': ruGuide };
 
 type Apk = { path?: string; file?: File; key: number };
 
 export function AppShell() {
   const language = currentLanguage();
-  const guide = language === 'de' ? deGuide : language === 'es' ? esGuide : '';
+  const guide = guides[language];
   return (
     <Workbench>
       <Cases />

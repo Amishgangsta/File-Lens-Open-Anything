@@ -17,6 +17,14 @@ import { initReactI18next } from 'react-i18next';
 import { detectLanguage, supported, type Language } from './language';
 import de from './de';
 import es from './es';
+import pb from './pt-BR';
+import fr from './fr';
+import it from './it';
+import pl from './pl';
+import zh from './zh-CN';
+import ja from './ja';
+import ru from './ru';
+export const packs = { de, es, 'pt-BR': pb, 'fr': fr, 'it': it, 'pl': pl, 'zh-CN': zh, 'ja': ja, 'ru': ru };
 
 export type Preferences = { ui: Language | 'auto'; report: Language | 'ui'; ai: Language | 'ui' };
 const storageKey = 'filelens-languages';
@@ -35,7 +43,7 @@ export function currentLanguage(kind: keyof Preferences = 'ui'): Language {
 export const ui = createInstance();
 void ui.use(initReactI18next).init({
   lng: currentLanguage(), fallbackLng: 'en', initAsync: false, keySeparator: false, nsSeparator: false,
-  resources: { en: { translation: {} }, de: { translation: de }, es: { translation: es } },
+  resources: { en: { translation: {} }, ...Object.fromEntries(Object.entries(packs).map(([lang, translation]) => [lang, { translation }])) },
   interpolation: { escapeValue: false }, returnEmptyString: false,
 });
 function applyLanguage() {

@@ -707,7 +707,7 @@ export default {
   "Games: play your games remastered or original (Game Enhancement)": "Spiele: Spielen Sie Ihre Spiele remastered oder original (Game Enhancement)",
   "Gaps µs": "Lücken μs",
   "General": "Allgemein",
-  "German and Spanish are previews. Some technical text is still in English.": "Deutsch und Spanisch sind Vorabversionen. Einige technische Texte sind noch auf Englisch.",
+  "Translations are previews. Some technical text is still in English.": "Die Übersetzungen sind vorläufig. Einige technische Texte sind noch auf Englisch.",
   "Get it…": "Bekommen Sie es...",
   "Get these fields": "Holen Sie sich diese Felder",
   "Ghidra": "Ghidra",

@@ -15,7 +15,7 @@ See the LICENSE file.
 ============================================================
 -->
 
-English · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md)
+English · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md) · [Português (Brasil)](docs/README.pt-BR.md) · [Français](docs/README.fr.md) · [Italiano](docs/README.it.md) · [Polski](docs/README.pl.md) · [简体中文](docs/README.zh-CN.md) · [日本語](docs/README.ja.md) · [Русский](docs/README.ru.md)
 
 <p align="center">
   <img src="build/icons/256x256.png" alt="File Lens application icon" width="128">
@@ -55,11 +55,11 @@ English · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md)
   <a href="#download-and-install">Download</a>
 </p>
 
-## What's new in 0.2.5
+## What's new in 0.2.6
 
-Open the globe menu to choose English, German or Spanish. File Lens starts in the system language when available and otherwise uses English. You can choose different languages for the interface, new Application and investigation reports, and AI replies, including Joint Analysis. Existing reports, original recordings and identifiers stay unchanged.
+Open the globe menu to choose English, German, Spanish, Brazilian Portuguese, French, Italian, Polish, Simplified Chinese, Japanese or Russian. File Lens starts in the system language when available and otherwise uses English. You can choose different languages for the interface, new Application and investigation reports, and AI replies, including Joint Analysis. Existing reports, original recordings and identifiers stay unchanged.
 
-The interface and standard Application reports use local language packs. The German and Spanish translations are preliminary and include machine translations. Some specialist text, command names and the full manual remain in English. AI responses depend on the selected providers. Select the globe in the top bar to switch languages without closing a study.
+The interface and standard Application reports use local language packs. The nine non-English translations are preliminary and include machine translations. Some specialist text, command names and the full manual remain in English. AI responses depend on the selected providers. Select the globe in the top bar to switch languages without closing a study.
 
 ## What's New in 0.2.4
 
@@ -561,7 +561,7 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 
 | Component | Current Documented State |
 |:--|:--|
-| File Lens desktop | 0.2.5 with German and Spanish previews |
+| File Lens desktop | 0.2.6 with English and nine language previews |
 | Linux x86-64 | AppImage and Debian builds. See the release notes for checks on each build. |
 | Windows and macOS | Check the release page for platform availability. This Linux review does not verify those builds. |
 | Deep Lens | Built into File Lens: Deep Lens tab, `filelens deep` command line, MCP tools, and 22 forensic plug-ins |
@@ -575,12 +575,12 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 
 **New to File Lens? Start with the [Getting Started Guide](docs/USER-GUIDE.md).** It covers installation, configuring AI provider integration (Claude, Codex, Grok, Gemini, OpenCode, or OpenRouter), target selection, analysis, and software reconstruction.
 
-Use the [Releases page](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases) and check the version beside each download. The language selector requires 0.2.5 or later. If a package is unavailable for your platform, build from the matching source or wait for a release for your system.
+Use the [Releases page](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases) and check the version beside each download. The ten-language selector requires 0.2.6 or later. If a package is unavailable for your platform, build from the matching source or wait for a release for your system.
 
 For Linux x86-64, download the package and the matching SHA256SUMS.txt to the same directory. Run `sha256sum --ignore-missing -c SHA256SUMS.txt` and confirm your filename shows OK before continuing.
 
-- AppImage — run `chmod +x FileLens-0.2.5-x86_64.AppImage`, then `./FileLens-0.2.5-x86_64.AppImage`.
-- Debian or Ubuntu — run `sudo apt install ./filelens_0.2.5_amd64.deb`.
+- AppImage — run `chmod +x FileLens-0.2.6-x86_64.AppImage`, then `./FileLens-0.2.6-x86_64.AppImage`.
+- Debian or Ubuntu — run `sudo apt install ./filelens_0.2.6_amd64.deb`.
 
 JADX and the Ghidra script are bundled. The command-line agent ships with every installation in `resources/agent/` and runs on File Lens's built-in Node.js, so a separate Node.js installation is not needed. Run `resources/agent/filelens-agent help` (Linux) or `resources\agent\filelens-agent.cmd help` (Windows); `... mcp` starts the MCP server. Optional helpers are installed separately and accessible through the system PATH: rizin (code view), Ghidra (C-like decompilation), ILSpy `ilspycmd` (.NET source), Java and Vineflower (Java source), and bubblewrap and strace (Linux sandbox).
 
@@ -596,8 +596,8 @@ Maintainers can follow the [public release checklist](docs/RELEASE-CHECKLIST.md)
 
 ```bash
 npm ci
-npm run dist:linux     # release/File Lens-0.2.5.AppImage and filelens_0.2.5_amd64.deb
-npm run dist:win       # release/File Lens Setup 0.2.5.exe (works on Linux too)
+npm run dist:linux     # release/File Lens-0.2.6.AppImage and filelens_0.2.6_amd64.deb
+npm run dist:win       # release/File Lens Setup 0.2.6.exe (works on Linux too)
 ```
 
 JADX is downloaded automatically by the pre-build script if it is not already present in `vendor/jadx/`. `npm run electron:build` builds the app and the agent without packaging them.

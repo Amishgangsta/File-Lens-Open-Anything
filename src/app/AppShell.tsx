@@ -12,35 +12,45 @@
 // to File Lens by Randy Vickers is encouraged.
 // See the LICENSE file.
 // ============================================================
+import { currentLanguage, tr } from '../locales/ui';
 import { useEffect, useState } from 'react';
 import { ApkLensPage } from '../features/apk-lens/ApkLensPage';
 import { StartPage } from '../features/start/StartPage';
 import { GamesPlate } from '../features/games/GamesPlate';
 import { Card } from '../components/Card';
 import { MarkdownView } from '../components/MarkdownView';
+import deGuide from '../../docs/README.de.md?raw';
+import esGuide from '../../docs/README.es.md?raw';
 import manual from '../../docs/MANUAL.md?raw';
 import { Plate, Workbench, useWorkbench, GROUP_TITLE, type PlateGroup } from './Workbench';
 
 type Apk = { path?: string; file?: File; key: number };
 
 export function AppShell() {
+  const language = currentLanguage();
+  const guide = language === 'de' ? deGuide : language === 'es' ? esGuide : '';
   return (
     <Workbench>
       <Cases />
-      <Plate id="deeplens" title="Deep Lens" group="workbench" order={9} intro="Forensic studies: targets copied read-only and fingerprinted, every action in a custody log that shows any later edit; drives, deleted files, hidden data, malware leads, a timeline and reports. Studies are kept in ~/DeepLens-cases.">
+      <Plate id="deeplens" title="Deep Lens" group="workbench" order={9} intro={tr("Forensic studies: targets copied read-only and fingerprinted, every action in a custody log that shows any later edit; drives, deleted files, hidden data, malware leads, a timeline and reports. Studies are kept in ~/DeepLens-cases.")}>
         <DeepLensPlate />
       </Plate>
-      <Plate id="games" title="Games" group="workbench" order={10} intro="Game Enhancement: play your GameCube, Wii, Super Nintendo and PlayStation games remastered (sharper resolution, texture filtering, edge smoothing) or in their original look, with your controller found by itself. Everything stays on this computer.">
+      <Plate id="games" title={tr("Games")} group="workbench" order={10} intro={tr("Game Enhancement: play your GameCube, Wii, Super Nintendo and PlayStation games remastered (sharper resolution, texture filtering, edge smoothing) or in their original look, with your controller found by itself. Everything stays on this computer.")}>
         <GamesPlate />
       </Plate>
-      <Plate id="tools" title="Tools & helpers" group="system" order={1} intro="The programs File Lens uses on this computer. A missing helper turns its feature off with a note; nothing else breaks.">
+      <Plate id="tools" title={tr("Tools & helpers")} group="system" order={1} intro={tr("The programs File Lens uses on this computer. A missing helper turns its feature off with a note; nothing else breaks.")}>
         <ToolsPlate />
       </Plate>
-      <Plate id="index" title="Feature index" group="system" order={2} intro="Every feature and where it lives. Features that need an open study say what to open first.">
+      <Plate id="index" title={tr("Feature index")} group="system" order={2} intro={tr("Every feature and where it lives. Features that need an open study say what to open first.")}>
         <FeatureIndex />
       </Plate>
-      <Plate id="manual" title="Manual" group="system" order={3} intro="How to use every part of File Lens, step by step. It grows with File Lens: every new or changed feature is written up here.">
-        <Card className="p-6"><MarkdownView markdown={manual} /></Card>
+      <Plate id="manual" title={tr("Manual")} group="system" order={3} intro={tr("How to use every part of File Lens, step by step. It grows with File Lens: every new or changed feature is written up here.")}>
+        <Card className="p-6">
+          {guide ? <>
+            <MarkdownView markdown={guide.slice(guide.lastIndexOf('## ')).split('\n\n[')[0]} />
+            <details className="mt-5"><summary>{tr('Full manual in English')}</summary><MarkdownView markdown={manual} /></details>
+          </> : <MarkdownView markdown={manual} />}
+        </Card>
       </Plate>
     </Workbench>
   );
@@ -54,7 +64,7 @@ function Cases() {
     <>
       <StartPage onOpenApk={(t) => { setApk({ ...t, key: Date.now() }); wb?.log(`Opened the APK inspection${t.path ? ` for ${t.path}` : ''}`); }} />
       {apk && (
-        <Plate id="apk" title="Android app" group="case" order={4} intro="The full APK inspection: manifest, permissions, components, resources, files, DEX and Smali, native libraries, certificates, network trust, security, size and the Build Brief.">
+        <Plate id="apk" title={tr("Android app")} group="case" order={4} intro={tr("The full APK inspection: manifest, permissions, components, resources, files, DEX and Smali, native libraries, certificates, network trust, security, size and the Build Brief.")}>
           <ApkLensPage key={apk.key} initial={{ path: apk.path, file: apk.file }} />
         </Plate>
       )}
@@ -74,7 +84,7 @@ function DeepLensPlate() {
     return () => { alive = false; };
   }, []);
   if (error) return <Card className="p-6 text-sm text-red-300">{error}</Card>;
-  if (!link) return <p className="text-xs text-slate-500">Starting Deep Lens…</p>;
+  if (!link) return <p className="text-xs text-slate-500">{tr("Starting Deep Lens…")}</p>;
   return <iframe title="Deep Lens" src={link} className="h-[calc(100vh-180px)] min-h-[600px] w-full rounded border border-slate-700 bg-white" />;
 }
 
@@ -132,22 +142,22 @@ function ToolsPlate() {
   return (
     <Card className="p-5">
       <table className="w-full text-left text-xs">
-        <thead><tr className="text-slate-500"><th className="py-1.5 pr-3 font-mono uppercase tracking-widest">Helper</th><th className="py-1.5 pr-3 font-mono uppercase tracking-widest">State</th><th className="py-1.5 font-mono uppercase tracking-widest">Used for</th></tr></thead>
+        <thead><tr className="text-slate-500"><th className="py-1.5 pr-3 font-mono uppercase tracking-widest">{tr("Helper")}</th><th className="py-1.5 pr-3 font-mono uppercase tracking-widest">{tr("State")}</th><th className="py-1.5 font-mono uppercase tracking-widest">{tr("Used for")}</th></tr></thead>
         <tbody>
           {rows.map((r) => (
             <tr key={r.name} className="border-t border-slate-800">
               <td className={`border-l-2 py-1.5 pl-2 pr-3 ${r.ok ? 'border-emerald-400' : r.ok === false ? 'border-slate-600' : 'border-amber-400'}`}>{r.name}</td>
               <td className="break-all py-1.5 pr-3 font-mono text-slate-300">{r.state}</td>
               <td className="py-1.5 text-slate-400">{r.note}
-                {r.engine && !r.ok && <button className="ml-2 rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-200 hover:bg-slate-700 disabled:opacity-40" disabled={!!busy[r.engine] && !/^(Opened|Not installed)/.test(busy[r.engine])} onClick={() => install(r.engine!)}>{r.engine === 'godot' || r.engine === 'rust' ? 'Install…' : 'Get it…'}</button>}
+                {r.engine && !r.ok && <button className="ml-2 rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-200 hover:bg-slate-700 disabled:opacity-40" disabled={!!busy[r.engine] && !/^(Opened|Not installed)/.test(busy[r.engine])} onClick={() => install(r.engine!)}>{r.engine === 'godot' || r.engine === 'rust' ? tr("Install…") : tr("Get it…")}</button>}
                 {r.engine && busy[r.engine] && <span className="ml-2 text-[11px] text-amber-300">{busy[r.engine]}</span>}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-      {!rows.length && <p className="text-xs text-slate-500">Checking…</p>}
-      <p className="mt-3 text-[11px] text-slate-500">Agent access: <span className="font-mono">node dist-agent/filelens.mjs help</span> for the command line, <span className="font-mono">… mcp</span> for the MCP server (the same tools).</p>
+      {!rows.length && <p className="text-xs text-slate-500">{tr("Checking…")}</p>}
+      <p className="mt-3 text-[11px] text-slate-500">{tr("Agent access:") + " "}<span className="font-mono">{tr("node dist-agent/filelens.mjs help")}</span>{" " + tr("for the command line,") + " "}<span className="font-mono">{tr("… mcp")}</span>{" " + tr("for the MCP server (the same tools).")}</p>
     </Card>
   );
 }
@@ -194,12 +204,12 @@ function FeatureIndex() {
     <div className="wb-idx">
       {groups.map((g) => (
         <section key={g}>
-          <h4>{GROUP_TITLE[g]}</h4>
+          <h4>{tr(GROUP_TITLE[g])}</h4>
           {FEATURES.filter((f) => f.group === g).map((f) => {
             const open = !!f.plate && !!wb?.plates.some((p) => p.id === f.plate);
             return (
               <button key={f.label} disabled={!open} onClick={() => f.plate && wb?.show(f.plate, f.tab)} className={open ? '' : 'cursor-default opacity-70'}>
-                {f.label}<span>{open ? 'open' : f.needs ? `open ${f.needs}` : ''}</span>
+                {tr(f.label)}<span>{open ? tr("open") : f.needs ? `${tr('open')} ${tr(f.needs)}` : ''}</span>
               </button>
             );
           })}

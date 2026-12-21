@@ -1,3 +1,18 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
+import { tr } from '../../../locales/ui';
 import { useState } from 'react';
 import { Card } from '../../../components/Card';
 import type { ApkReport, ResourceEntry, ResourceValueKind } from '../types/apkTypes';
@@ -66,7 +81,7 @@ function TypeGroup({ typeName, entries, filter }: TypeGroupProps) {
       >
         <span className="font-semibold text-slate-200">{typeName}</span>
         <span className="text-slate-400 text-xs">
-          {filter ? `${filtered.length} of ` : ''}{entries.length} entr{entries.length !== 1 ? 'ies' : 'y'}
+          {filter ? `${filtered.length} of ` : ''}{entries.length}{" " + tr("entr")}{entries.length !== 1 ? tr("ies") : 'y'}
           <span className="ml-2">{open ? '▲' : '▼'}</span>
         </span>
       </button>
@@ -88,11 +103,11 @@ export function ApkResourcesPanel({ report }: Props) {
   if (res.status !== 'decoded') {
     return (
       <Card>
-        <h2 className="text-lg font-semibold text-slate-50">Resources</h2>
+        <h2 className="text-lg font-semibold text-slate-50">{tr("Resources")}</h2>
         <p className="mt-3 text-sm text-slate-300">
           {res.status === 'unsupported'
-            ? 'resources.arsc format is not supported by this decoder.'
-            : 'resources.arsc could not be decoded.'}
+            ? tr("resources.arsc format is not supported by this decoder.")
+            : tr("resources.arsc could not be decoded.")}
         </p>
         {res.error ? (
           <p className="mt-3 rounded-md border border-amber-400/30 bg-amber-950/30 p-3 text-sm text-amber-100">
@@ -109,15 +124,15 @@ export function ApkResourcesPanel({ report }: Props) {
   return (
     <Card>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-slate-50">Resources</h2>
+        <h2 className="text-lg font-semibold text-slate-50">{tr("Resources")}</h2>
         <span className="text-sm text-slate-400">
-          {totalEntries.toLocaleString()} entries across {res.packageCount} package{res.packageCount !== 1 ? 's' : ''}
+          {totalEntries.toLocaleString()}{" " + tr("entries across") + " "}{res.packageCount}{" " + tr("package")}{res.packageCount !== 1 ? 's' : ''}
         </span>
       </div>
 
       <input
         type="text"
-        placeholder="Filter by key or value…"
+        placeholder={tr("Filter by key or value…")}
         value={filter}
         onChange={(e) => setFilter(e.target.value)}
         className="mt-4 w-full rounded-md border border-slate-600 bg-slate-900 px-3 py-1.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none"
@@ -132,8 +147,7 @@ export function ApkResourcesPanel({ report }: Props) {
                 0x{pkg.packageId.toString(16).padStart(2, '0')}
               </span>
               {' '}{pkg.packageName || '(unnamed)'}
-              {' '}— {pkg.typeCount} types, {pkg.keyCount} keys
-            </p>
+              {' '}— {pkg.typeCount}{" " + tr("types,") + " "}{pkg.keyCount}{" " + tr("keys")}</p>
             <div className="space-y-2">
               {typeNames.map((typeName) => {
                 const group = pkg.entries.filter((e) => e.typeName === typeName);

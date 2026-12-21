@@ -12,6 +12,7 @@
 // to File Lens by Randy Vickers is encouraged.
 // See the LICENSE file.
 // ============================================================
+import { tr } from '../../locales/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { PlateTabs } from '../../app/Workbench';
 import { listenerSummary } from '../../core/webRuntime';
@@ -100,62 +101,57 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
   return (
     <Card className="p-5">
       <WebsiteSurvey url={target.path ?? target.name} busy={running} onScan={(urls) => void run(urls)} />
-      <h3 className="text-sm font-semibold text-slate-100">Full website inspection</h3>
-      <p className="mt-1 max-w-3xl text-xs text-slate-400">
-        Opens the site in a hidden, sandboxed browser with its own temporary cookies, visits pages on the same address,
-        takes desktop and phone screenshots, records every network request, reads the scripts and cookies, and lists
-        findings. It only reads public pages; it does not sign in or submit forms.
-      </p>
+      <h3 className="text-sm font-semibold text-slate-100">{tr("Full website inspection")}</h3>
+      <p className="mt-1 max-w-3xl text-xs text-slate-400">{tr("Opens the site in a hidden, sandboxed browser with its own temporary cookies, visits pages on the same address, takes desktop and phone screenshots, records every network request, reads the scripts and cookies, and lists findings. It only reads public pages; it does not sign in or submit forms.")}</p>
       <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-300">
-        <span>Browser:</span>
-        {(['chrome', 'firefox'] as const).map((k) => <button key={k} disabled={running} onClick={() => setEngine(k)} className={engine === k ? 'rounded bg-cyan-700 px-3 py-1 font-semibold text-white' : btn}>{k === 'chrome' ? 'Chrome (built in)' : 'Firefox (your VPN)'}</button>)}
+        <span>{tr("Browser:")}</span>
+        {(['chrome', 'firefox'] as const).map((k) => <button key={k} disabled={running} onClick={() => setEngine(k)} className={engine === k ? 'rounded bg-cyan-700 px-3 py-1 font-semibold text-white' : btn}>{k === 'chrome' ? tr("Chrome (built in)") : tr("Firefox (your VPN)")}</button>)}
       </div>
       {engine === 'firefox' && (
         <div className="mt-2 max-w-3xl space-y-2 rounded border border-slate-700 bg-slate-950 p-3 text-xs text-slate-300">
-          {ff && !ff.installed ? <p className="text-amber-300">Firefox is not installed on this computer.</p> : <>
-            <p>Firefox scans use your own Firefox, with your VPN and your sign-ins. File Lens opens its own tabs there and closes only those; your Firefox stays open. Every page and file is fetched through Firefox, so it all goes through your VPN.</p>
+          {ff && !ff.installed ? <p className="text-amber-300">{tr("Firefox is not installed on this computer.")}</p> : <>
+            <p>{tr("Firefox scans use your own Firefox, with your VPN and your sign-ins. File Lens opens its own tabs there and closes only those; your Firefox stays open. Every page and file is fetched through Firefox, so it all goes through your VPN.")}</p>
             <div className="flex flex-wrap items-center gap-2">
-              <button className={btn} disabled={!!ffBusy || running || ff?.open} onClick={() => void ffCall('Connecting…', () => window.electron!.firefoxMine())}>1. Use my Firefox</button>
-              <button className={btn} disabled={!!ffBusy || running || !ff?.open} onClick={() => void ffCall('Checking…', () => window.electron!.firefoxAddress()).then((a) => { if (a) setAddr(a); })}>2. Check VPN address</button>
-              {ff?.open && <button className={btn} disabled={!!ffBusy || running} onClick={() => void ffCall('Letting go…', () => window.electron!.firefoxClose())}>{ff.mine ? 'Let go of my Firefox' : 'Close Firefox'}</button>}
+              <button className={btn} disabled={!!ffBusy || running || ff?.open} onClick={() => void ffCall('Connecting…', () => window.electron!.firefoxMine())}>{tr("1. Use my Firefox")}</button>
+              <button className={btn} disabled={!!ffBusy || running || !ff?.open} onClick={() => void ffCall('Checking…', () => window.electron!.firefoxAddress()).then((a) => { if (a) setAddr(a); })}>{tr("2. Check VPN address")}</button>
+              {ff?.open && <button className={btn} disabled={!!ffBusy || running} onClick={() => void ffCall('Letting go…', () => window.electron!.firefoxClose())}>{ff.mine ? tr("Let go of my Firefox") : tr("Close Firefox")}</button>}
               {ffBusy && <span className="text-cyan-300">{ffBusy}</span>}
             </div>
-            <details className="text-slate-500"><summary className="cursor-pointer">No Firefox open for File Lens? Use a separate one instead</summary>
+            <details className="text-slate-500"><summary className="cursor-pointer">{tr("No Firefox open for File Lens? Use a separate one instead")}</summary>
               <div className="mt-1 flex flex-wrap items-center gap-2">
-                <button className={btn} disabled={!!ffBusy || running || ff?.open} onClick={() => void ffCall('Opening set-up…', () => window.electron!.firefoxSetup())}>Add VPN to a separate Firefox profile</button>
-                <button className={btn} disabled={!!ffBusy || running || ff?.open} onClick={() => void ffCall('Opening Firefox…', () => window.electron!.firefoxOpen())}>Open the separate Firefox</button>
+                <button className={btn} disabled={!!ffBusy || running || ff?.open} onClick={() => void ffCall('Opening set-up…', () => window.electron!.firefoxSetup())}>{tr("Add VPN to a separate Firefox profile")}</button>
+                <button className={btn} disabled={!!ffBusy || running || ff?.open} onClick={() => void ffCall('Opening Firefox…', () => window.electron!.firefoxOpen())}>{tr("Open the separate Firefox")}</button>
               </div></details>
             <label className="flex items-start gap-2"><input type="checkbox" className="mt-0.5" checked={signedIn} disabled={running} onChange={(e) => setSignedIn(e.target.checked)} />
-              <span>Scan signed in: the scan uses your Firefox sign-ins and sees what you see. It never signs out, buys, deletes or sends forms. Your sign-in codes (cookies, tokens) are blanked in the saved files.</span></label>
+              <span>{tr("Scan signed in: the scan uses your Firefox sign-ins and sees what you see. It never signs out, buys, deletes or sends forms. Your sign-in codes (cookies, tokens) are blanked in the saved files.")}</span></label>
             {addr && (addr.direct && addr.direct === addr.firefox
-              ? <p className="rounded bg-red-950/40 px-2 py-1 text-red-300">Firefox is using this computer&apos;s own address ({addr.firefox}): the VPN looks OFF. Switch it on and check again.</p>
-              : <p className="rounded bg-emerald-950/40 px-2 py-1 text-emerald-300">Firefox scans will use address {addr.firefox}{addr.direct ? ` (this computer without the VPN: ${addr.direct})` : ''}. Ready to scan.</p>)}
+              ? <p className="rounded bg-red-950/40 px-2 py-1 text-red-300">Firefox is using this computer&apos;s own address ({addr.firefox}{tr("): the VPN looks OFF. Switch it on and check again.")}</p>
+              : <p className="rounded bg-emerald-950/40 px-2 py-1 text-emerald-300">{tr("Firefox scans will use address") + " "}{addr.firefox}{addr.direct ? ` (this computer without the VPN: ${addr.direct})` : ''}{tr(". Ready to scan.")}</p>)}
           </>}
         </div>
       )}
       <div className="mt-3 flex flex-wrap items-end gap-3 text-xs text-slate-300">
-        <label>Pages<input type="number" min={1} value={maxPages} disabled={running} onChange={(e) => setMaxPages(Number(e.target.value))} className="ml-2 w-16 rounded border border-slate-600 bg-slate-900 px-2 py-1" /></label>
-        <label>Link depth<input type="number" min={0} value={maxDepth} disabled={running} onChange={(e) => setMaxDepth(Number(e.target.value))} className="ml-2 w-14 rounded border border-slate-600 bg-slate-900 px-2 py-1" /></label>
-        <span className="text-slate-500">about {maxPages < 60 ? `${maxPages} min` : `${Math.round(maxPages / 6) / 10} hours`} (roughly a minute a page)</span>
-        {!!history?.scans && <label className="flex items-center gap-1"><input type="checkbox" checked={skipScanned} disabled={running} onChange={(e) => setSkipScanned(e.target.checked)} />
-          Skip pages already scanned <span className="text-slate-500">({history.done} done in {history.scans} scan{history.scans === 1 ? '' : 's'}, {history.next} found but not yet scanned)</span></label>}
-        <button className={primary} onClick={() => void run()} disabled={running || (engine === 'firefox' && !addr)}>{running ? 'Inspecting…' : capture ? 'Inspect again' : 'Run full inspection'}</button>
-        {capture && <button className={btn} onClick={() => window.electron?.builderOpenFolder(capture.folder)}>Open capture folder</button>}
+        <label>{tr("Pages")}<input type="number" min={1} value={maxPages} disabled={running} onChange={(e) => setMaxPages(Number(e.target.value))} className="ml-2 w-16 rounded border border-slate-600 bg-slate-900 px-2 py-1" /></label>
+        <label>{tr("Link depth")}<input type="number" min={0} value={maxDepth} disabled={running} onChange={(e) => setMaxDepth(Number(e.target.value))} className="ml-2 w-14 rounded border border-slate-600 bg-slate-900 px-2 py-1" /></label>
+        <span className="text-slate-500">{tr("about") + " "}{maxPages < 60 ? `${maxPages} min` : `${Math.round(maxPages / 6) / 10} hours`}{" " + tr("(roughly a minute a page)")}</span>
+        {!!history?.scans && <label className="flex items-center gap-1"><input type="checkbox" checked={skipScanned} disabled={running} onChange={(e) => setSkipScanned(e.target.checked)} />{tr("Skip pages already scanned") + " "}<span className="text-slate-500">({history.done}{" " + tr("done in") + " "}{history.scans}{" " + tr("scan")}{history.scans === 1 ? '' : 's'}, {history.next}{" " + tr("found but not yet scanned)")}</span></label>}
+        <button className={primary} onClick={() => void run()} disabled={running || (engine === 'firefox' && !addr)}>{running ? tr("Inspecting…") : capture ? tr("Inspect again") : tr("Run full inspection")}</button>
+        {capture && <button className={btn} onClick={() => window.electron?.builderOpenFolder(capture.folder)}>{tr("Open capture folder")}</button>}
       </div>
       {running && (
         <div className="mt-3 grid gap-3 rounded border border-slate-700 bg-slate-950 p-3 md:grid-cols-[minmax(0,1fr)_18rem]">
           <div>
             <div className="flex flex-wrap items-center gap-x-3 text-[11px]">
-              <span className="flex items-center gap-1 font-semibold text-cyan-300"><span className="inline-block h-2 w-2 animate-pulse rounded-full bg-cyan-400" />Inspecting live</span>
+              <span className="flex items-center gap-1 font-semibold text-cyan-300"><span className="inline-block h-2 w-2 animate-pulse rounded-full bg-cyan-400" />{tr("Inspecting live")}</span>
               {startedAt && <span className="font-mono text-slate-200">{Math.floor((now - startedAt) / 60000)}:{String(Math.floor((now - startedAt) / 1000) % 60).padStart(2, '0')}</span>}
               {stage && <span className="text-slate-300">{stage.stage}</span>}
-              {stage && <span className="text-slate-500">{stage.done} of {stage.total} pages</span>}
+              {stage && <span className="text-slate-500">{stage.done}{" " + tr("of") + " "}{stage.total}{" " + tr("pages")}</span>}
             </div>
             {stage && stage.total > 0 && <div className="mt-1 h-1 rounded bg-slate-800"><div className="h-1 rounded bg-cyan-500 transition-all" style={{ width: `${Math.min(100, (stage.done / stage.total) * 100)}%` }} /></div>}
             <div className="mt-2 flex min-h-48 items-start justify-center overflow-hidden rounded bg-black">
-              {frame ? <img src={frame.data} alt={`What the browser shows now: ${frame.page}`} className={frame.view === 'phone' ? 'max-h-[28rem]' : 'w-full'} /> : <p className="p-6 text-xs text-slate-500">Opening the site…</p>}
+              {frame ? <img src={frame.data} alt={`What the browser shows now: ${frame.page}`} className={frame.view === 'phone' ? 'max-h-[28rem]' : 'w-full'} /> : <p className="p-6 text-xs text-slate-500">{tr("Opening the site…")}</p>}
             </div>
-            {frame && <p className="mt-1 truncate font-mono text-[10px] text-slate-500">{frame.view === 'phone' ? 'Phone size · ' : 'Desktop · '}{frame.page}</p>}
+            {frame && <p className="mt-1 truncate font-mono text-[10px] text-slate-500">{frame.view === 'phone' ? tr("Phone size ·") + " " : tr("Desktop ·") + " "}{frame.page}</p>}
           </div>
           <ol className="max-h-[30rem] space-y-1 overflow-auto text-[11px]">
             {visited.map((v, i) => <li key={v.url + i} className={v.state === 'done' ? 'text-emerald-300' : v.state === 'failed' ? 'text-red-300' : 'text-cyan-200'}>
@@ -171,31 +167,29 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
       {capture && (
         <div className="mt-4">
           <p className="text-xs text-slate-400">
-            {capture.skippedScanned ? `${capture.skippedScanned} pages skipped (already scanned) · ` : ''}{capture.engine === 'firefox' ? `Firefox${capture.signedIn ? ', signed in' : ''}${capture.publicIp ? ` (address ${capture.publicIp})` : ''} · ` : ''}{capture.pages.length} page{capture.pages.length === 1 ? '' : 's'} · {capture.requests.length} browser requests to {hosts.length} {hosts.length === 1 ? 'host' : 'hosts'} ·{' '}
-            {capture.scripts.length} scripts · {capture.cookies.length} cookies{capture.notVisited.length ? ` · ${capture.notVisited.length} more pages found but not visited (page limit)` : ''}
+            {capture.skippedScanned ? `${capture.skippedScanned} pages skipped (already scanned) · ` : ''}{capture.engine === 'firefox' ? `Firefox${capture.signedIn ? ', signed in' : ''}${capture.publicIp ? ` (address ${capture.publicIp})` : ''} · ` : ''}{capture.pages.length}{" " + tr("page")}{capture.pages.length === 1 ? '' : 's'} · {capture.requests.length}{" " + tr("browser requests to") + " "}{hosts.length} {hosts.length === 1 ? tr("host") : tr("hosts")} ·{' '}
+            {capture.scripts.length}{" " + tr("scripts ·") + " "}{capture.cookies.length}{" " + tr("cookies")}{capture.notVisited.length ? ` · ${capture.notVisited.length} more pages found but not visited (page limit)` : ''}
           </p>
-          {capture.network && <p className="text-xs text-slate-400">
-            HAR · {capture.network.entries} {capture.network.entries === 1 ? 'entry' : 'entries'} · {capture.network.bodies} saved response bodies
-             {!!capture.network.additionalEntries && <> · {capture.network.additionalEntries} extra {capture.network.additionalEntries === 1 ? 'entry' : 'entries'} for resources the browser missed</>}
-            {!!capture.network.refetched && <> · {capture.network.refetched} response bodies retrieved on retry</>}
-            {!!capture.network.notSaved && <> · {capture.network.notSaved} bodies unavailable</>}
-            {!capture.network.additionalEntries && capture.network.entries !== capture.requests.length && <> · The HAR lists saved HTTP transactions, including any extra downloads. The browser count tracks requests during inspection.</>}
+          {capture.network && <p className="text-xs text-slate-400">{tr("HAR ·") + " "}{capture.network.entries} {capture.network.entries === 1 ? tr("entry") : tr("entries")} · {capture.network.bodies}{" " + tr("saved response bodies")}{!!capture.network.additionalEntries && <> · {capture.network.additionalEntries}{" " + tr("extra") + " "}{capture.network.additionalEntries === 1 ? 'entry' : 'entries'}{" " + tr("for resources the browser missed")}</>}
+            {!!capture.network.refetched && <> · {capture.network.refetched}{" " + tr("response bodies retrieved on retry")}</>}
+            {!!capture.network.notSaved && <> · {capture.network.notSaved}{" " + tr("bodies unavailable")}</>}
+            {!capture.network.additionalEntries && capture.network.entries !== capture.requests.length && <>{" " + tr("· The HAR lists saved HTTP transactions, including any extra downloads. The browser count tracks requests during inspection.")}</>}
           </p>}
           <PlateTabs plate="case-inspect" active={tab} select={setTab} items={([...(capture.assembly ? ['assembly'] as const : []), ...(capture.backend ? ['backend'] as const : []), ...(['findings', 'pages', 'network', 'scripts'] as const), ...(capture.pages.some((p) => p.runtime) ? ['behaviour'] as const : []), ...(['cookies', 'compare', 'offline', 'ledger', 'build'] as const)]).map((t) => ({ id: t, label: t === 'backend' ? 'Back end' : t === 'compare' ? 'Compare' : t === 'offline' ? 'Run offline' : t === 'ledger' ? 'Rebuild checklist' : t === 'behaviour' ? 'While it ran' : t === 'assembly' ? 'How it\'s put together' : t === 'findings' ? `Findings (${findings.length})` : t === 'pages' ? `Pages (${capture.pages.length})` : t === 'network' ? `Network (${hosts.length} hosts)` : t === 'scripts' ? `Scripts (${capture.scripts.length})` : t === 'cookies' ? `Cookies (${capture.cookies.length})` : 'Build Brief' }))} />
 
           {tab === 'backend' && capture.backend && (
             <div className="mt-3">
               <div className="flex gap-2">
-                <button className={btn} onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([capture.backend!], { type: 'text/markdown' })); a.download = 'BACKEND.md'; a.click(); URL.revokeObjectURL(a.href); }}>Download BACKEND.md</button>
+                <button className={btn} onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([capture.backend!], { type: 'text/markdown' })); a.download = 'BACKEND.md'; a.click(); URL.revokeObjectURL(a.href); }}>{tr("Download BACKEND.md")}</button>
               </div>
-              <p className="mt-2 text-xs text-slate-400">Its servers, every API call and what it answered, the outside companies it uses, the AI providers and models named in its scripts (routes and costs), and its prices. The build brief includes this so the copy gets a working local back end too.</p>
+              <p className="mt-2 text-xs text-slate-400">{tr("Its servers, every API call and what it answered, the outside companies it uses, the AI providers and models named in its scripts (routes and costs), and its prices. The build brief includes this so the copy gets a working local back end too.")}</p>
               <MarkdownView markdown={capture.backend} className="mt-2 max-w-5xl" />
             </div>
           )}
           {tab === 'assembly' && capture.assembly && (
             <div className="mt-3">
               <div className="flex gap-2">
-                <button className={btn} onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([capture.assembly!], { type: 'text/markdown' })); a.download = 'ASSEMBLY.md'; a.click(); URL.revokeObjectURL(a.href); }}>Download ASSEMBLY.md</button>
+                <button className={btn} onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([capture.assembly!], { type: 'text/markdown' })); a.download = 'ASSEMBLY.md'; a.click(); URL.revokeObjectURL(a.href); }}>{tr("Download ASSEMBLY.md")}</button>
               </div>
               <MarkdownView markdown={capture.assembly} className="mt-2 max-w-4xl" />
             </div>
@@ -203,7 +197,7 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
 
           {tab === 'findings' && (
             <ul className="mt-3 space-y-2">
-              {findings.length === 0 && <li className="text-xs text-slate-400">No findings.</li>}
+              {findings.length === 0 && <li className="text-xs text-slate-400">{tr("No findings.")}</li>}
               {findings.map((f) => (
                 <li key={f.id} className="rounded border border-slate-700/60 p-3 text-xs">
                   <div className="flex items-center gap-2"><span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${sev[f.severity]}`}>{f.severity}</span><span className="font-semibold text-slate-100">{f.title}</span></div>
@@ -227,19 +221,19 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
                     {p.screenshots.map((s) => (
                       <a key={s.view} href={s.dataUrl} target="_blank" rel="noreferrer" title={s.file} className="block">
                         <img src={s.dataUrl} alt={`${s.view} screenshot`} className={`rounded border border-slate-700 object-cover object-top ${s.view === 'desktop' ? 'h-64 w-[400px]' : 'h-64 w-[120px]'}`} />
-                        <span className="text-[10px] text-slate-500">{s.view} {s.width}px</span>
+                        <span className="text-[10px] text-slate-500">{s.view} {s.width}{tr("px")}</span>
                       </a>
                     ))}
                   </div>
                   <div className="mt-2 grid gap-2 md:grid-cols-3">
-                    <div><p className="font-semibold text-slate-300">Headings</p><ul className="text-slate-400">{p.headings.slice(0, 12).map((h, j) => <li key={j} style={{ paddingLeft: (h.level - 1) * 8 }}>{h.text}</li>)}</ul></div>
-                    <div><p className="font-semibold text-slate-300">Navigation</p><ul className="text-slate-400">{p.navLinks.slice(0, 15).map((l, j) => <li key={j} className="truncate">{l.text || l.href}</li>)}</ul></div>
-                    <div><p className="font-semibold text-slate-300">Forms and buttons</p>
+                    <div><p className="font-semibold text-slate-300">{tr("Headings")}</p><ul className="text-slate-400">{p.headings.slice(0, 12).map((h, j) => <li key={j} style={{ paddingLeft: (h.level - 1) * 8 }}>{h.text}</li>)}</ul></div>
+                    <div><p className="font-semibold text-slate-300">{tr("Navigation")}</p><ul className="text-slate-400">{p.navLinks.slice(0, 15).map((l, j) => <li key={j} className="truncate">{l.text || l.href}</li>)}</ul></div>
+                    <div><p className="font-semibold text-slate-300">{tr("Forms and buttons")}</p>
                       <ul className="text-slate-400">{p.forms.map((f, j) => <li key={j}>{f.method.toUpperCase()} → {f.action} ({f.inputs.map((x) => x.type).join(', ')})</li>)}</ul>
                       <p className="text-slate-500">{p.buttons.slice(0, 12).join(' · ')}</p>
                     </div>
                   </div>
-                  <p className="mt-2 text-[10px] text-slate-500">Colours: {Object.entries(p.colours).filter(([, v]) => v).map(([k, v]) => `${k} ${v}`).join(' · ')} — Fonts: {p.fonts.body}</p>
+                  <p className="mt-2 text-[10px] text-slate-500">{tr("Colours:") + " "}{Object.entries(p.colours).filter(([, v]) => v).map(([k, v]) => `${k} ${v}`).join(' · ')}{" " + tr("— Fonts:") + " "}{p.fonts.body}</p>
                 </div>
               ))}
             </div>
@@ -247,10 +241,10 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
 
           {tab === 'network' && (
             <table className="mt-3 w-full text-left text-xs">
-              <thead className="text-slate-400"><tr><th className="py-1">Host</th><th>Party</th><th>Requests</th><th>Size</th><th>Types</th><th>Tracker</th></tr></thead>
+              <thead className="text-slate-400"><tr><th className="py-1">{tr("Host")}</th><th>{tr("Party")}</th><th>{tr("Requests")}</th><th>{tr("Size")}</th><th>{tr("Types")}</th><th>{tr("Tracker")}</th></tr></thead>
               <tbody>{hosts.map((h) => (
                 <tr key={h.host} className="border-t border-slate-800 text-slate-200">
-                  <td className="break-all py-1 font-mono text-[11px]">{h.host}</td><td>{h.firstParty ? 'first' : 'third'}</td><td>{h.requests}</td>
+                  <td className="break-all py-1 font-mono text-[11px]">{h.host}</td><td>{h.firstParty ? tr("first") : tr("third")}</td><td>{h.requests}</td>
                   <td>{(h.bytes / 1024).toFixed(0)} KB</td><td className="text-slate-400">{h.types.join(', ')}</td><td className="text-amber-300">{h.tracker ? `${h.tracker} (${h.trackerCategory})` : ''}</td>
                 </tr>))}</tbody>
             </table>
@@ -258,29 +252,29 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
 
           {tab === 'scripts' && (
             <table className="mt-3 w-full text-left text-xs">
-              <thead className="text-slate-400"><tr><th className="py-1">Script</th><th>Size</th><th>Source map</th><th>Saved as</th><th>Secrets</th></tr></thead>
+              <thead className="text-slate-400"><tr><th className="py-1">{tr("Script")}</th><th>{tr("Size")}</th><th>{tr("Source map")}</th><th>{tr("Saved as")}</th><th>{tr("Secrets")}</th></tr></thead>
               <tbody>{capture.scripts.map((s) => (
                 <tr key={s.url} className="border-t border-slate-800 align-top text-slate-200">
                   <td className="break-all py-1 font-mono text-[11px]">{s.url}</td><td>{(s.bytes / 1024).toFixed(0)} KB</td>
                   <td className="text-slate-400">{s.sourceMapUrl ? `${s.sourceMap ? (s.sourceMap.status === 200 ? `public, ${s.sourceMap.sources} files${s.sourceMap.hasSourcesContent ? ' with source text' : ''}` : `HTTP ${s.sourceMap.status || s.sourceMap.error}`) : 'referenced'}` : '—'}</td>
-                  <td className="break-all font-mono text-[11px] text-slate-400">{s.file ?? ''}{s.mapFile ? ' + .map' : ''}</td>
+                  <td className="break-all font-mono text-[11px] text-slate-400">{s.file ?? ''}{s.mapFile ? " " + tr("+ .map") : ''}</td>
                   <td className="text-red-300">{s.secrets.map((x) => x.label).join(', ')}</td>
                 </tr>))}</tbody>
             </table>
           )}
-          {tab === 'scripts' && capture.scripts.some((s) => s.file) && <p className="mt-2 text-xs text-slate-400">Saved in {capture.folder}/scripts (with MANIFEST.json). Open that folder, or any saved script, in File Lens to see what it does, its original files and more.</p>}
+          {tab === 'scripts' && capture.scripts.some((s) => s.file) && <p className="mt-2 text-xs text-slate-400">{tr("Saved in") + " "}{capture.folder}{tr("/scripts (with MANIFEST.json). Open that folder, or any saved script, in File Lens to see what it does, its original files and more.")}</p>}
 
           {tab === 'behaviour' && <div className="mt-3 space-y-4 text-xs text-slate-300">
-            <p className="text-slate-400">Recorded inside each page while it ran: event listeners it added, tools it offers AI agents (WebMCP; recorded, never called), and how much of each script and style sheet it used (Chrome's coverage).</p>
+            <p className="text-slate-400">{tr("Recorded inside each page while it ran: event listeners it added, tools it offers AI agents (WebMCP; recorded, never called), and how much of each script and style sheet it used (Chrome's coverage).")}</p>
             {capture.pages.filter((p) => p.runtime).map((p) => { const rt = p.runtime!; const ls = listenerSummary(rt.listeners); const pct = (r: { bytes: number; used: number }) => (r.bytes ? Math.round((r.used / r.bytes) * 100) : 0); return (
               <div key={p.url} className="rounded border border-slate-700 p-3">
                 <h4 className="break-all text-slate-100">{p.title || p.url} <span className="font-mono text-[11px] text-slate-500">{p.url}</span></h4>
-                <p className="mt-1"><span className="text-slate-100">WebMCP tools:</span> {rt.tools.length ? '' : `none (${rt.toolsFrom})`}</p>
-                {rt.tools.map((t, i) => <p key={i} className="ml-3 font-mono text-[11px]"><span className="text-amber-200">{t.name}</span>{t.description ? ` — ${t.description}` : ''}{t.inputs.length ? ` · inputs: ${t.inputs.map((x) => (t.required.includes(x) ? `${x}*` : x)).join(', ')}` : ''}{t.readOnly ? ' · read only' : ''} <span className="text-slate-500">({t.how})</span></p>)}
-                <p className="mt-2 text-slate-100">Event listeners ({rt.listeners.reduce((n, l) => n + l.count, 0)})</p>
+                <p className="mt-1"><span className="text-slate-100">{tr("WebMCP tools:")}</span> {rt.tools.length ? '' : `none (${rt.toolsFrom})`}</p>
+                {rt.tools.map((t, i) => <p key={i} className="ml-3 font-mono text-[11px]"><span className="text-amber-200">{t.name}</span>{t.description ? ` — ${t.description}` : ''}{t.inputs.length ? ` · inputs: ${t.inputs.map((x) => (t.required.includes(x) ? `${x}*` : x)).join(', ')}` : ''}{t.readOnly ? " " + tr("· read only") : ''} <span className="text-slate-500">({t.how})</span></p>)}
+                <p className="mt-2 text-slate-100">{tr("Event listeners (")}{rt.listeners.reduce((n, l) => n + l.count, 0)})</p>
                 <table className="mt-1 w-full font-mono text-[11px]"><tbody>{ls.slice(0, 40).map((l) => <tr key={l.type} className="border-t border-slate-800"><td className="w-32 pr-3 text-amber-200">{l.type}</td><td className="w-12 pr-3">{l.count}</td><td className="break-all text-slate-400">{l.targets.join(', ')}</td></tr>)}</tbody></table>
-                {rt.coverage && <><p className="mt-2 text-slate-100">Code used</p>
-                  <table className="mt-1 w-full font-mono text-[11px]"><thead><tr className="text-slate-500"><th className="text-left font-normal">File</th><th className="text-left font-normal">Size</th><th className="text-left font-normal">Used</th></tr></thead>
+                {rt.coverage && <><p className="mt-2 text-slate-100">{tr("Code used")}</p>
+                  <table className="mt-1 w-full font-mono text-[11px]"><thead><tr className="text-slate-500"><th className="text-left font-normal">{tr("File")}</th><th className="text-left font-normal">{tr("Size")}</th><th className="text-left font-normal">{tr("Used")}</th></tr></thead>
                     <tbody>{[...rt.coverage.scripts.map((r) => ({ ...r, kind: 'JS' })), ...rt.coverage.css.map((r) => ({ ...r, kind: 'CSS' }))].sort((a, b) => (b.bytes - b.used) - (a.bytes - a.used)).slice(0, 40).map((r, i) => <tr key={i} className="border-t border-slate-800"><td className="break-all pr-3">{r.kind} {r.url}</td><td className="pr-3">{(r.bytes / 1024).toFixed(1)} KB</td><td>{pct(r)}%</td></tr>)}</tbody></table></>}
                 {rt.notes.map((n) => <p key={n} className="text-amber-300">{n}</p>)}
               </div>); })}
@@ -291,19 +285,19 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
           {tab === 'offline' && <WebsiteStandinPanel folder={capture.folder} hasNetwork={!!capture.network} clean={!capture.pages.some((p) => p.runtime)} target={target} onAddEvidence={onAddEvidence} />}
           {tab === 'cookies' && (
             <table className="mt-3 w-full text-left text-xs">
-              <thead className="text-slate-400"><tr><th className="py-1">Name</th><th>Domain</th><th>Secure</th><th>HttpOnly</th><th>SameSite</th><th>Expires</th></tr></thead>
+              <thead className="text-slate-400"><tr><th className="py-1">{tr("Name")}</th><th>{tr("Domain")}</th><th>{tr("Secure")}</th><th>{tr("HttpOnly")}</th><th>{tr("SameSite")}</th><th>{tr("Expires")}</th></tr></thead>
               <tbody>{capture.cookies.map((k, i) => (
                 <tr key={i} className="border-t border-slate-800 text-slate-200">
-                  <td className="py-1 font-mono text-[11px]">{k.name}</td><td>{k.domain}</td><td>{k.secure ? 'yes' : 'no'}</td><td>{k.httpOnly ? 'yes' : 'no'}</td><td>{k.sameSite}</td>
-                  <td>{k.session ? 'session' : k.expires ? new Date(k.expires * 1000).toISOString().slice(0, 10) : ''}</td>
+                  <td className="py-1 font-mono text-[11px]">{k.name}</td><td>{k.domain}</td><td>{k.secure ? tr("yes") : tr("no")}</td><td>{k.httpOnly ? tr("yes") : tr("no")}</td><td>{k.sameSite}</td>
+                  <td>{k.session ? tr("session") : k.expires ? new Date(k.expires * 1000).toISOString().slice(0, 10) : ''}</td>
                 </tr>))}</tbody>
             </table>
           )}
           {tab === 'build' && brief && (
             <div className="mt-3 space-y-3 text-xs">
-              <p className="text-slate-300">A brief for building a copy of this site (pages, words, layout, features): {brief.sections.map((x) => `${x.items.length} ${x.title.toLowerCase()}`).join(' · ')} · {brief.references.length} reference pictures.</p>
+              <p className="text-slate-300">{tr("A brief for building a copy of this site (pages, words, layout, features):") + " "}{brief.sections.map((x) => `${x.items.length} ${x.title.toLowerCase()}`).join(' · ')} · {brief.references.length}{" " + tr("reference pictures.")}</p>
               <div className="flex gap-2">
-                <button className={btn} onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([briefMd], { type: 'text/markdown' })); a.download = 'BRIEF.md'; a.click(); URL.revokeObjectURL(a.href); }}>Download BRIEF.md</button>
+                <button className={btn} onClick={() => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([briefMd], { type: 'text/markdown' })); a.download = 'BRIEF.md'; a.click(); URL.revokeObjectURL(a.href); }}>{tr("Download BRIEF.md")}</button>
               </div>
               <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded bg-slate-950 p-2 text-[10px] text-slate-400">{briefMd}</pre>
               <BuildAppSection
@@ -315,7 +309,7 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
               />
             </div>
           )}
-          <p className="mt-3 break-all font-mono text-[10px] text-slate-500">Saved: {capture.folder}</p>
+          <p className="mt-3 break-all font-mono text-[10px] text-slate-500">{tr("Saved:") + " "}{capture.folder}</p>
         </div>
       )}
     </Card>

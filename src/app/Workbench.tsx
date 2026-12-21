@@ -20,6 +20,8 @@
  * another plate is shown, so running jobs and results are kept. Panels with their own tabs call
  * usePlateTabs() so the tabs appear in the rail under their plate.
  */
+import { LanguageMenu } from '../locales/LanguageMenu';
+import { tr } from '../locales/ui';
 import { AiPanel } from '../features/start/AiPanel';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -54,9 +56,11 @@ export function Plate({ id, title, group, order, intro, mode, children }: PlateI
   useEffect(() => {
     if (!wb) return;
     wb.register({ id, title, group, order, intro, mode });
-    return () => wb.unregister(id);
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, title, group, order, intro, mode]);
+  const unregister = wb?.unregister;
+  useEffect(() => () => unregister?.(id), [unregister, id]);
   if (!wb) return <>{children}</>;
   const visible = wb.active === id;
   const n = wb.plates.findIndex((p) => p.id === id) + 1;
@@ -64,7 +68,7 @@ export function Plate({ id, title, group, order, intro, mode, children }: PlateI
     <div className={visible ? '' : 'hidden'} data-plate={id}>
       <div className="wb-plate-head">
         <div>
-          <div className="no">Plate {String(n).padStart(2, '0')} — {GROUP_TITLE[group]}</div>
+          <div className="no">{tr("Plate") + " "}{String(n).padStart(2, '0')} — {tr(GROUP_TITLE[group])}</div>
           <h1>{title}</h1>
           {intro && <p>{intro}</p>}
         </div>
@@ -179,43 +183,44 @@ export function Workbench({ children }: { children: ReactNode }) {
         <header className="wb-case">
           <div className="wb-brand">
             <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor"><circle cx="13" cy="13" r="10" /><circle cx="13" cy="13" r="4" stroke="var(--amber)" /><path d="M13 1v5M13 20v5M1 13h5M20 13h5" /></svg>
-            <div className="wb-brandname"><b>FILE&nbsp;LENS</b><small>Open Anything <span className="wb-version" title="File Lens version">v{__APP_VERSION__}</span></small></div>
+            <div className="wb-brandname"><b>FILE&nbsp;LENS</b><small>{tr("Open Anything") + " "}<span className="wb-version" title={tr("File Lens version")}>v{__APP_VERSION__}</span></small></div>
           </div>
           <div className="wb-specimen">
             {caseInfo ? (
               <>
                 <div className="name" title={caseInfo.name}>{caseInfo.name}</div>
-                <div className="wb-stamp" title={caseInfo.kind}>{caseInfo.kind}</div>
+                <div className="wb-stamp" title={caseInfo.kind}>{tr(caseInfo.kind)}</div>
                 <div className="wb-kv"><span>SHA-256</span><em title={caseInfo.sha256}>{caseInfo.sha256.length > 20 ? `${caseInfo.sha256.slice(0, 8)}…${caseInfo.sha256.slice(-4)}` : caseInfo.sha256}</em></div>
-                <div className="wb-kv"><span>Evidence</span><em>{caseInfo.evidence}</em></div>
+                <div className="wb-kv"><span>{tr("Evidence")}</span><em>{caseInfo.evidence}</em></div>
               </>
-            ) : <div className="empty">No study open — open a file, a folder, a website or a phone.</div>}
+            ) : <div className="empty">{tr("No study open — open a file, a folder, a website or a phone.")}</div>}
           </div>
           <div className="wb-modes">
+            <LanguageMenu />
             {(['static', 'live', 'build'] as Mode[]).map((m) => (
-              <button key={m} className={mode === m ? 'on' : ''} onClick={() => goMode(m)} title={m === 'static' ? 'Reads bytes only. Nothing runs.' : m === 'live' ? 'Runs or visits the target. Always asks first.' : 'Brief, builder and check.'}>{m}</button>
+              <button key={m} className={mode === m ? 'on' : ''} onClick={() => goMode(m)} title={tr(m === 'static' ? 'Reads bytes only. Nothing runs.' : m === 'live' ? 'Runs or visits the target. Always asks first.' : 'Brief, builder and check.')}>{tr(m)}</button>
             ))}
             {window.electron && (
               <button className={`wb-readmode ${readMode}`} onClick={() => setReadMode(readMode === 'deep' ? 'clean' : 'deep')} aria-pressed={readMode === 'deep'}
                 title={readMode === 'deep'
                   ? 'Deep: File Lens reads inside targets with every tool it has (code, scripts, decompiling, tracing). Click for Clean room.'
                   : 'Clean room: nothing inside a target is read; File Lens works from what can be seen from outside (screenshots, layout, words, behaviour, network addresses, file size and hash). Click for Deep.'}>
-                {readMode === 'deep' ? '◉ Deep' : '◌ Clean room'}
+                {readMode === 'deep' ? tr("◉ Deep") : tr("◌ Clean room")}
               </button>
             )}
-            {window.electron && <button onClick={() => { setAiSeen(true); setAiOpen(true); }} title="Which AI tears targets down and which puts them back together (your Claude, Codex, Grok, Gemini or OpenCode subscription, or the extra slot), and ask the AI about this target.">✦ AI{aiWork ? ` · working ${Math.floor(Math.max(0, aiTick - aiWork.started) / 60000)}:${String(Math.floor(Math.max(0, aiTick - aiWork.started) / 1000) % 60).padStart(2, '0')} · ${aiWork.tools} tools` : ''}</button>}
-            <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title="Darkroom / Daylight">◐ {theme === 'dark' ? 'Daylight' : 'Darkroom'}</button>
+            {window.electron && <button onClick={() => { setAiSeen(true); setAiOpen(true); }} title={tr("Which AI tears targets down and which puts them back together (your Claude, Codex, Grok, Gemini or OpenCode subscription, or the extra slot), and ask the AI about this target.")}>{tr("✦ AI")}{aiWork ? ` · working ${Math.floor(Math.max(0, aiTick - aiWork.started) / 60000)}:${String(Math.floor(Math.max(0, aiTick - aiWork.started) / 1000) % 60).padStart(2, '0')} · ${aiWork.tools} tools` : ''}</button>}
+            <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title={tr("Darkroom / Daylight")}>◐ {theme === 'dark' ? tr("Daylight") : tr("Darkroom")}</button>
           </div>
         </header>
         {aiSeen && <AiPanel open={aiOpen} target={caseInfo?.path} onClose={() => setAiOpen(false)} onBusy={setAiWork} />}
 
-        <nav className="wb-rail" aria-label="Plates">
+        <nav className="wb-rail" aria-label={tr("Plates")}>
           {GROUP_ORDER.map((g) => {
             const list = plates.filter((p) => p.group === g);
             if (!list.length) return null;
             return (
               <div key={g}>
-                <h6><span>{GROUP_TITLE[g]}</span>{g === 'case' && <span>{list.length}</span>}</h6>
+                <h6><span>{tr(GROUP_TITLE[g])}</span>{g === 'case' && <span>{list.length}</span>}</h6>
                 {list.map((p) => {
                   const n = plates.indexOf(p) + 1;
                   const t = tabs[p.id];
@@ -223,7 +228,7 @@ export function Workbench({ children }: { children: ReactNode }) {
                     <div key={p.id}>
                       <button className={active === p.id ? 'on' : ''} onClick={() => show(p.id)}><i>{String(n).padStart(2, '0')}</i><span>{p.title}</span></button>
                       {t && active === p.id && t.items.map((it) => (
-                        <button key={it.id} className={`sub ${t.active === it.id ? 'on' : ''}`} onClick={() => t.select(it.id)}><i /><span>{it.label}</span>{it.count !== undefined && <small>{it.count}</small>}</button>
+                        <button key={it.id} className={`sub ${t.active === it.id ? 'on' : ''}`} onClick={() => t.select(it.id)}><i /><span>{tr(it.label)}</span>{it.count !== undefined && <small>{it.count}</small>}</button>
                       ))}
                     </div>
                   );
@@ -237,16 +242,16 @@ export function Workbench({ children }: { children: ReactNode }) {
 
         <aside className="wb-ledger">
           <div className="wb-ltabs">
-            {(['evidence', 'notebook', 'activity'] as const).map((t) => <button key={t} className={lt === t ? 'on' : ''} onClick={() => setLt(t)}>{t}</button>)}
+            {(['evidence', 'notebook', 'activity'] as const).map((t) => <button key={t} className={lt === t ? 'on' : ''} onClick={() => setLt(t)}>{tr(t)}</button>)}
           </div>
           <div className="wb-lbody">
             <div ref={setEvEl} className={lt === 'evidence' ? '' : 'hidden'} />
             <div ref={setNbEl} className={lt === 'notebook' ? '' : 'hidden'} />
             <div className={lt === 'activity' ? '' : 'hidden'}>
-              {activity.length === 0 && <p className="text-xs text-slate-500">Nothing yet.</p>}
+              {activity.length === 0 && <p className="text-xs text-slate-500">{tr("Nothing yet.")}</p>}
               {activity.map((a, i) => <div key={i} className="wb-entry"><div className="ev"><span>{a.at}</span></div><p>{a.text}</p></div>)}
             </div>
-            {!caseInfo && lt !== 'activity' && <p className="text-xs text-slate-500">Open a study to collect evidence and notes.</p>}
+            {!caseInfo && lt !== 'activity' && <p className="text-xs text-slate-500">{tr("Open a study to collect evidence and notes.")}</p>}
           </div>
         </aside>
 
@@ -295,7 +300,7 @@ function CommandLine() {
   const [word, ...restWords] = text.trim().split(/\s+/);
   const arg = restWords.join(' ');
   const q = text.trim().toLowerCase();
-  const matches = q ? all.filter((c) => c.label.includes(q) || c.hint.toLowerCase().includes(q) || (c.takesArg && c.label.split(' ')[0] === (word ?? '').toLowerCase())) : all;
+  const matches = q ? all.filter((c) => c.label.includes(q) || tr(c.hint).toLowerCase().includes(q) || c.hint.toLowerCase().includes(q) || (c.takesArg && c.label.split(' ')[0] === (word ?? '').toLowerCase())) : all;
   const run = (c: Command | undefined) => {
     if (!c) return;
     const a = c.takesArg && c.label.split(' ')[0] === (word ?? '').toLowerCase() ? arg : '';
@@ -306,8 +311,8 @@ function CommandLine() {
 
   return (
     <footer className="wb-cmd">
-      <span className="p">filelens ›</span>
-      <input ref={input} value={text} placeholder="type a command or press /  —  e.g. open · website example.com · go code view · theme"
+      <span className="p">{tr("filelens ›")}</span>
+      <input ref={input} value={text} placeholder={tr("type a command or press /  —  e.g. open · website example.com · go code view · theme")}
         onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
         onChange={(e) => { setText(e.target.value); setSel(0); setOpen(true); }}
         onKeyDown={(e) => {
@@ -317,12 +322,12 @@ function CommandLine() {
         }} />
       <div className="st">
         {Object.entries(helpers).map(([k, v]) => <span key={k} title={v ? `${k} found` : `${k} not found`}><i className={`wb-dot ${v ? '' : 'off'}`} />{k}</span>)}
-        <span title="The agent's MCP server: node dist-agent/filelens.mjs mcp">MCP :stdio</span>
+        <span title={tr("The agent's MCP server: node dist-agent/filelens.mjs mcp")}>{tr("MCP :stdio")}</span>
       </div>
       {open && matches.length > 0 && (
         <div className="wb-palette">
           {matches.slice(0, 40).map((c, i) => (
-            <button key={c.id} className={i === sel ? 'sel' : ''} onMouseDown={(e) => { e.preventDefault(); run(c); }}><b>{c.label}</b><span>{c.hint}</span></button>
+            <button key={c.id} className={i === sel ? 'sel' : ''} onMouseDown={(e) => { e.preventDefault(); run(c); }}><b>{c.label}</b><span>{tr(c.hint)}</span></button>
           ))}
         </div>
       )}
@@ -337,7 +342,7 @@ export function PlateTabs<T extends string>({ plate, items, active, select }: { 
   return (
     <div className="mt-3 flex flex-wrap gap-1">
       {items.map((t) => (
-        <button key={t.id} onClick={() => select(t.id)} className={`px-3 py-1 text-xs ${active === t.id ? 'bg-cyan-700 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}>{t.label}</button>
+        <button key={t.id} onClick={() => select(t.id)} className={`px-3 py-1 text-xs ${active === t.id ? 'bg-cyan-700 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}>{tr(t.label)}</button>
       ))}
     </div>
   );

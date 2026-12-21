@@ -1,3 +1,18 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
+import { tr } from '../../locales/ui';
 import { useEffect, useState } from 'react';
 import { Card } from '../../components/Card';
 import { makeEvidence, type Evidence, type TargetRef } from '../../core/evidence';
@@ -149,69 +164,69 @@ export function DevicePanel({ onOpenApk }: { onOpenApk: (t: { path: string }) =>
     <Card className="p-5">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-sm font-semibold text-slate-100">Android phone</h3>
-          <p className="text-xs text-slate-400">A phone connected by USB with USB debugging on: its apps, copying an app here to inspect it, and running an app while File Lens watches.</p>
+          <h3 className="text-sm font-semibold text-slate-100">{tr("Android phone")}</h3>
+          <p className="text-xs text-slate-400">{tr("A phone connected by USB with USB debugging on: its apps, copying an app here to inspect it, and running an app while File Lens watches.")}</p>
         </div>
-        <button className={btn} onClick={() => { setOpen(true); void refresh(); }} disabled={!!busy}>{open ? 'Refresh' : 'Look for a phone'}</button>
+        <button className={btn} onClick={() => { setOpen(true); void refresh(); }} disabled={!!busy}>{open ? tr("Refresh") : tr("Look for a phone")}</button>
       </div>
       {busy && <p className="mt-2 text-xs text-slate-400">{busy}{progress && busy.startsWith('Running') ? ` ${progress}` : ''}</p>}
       {error && <p className="mt-2 rounded bg-red-950/40 px-2 py-1 text-xs text-red-300">{error}</p>}
-      {open && adb === null && <p className="mt-2 text-xs text-amber-300">ADB was not found. Install Android platform-tools (adb) and try again.</p>}
-      {open && devices && devices.length === 0 && <p className="mt-2 text-xs text-slate-400">No phone found. Connect it by USB, turn on USB debugging (Settings → Developer options) and allow this computer on the phone.</p>}
-      {devices && devices.filter((d) => d.state !== 'device').map((d) => <p key={d.serial} className="mt-2 text-xs text-amber-300">{d.serial}: {d.state === 'unauthorized' ? 'waiting for you to allow this computer on the phone' : d.state}</p>)}
+      {open && adb === null && <p className="mt-2 text-xs text-amber-300">{tr("ADB was not found. Install Android platform-tools (adb) and try again.")}</p>}
+      {open && devices && devices.length === 0 && <p className="mt-2 text-xs text-slate-400">{tr("No phone found. Connect it by USB, turn on USB debugging (Settings → Developer options) and allow this computer on the phone.")}</p>}
+      {devices && devices.filter((d) => d.state !== 'device').map((d) => <p key={d.serial} className="mt-2 text-xs text-amber-300">{d.serial}: {d.state === 'unauthorized' ? tr("waiting for you to allow this computer on the phone") : d.state}</p>)}
       {devices && devices.filter((d) => d.state === 'device').length > 1 && (
         <div className="mt-2 flex gap-2 text-xs">{devices.filter((d) => d.state === 'device').map((d) => <button key={d.serial} className={btn} onClick={() => void choose(d.serial)}>{d.model ?? d.serial}{d.serial === serial ? ' ✓' : ''}</button>)}</div>
       )}
       {info && serial && (
         <div className="mt-3 space-y-3 text-xs text-slate-300">
-          <p><span className="font-semibold text-slate-100">{info.manufacturer} {info.model}</span> · Android {info.android} (API {info.sdk}) · security patch {info.securityPatch} · {info.abis.join(', ')} · {info.rooted ? 'rooted' : 'not rooted'}{info.storage ? ` · ${info.storage}` : ''}</p>
+          <p><span className="font-semibold text-slate-100">{info.manufacturer} {info.model}</span>{" " + tr("· Android") + " "}{info.android}{" " + tr("(API") + " "}{info.sdk}{tr(") · security patch") + " "}{info.securityPatch} · {info.abis.join(', ')} · {info.rooted ? tr("rooted") : tr("not rooted")}{info.storage ? ` · ${info.storage}` : ''}</p>
           <ul>{info.findings.map((f, i) => <li key={i} className={sev[f.severity]}>{f.title} — <span className="text-slate-400">{f.detail}</span></li>)}</ul>
           <div className="flex flex-wrap items-center gap-2">
-            <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter apps" className="w-48 rounded bg-slate-900 px-2 py-1 text-slate-100" />
-            <label className="flex items-center gap-1"><input type="checkbox" checked={system} onChange={(e) => { setSystem(e.target.checked); void loadApps(serial, e.target.checked); }} /> system apps</label>
-            <button className={btn} onClick={install} disabled={!!busy}>Install an APK…</button>
-            <button className={btn} onClick={() => void traceApkFile()} disabled={!!busy}>Install a traceable copy of an APK…</button>
-            <button className={btn} onClick={async () => { const s = await call('Taking a screenshot…', () => api.deviceScreenshot(serial)); if (s) setShot(s); }} disabled={!!busy}>Screenshot</button>
-            <span className="text-slate-500">{shown.length} of {apps.length} {system ? 'system' : 'installed'} apps</span>
+            <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={tr("Filter apps")} className="w-48 rounded bg-slate-900 px-2 py-1 text-slate-100" />
+            <label className="flex items-center gap-1"><input type="checkbox" checked={system} onChange={(e) => { setSystem(e.target.checked); void loadApps(serial, e.target.checked); }} />{" " + tr("system apps")}</label>
+            <button className={btn} onClick={install} disabled={!!busy}>{tr("Install an APK…")}</button>
+            <button className={btn} onClick={() => void traceApkFile()} disabled={!!busy}>{tr("Install a traceable copy of an APK…")}</button>
+            <button className={btn} onClick={async () => { const s = await call('Taking a screenshot…', () => api.deviceScreenshot(serial)); if (s) setShot(s); }} disabled={!!busy}>{tr("Screenshot")}</button>
+            <span className="text-slate-500">{shown.length}{" " + tr("of") + " "}{apps.length} {system ? tr("system") : tr("installed")}{" " + tr("apps")}</span>
           </div>
-          {shot && <img src={shot} alt="Phone screen" className="max-h-96 rounded border border-slate-700" />}
+          {shot && <img src={shot} alt={tr("Phone screen")} className="max-h-96 rounded border border-slate-700" />}
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
             <ul className="max-h-96 overflow-y-auto rounded border border-slate-700/60 font-mono text-[11px]">
               {shown.map((a) => (
-                <li key={a.name}><button className={`w-full px-2 py-1 text-left hover:bg-slate-800 ${selected?.name === a.name ? 'bg-slate-800 text-cyan-300' : ''}`} onClick={() => void details(a.name)}>{a.name}<span className="text-slate-500"> uid {a.uid}{a.installer ? ` · from ${a.installer}` : ' · sideloaded'}</span></button></li>
+                <li key={a.name}><button className={`w-full px-2 py-1 text-left hover:bg-slate-800 ${selected?.name === a.name ? 'bg-slate-800 text-cyan-300' : ''}`} onClick={() => void details(a.name)}>{a.name}<span className="text-slate-500">{" " + tr("uid") + " "}{a.uid}{a.installer ? ` · from ${a.installer}` : " " + tr("· sideloaded")}</span></button></li>
               ))}
             </ul>
             {selected && (
               <div className="space-y-2">
                 <p className="font-mono text-sm text-slate-100">{selected.name} <span className="text-slate-400">{selected.versionName} ({selected.versionCode})</span></p>
-                <p>Target SDK {selected.targetSdk} · min SDK {selected.minSdk} · {selected.primaryCpuAbi ?? 'no native code'} · installed {selected.firstInstall} · updated {selected.lastUpdate} · {selected.splits.length} APK part(s){selected.debuggable ? ' · DEBUGGABLE' : ''}{selected.allowBackup ? ' · backup allowed' : ''}</p>
-                <p><span className="text-slate-400">Permissions granted ({selected.granted.length}):</span> {selected.granted.map((p) => p.replace('android.permission.', '')).join(', ') || 'none'}</p>
-                {selected.denied.length > 0 && <p><span className="text-slate-400">Denied:</span> {selected.denied.map((p) => p.replace('android.permission.', '')).join(', ')}</p>}
+                <p>{tr("Target SDK") + " "}{selected.targetSdk}{" " + tr("· min SDK") + " "}{selected.minSdk} · {selected.primaryCpuAbi ?? 'no native code'}{" " + tr("· installed") + " "}{selected.firstInstall}{" " + tr("· updated") + " "}{selected.lastUpdate} · {selected.splits.length}{" " + tr("APK part(s)")}{selected.debuggable ? " " + tr("· DEBUGGABLE") : ''}{selected.allowBackup ? " " + tr("· backup allowed") : ''}</p>
+                <p><span className="text-slate-400">{tr("Permissions granted (")}{selected.granted.length}):</span> {selected.granted.map((p) => p.replace('android.permission.', '')).join(', ') || 'none'}</p>
+                {selected.denied.length > 0 && <p><span className="text-slate-400">{tr("Denied:")}</span> {selected.denied.map((p) => p.replace('android.permission.', '')).join(', ')}</p>}
                 <div className="flex flex-wrap gap-2">
-                  <button className={btn} onClick={() => void pull(selected.name)} disabled={!!busy}>Copy to this computer and inspect</button>
-                  <button className={btn} onClick={() => void uninstall(selected.name)} disabled={!!busy}>Remove from phone…</button>
+                  <button className={btn} onClick={() => void pull(selected.name)} disabled={!!busy}>{tr("Copy to this computer and inspect")}</button>
+                  <button className={btn} onClick={() => void uninstall(selected.name)} disabled={!!busy}>{tr("Remove from phone…")}</button>
                 </div>
                 <div className="space-y-2 rounded border border-amber-800/50 p-2">
-                  <p className="text-amber-200">Run and watch starts the app on the phone. File Lens records its screens, the network connections it opens, its log, crashes and files it changes on shared storage. Random taps press things inside the app at random, which can change its settings or data.</p>
+                  <p className="text-amber-200">{tr("Run and watch starts the app on the phone. File Lens records its screens, the network connections it opens, its log, crashes and files it changes on shared storage. Random taps press things inside the app at random, which can change its settings or data.")}</p>
                   <div className="flex flex-wrap items-center gap-2">
-                    <label>Seconds <input type="number" min={5} max={300} value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} className="ml-1 w-16 rounded bg-slate-900 px-2 py-1 text-slate-100" /></label>
-                    <label>Random taps <input type="number" min={0} max={2000} value={explore} onChange={(e) => setExplore(Number(e.target.value))} className="ml-1 w-20 rounded bg-slate-900 px-2 py-1 text-slate-100" /></label>
-                    <label className={`flex items-center gap-1 ${gadget ? '' : 'opacity-50'}`} title={gadget ? '' : 'Install the traceable copy first'}><input type="checkbox" checked={trace && !!gadget} disabled={!gadget} onChange={(e) => setTrace(e.target.checked)} /> trace with Frida</label>
-                    <label className="flex items-center gap-1"><input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /> start this app on the phone</label>
-                    <button className={warnBtn} disabled={!confirmed || !!busy} onClick={() => void watch()}>{busy?.startsWith('Running') ? 'Running…' : 'Run and watch'}</button>
+                    <label>{tr("Seconds") + " "}<input type="number" min={5} max={300} value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} className="ml-1 w-16 rounded bg-slate-900 px-2 py-1 text-slate-100" /></label>
+                    <label>{tr("Random taps") + " "}<input type="number" min={0} max={2000} value={explore} onChange={(e) => setExplore(Number(e.target.value))} className="ml-1 w-20 rounded bg-slate-900 px-2 py-1 text-slate-100" /></label>
+                    <label className={`flex items-center gap-1 ${gadget ? '' : 'opacity-50'}`} title={gadget ? '' : 'Install the traceable copy first'}><input type="checkbox" checked={trace && !!gadget} disabled={!gadget} onChange={(e) => setTrace(e.target.checked)} />{" " + tr("trace with Frida")}</label>
+                    <label className="flex items-center gap-1"><input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />{" " + tr("start this app on the phone")}</label>
+                    <button className={warnBtn} disabled={!confirmed || !!busy} onClick={() => void watch()}>{busy?.startsWith('Running') ? tr("Running…") : tr("Run and watch")}</button>
                   </div>
                 </div>
                 <div className="space-y-2 rounded border border-slate-700/60 p-2">
-                  <p className="font-semibold text-slate-200">Trace with Frida {gadget ? <span className="text-emerald-300">— the traceable copy is installed</span> : gadget === false ? <span className="text-slate-400">— the installed app is not traceable</span> : null}</p>
+                  <p className="font-semibold text-slate-200">{tr("Trace with Frida") + " "}{gadget ? <span className="text-emerald-300">{tr("— the traceable copy is installed")}</span> : gadget === false ? <span className="text-slate-400">{tr("— the installed app is not traceable")}</span> : null}</p>
                   <p className="text-slate-400">The phone is not rooted, so File Lens traces a copy of the app with the Frida gadget added and signed with a File Lens key. Tracing reports every network request (with its address), DNS lookup and connection, files read and written, commands, code loaded at run time, encryption (with keys), device and personal data read, WebView use and messages to other apps, each with where in the app&apos;s code it came from. Making the copy changes nothing on the phone. Installing it replaces the app: Android only accepts a differently signed app after the installed one is removed, which deletes its data.</p>
-                  {frida && frida.missing.length > 0 && <p className="text-amber-300">Missing: {frida.missing.join('; ')}.</p>}
-                  {frida && !frida.missing.length && <p className="text-[10px] text-slate-500">Frida {frida.frida} (Python: {frida.python})</p>}
+                  {frida && frida.missing.length > 0 && <p className="text-amber-300">{tr("Missing:") + " "}{frida.missing.join('; ')}.</p>}
+                  {frida && !frida.missing.length && <p className="text-[10px] text-slate-500">Frida {frida.frida}{" " + tr("(Python:") + " "}{frida.python})</p>}
                   <div className="flex flex-wrap gap-2">
-                    <button className={btn} disabled={!!busy || !!frida?.missing.length} onClick={() => void makeCopy({ pkg: selected.name })}>Make a traceable copy</button>
-                    <button className={btn} disabled={!!busy || copy?.package !== selected.name} onClick={() => void installCopy()}>Install the traceable copy…</button>
-                    <button className={btn} disabled={!!busy || copy?.package !== selected.name || !gadget} onClick={() => void restoreOriginal()}>Put the original back…</button>
+                    <button className={btn} disabled={!!busy || !!frida?.missing.length} onClick={() => void makeCopy({ pkg: selected.name })}>{tr("Make a traceable copy")}</button>
+                    <button className={btn} disabled={!!busy || copy?.package !== selected.name} onClick={() => void installCopy()}>{tr("Install the traceable copy…")}</button>
+                    <button className={btn} disabled={!!busy || copy?.package !== selected.name || !gadget} onClick={() => void restoreOriginal()}>{tr("Put the original back…")}</button>
                   </div>
-                  {copy?.package === selected.name && <p className="break-all text-[10px] text-slate-400">Traceable copy ({copy.files.length} file(s), gadget {copy.gadgetVersion} for {copy.abi}, loaded from {copy.startClass}): {copy.dir}{copy.notes.map((n) => ` ${n}`)}</p>}
+                  {copy?.package === selected.name && <p className="break-all text-[10px] text-slate-400">{tr("Traceable copy (")}{copy.files.length}{" " + tr("file(s), gadget") + " "}{copy.gadgetVersion}{" " + tr("for") + " "}{copy.abi}{tr(", loaded from") + " "}{copy.startClass}): {copy.dir}{copy.notes.map((n) => ` ${n}`)}</p>}
                 </div>
               </div>
             )}
@@ -219,8 +234,8 @@ export function DevicePanel({ onOpenApk }: { onOpenApk: (t: { path: string }) =>
           {run && <RunReport run={run} />}
           {evidence.length > 0 && (
             <div className="rounded border border-slate-700/60 p-2">
-              <div className="flex items-center justify-between"><p className="font-semibold text-slate-200">Phone evidence ({evidence.length})</p>
-                <button className={btn} onClick={() => { const url = URL.createObjectURL(new Blob([JSON.stringify(evidence, null, 1)], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = 'phone-evidence.json'; a.click(); URL.revokeObjectURL(url); }}>Export JSON</button></div>
+              <div className="flex items-center justify-between"><p className="font-semibold text-slate-200">{tr("Phone evidence (")}{evidence.length})</p>
+                <button className={btn} onClick={() => { const url = URL.createObjectURL(new Blob([JSON.stringify(evidence, null, 1)], { type: 'application/json' })); const a = document.createElement('a'); a.href = url; a.download = 'phone-evidence.json'; a.click(); URL.revokeObjectURL(url); }}>{tr("Export JSON")}</button></div>
               <ul className="mt-1 max-h-48 overflow-y-auto font-mono text-[10px] text-slate-400">{evidence.map((e) => <li key={e.id}>{e.id} — {e.observation}</li>)}</ul>
             </div>
           )}
@@ -237,7 +252,7 @@ function RunReport({ run }: { run: DeviceRun }) {
   );
   return (
     <div className="space-y-3">
-      <p className="text-slate-200">Watched {run.pkg} {run.versionName} for {run.seconds} s{run.explore ? ` with ${run.explore} random taps` : ''}. Saved in <span className="font-mono">{run.folder}</span>.</p>
+      <p className="text-slate-200">{tr("Watched") + " "}{run.pkg} {run.versionName}{" " + tr("for") + " "}{run.seconds} s{run.explore ? ` with ${run.explore} random taps` : ''}{tr(". Saved in") + " "}<span className="font-mono">{run.folder}</span>.</p>
       {run.notes.map((n, i) => <p key={i} className="text-[10px] text-slate-500">{n}</p>)}
       <div className="flex gap-3 overflow-x-auto pb-2">
         {run.screens.map((s, i) => (
@@ -267,7 +282,7 @@ const TRACE_KINDS: [string, string][] = [['network', 'Network'], ['command', 'Co
 function TraceReport({ events, errors }: { events: TraceEvent[]; errors: string[] }) {
   return (
     <div className="space-y-2">
-      <p className="font-semibold text-slate-100">Frida trace — {events.length} distinct calls</p>
+      <p className="font-semibold text-slate-100">{tr("Frida trace —") + " "}{events.length}{" " + tr("distinct calls")}</p>
       {errors.map((e, i) => <p key={i} className="text-amber-300">{e}</p>)}
       <div className="grid gap-2 md:grid-cols-2">
         {TRACE_KINDS.map(([k, title]) => {

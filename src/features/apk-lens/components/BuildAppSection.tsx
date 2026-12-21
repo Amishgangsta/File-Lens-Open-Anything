@@ -12,6 +12,7 @@
 // to File Lens by Randy Vickers is encouraged.
 // See the LICENSE file.
 // ============================================================
+import { tr } from '../../../locales/ui';
 import { useEffect, useRef, useState } from 'react';
 import { Card } from '../../../components/Card';
 import { RebuildCheck, type OriginalPage } from '../../start/RebuildCheck';
@@ -89,8 +90,8 @@ export function BuildAppSection({ briefMarkdown, sourceKind, references, origina
   if (!api) {
     return (
       <Card className="p-4">
-        <h3 className="text-sm font-semibold text-slate-100">Build a copy</h3>
-        <p className="mt-1 text-xs text-slate-400">Available in the File Lens desktop app.</p>
+        <h3 className="text-sm font-semibold text-slate-100">{tr("Build a copy")}</h3>
+        <p className="mt-1 text-xs text-slate-400">{tr("Available in the File Lens desktop app.")}</p>
       </Card>
     );
   }
@@ -119,97 +120,81 @@ export function BuildAppSection({ briefMarkdown, sourceKind, references, origina
 
   return (
     <Card className="p-4">
-      <h3 className="text-sm font-semibold text-slate-100">Build a copy</h3>
-      <p className="mt-1 max-w-3xl text-xs text-slate-400">
-        Hands this brief to the AI you chose for putting it back together — your Claude Code, Codex, Grok Build, Gemini CLI or
-        OpenCode subscription, or the extra slot. It builds a copy of the original — same screens, words, layout and features — in the
-        folder below, and writes FEATURES.md listing what was built. It works only in that folder.
-      </p>
+      <h3 className="text-sm font-semibold text-slate-100">{tr("Build a copy")}</h3>
+      <p className="mt-1 max-w-3xl text-xs text-slate-400">{tr("Hands this brief to the AI you chose for putting it back together — your Claude Code, Codex, Grok Build, Gemini CLI or OpenCode subscription, or the extra slot. It builds a copy of the original — same screens, words, layout and features — in the folder below, and writes FEATURES.md listing what was built. It works only in that folder.")}</p>
       <div className="mt-2 max-w-3xl border-l-2 border-amber-400 bg-slate-900 px-3 py-2 text-xs text-slate-300">
-        <p className="font-semibold text-slate-100">Scope: front end only</p>
-        <p className="mt-1">File Lens reproduces what the original presents on screen — layout, appearance and behaviour — measured precisely and rebuilt to match. Server-side components (application code, APIs, AI prompts and model providers, stored data) are never delivered to the browser, so they cannot be observed or reproduced. Where File Lens detects them (service addresses, provider names), they are listed, and the copy substitutes working stand-ins with sample data.</p>
+        <p className="font-semibold text-slate-100">{tr("Scope: front end only")}</p>
+        <p className="mt-1">{tr("File Lens reproduces what the original presents on screen — layout, appearance and behaviour — measured precisely and rebuilt to match. Server-side components (application code, APIs, AI prompts and model providers, stored data) are never delivered to the browser, so they cannot be observed or reproduced. Where File Lens detects them (service addresses, provider names), they are listed, and the copy substitutes working stand-ins with sample data.")}</p>
       </div>
       {claude && !claude.ok && <p className="mt-2 rounded bg-red-950/40 px-3 py-2 text-xs text-red-300">{claude.error}</p>}
-      {claude?.ok && <p className="mt-1 text-[11px] text-slate-500">Builder: {claude.name ?? 'Claude Code'}{claude.model ? ` · ${claude.model}` : ''}{claude.version ? ` (${claude.version})` : ''}</p>}
+      {claude?.ok && <p className="mt-1 text-[11px] text-slate-500">{tr("Builder:") + " "}{claude.name ?? 'Claude Code'}{claude.model ? ` · ${claude.model}` : ''}{claude.version ? ` (${claude.version})` : ''}</p>}
       <div className="mt-2 max-w-3xl"><AiSettings compact="build" onChanged={() => { void api.builderCheck().then(setClaude); }} /></div>
-      <button className="mt-1 text-[11px] text-cyan-300 hover:underline" onClick={() => { void api.builderCheck().then(setClaude); }}>Check the builder again</button>
+      <button className="mt-1 text-[11px] text-cyan-300 hover:underline" onClick={() => { void api.builderCheck().then(setClaude); }}>{tr("Check the builder again")}</button>
 
       <div className="mt-3 grid gap-3 md:grid-cols-2">
-        <label className="text-xs text-slate-300">
-          New app name
-          <input value={appName} onChange={(e) => setAppName(e.target.value)} disabled={running} placeholder="For example: Studio 73"
+        <label className="text-xs text-slate-300">{tr("New app name")}<input value={appName} onChange={(e) => setAppName(e.target.value)} disabled={running} placeholder={tr("For example: Studio 73")}
             className="mt-1 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none" />
         </label>
-        <label className="text-xs text-slate-300 md:col-span-2">
-          Kind of app
-          <select value={stack} onChange={(e) => setStack(e.target.value as Stack)} disabled={running}
+        <label className="text-xs text-slate-300 md:col-span-2">{tr("Kind of app")}<select value={stack} onChange={(e) => setStack(e.target.value as Stack)} disabled={running}
             className="mt-1 block w-full rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none">
-            <option value="web">Web app (React + Vite + TypeScript) — runs and is checked on this computer</option>
-            <option value="apple">iPhone and Mac app (SwiftUI) — compiled on a Mac or by the included GitHub workflow</option>
-            <option value="godot">Godot 4 (scenes and GDScript)</option>
-            <option value="unity">Unity (C#)</option>
-            <option value="unreal">Unreal Engine 5 (C++)</option>
-            <option value="rust">Rust (desktop app or game)</option>
+            <option value="web">{tr("Web app (React + Vite + TypeScript) — runs and is checked on this computer")}</option>
+            <option value="apple">{tr("iPhone and Mac app (SwiftUI) — compiled on a Mac or by the included GitHub workflow")}</option>
+            <option value="godot">{tr("Godot 4 (scenes and GDScript)")}</option>
+            <option value="unity">{tr("Unity (C#)")}</option>
+            <option value="unreal">{tr("Unreal Engine 5 (C++)")}</option>
+            <option value="rust">{tr("Rust (desktop app or game)")}</option>
           </select>
           {engine && <span className={`mt-1 block text-[11px] ${engine.found ? 'text-emerald-300' : 'text-amber-300'}`}>{engine.found ? `Found on this computer${engine.version ? `: ${engine.version}` : ''}. The builder builds and checks the project with it.` : `Not on this computer. ${engine.get} Without it the builder still writes the whole project, but cannot compile or run it here.`}</span>}
-          {stack === 'apple' && <span className="mt-1 block text-[11px] text-slate-400">The builder writes a SwiftUI app for iPhone and Mac with an XcodeGen project. {navigator.platform.startsWith('Mac') ? 'On this Mac it compiles it with Xcode.' : 'This computer cannot compile Swift for Apple, so the folder also gets .github/workflows/apple-build.yml: push the folder to a GitHub repository and run that workflow to compile it for the iPhone simulator and the Mac and get a screenshot.'}</span>}
+          {stack === 'apple' && <span className="mt-1 block text-[11px] text-slate-400">{tr("The builder writes a SwiftUI app for iPhone and Mac with an XcodeGen project.") + " "}{navigator.platform.startsWith('Mac') ? tr("On this Mac it compiles it with Xcode.") : tr("This computer cannot compile Swift for Apple, so the folder also gets .github/workflows/apple-build.yml: push the folder to a GitHub repository and run that workflow to compile it for the iPhone simulator and the Mac and get a screenshot.")}</span>}
         </label>
-        <label className="text-xs text-slate-300 md:col-span-2">
-          Look
-          <select value={fidelity} onChange={(e) => setFidelity(e.target.value as 'close' | 'own')} disabled={running}
+        <label className="text-xs text-slate-300 md:col-span-2">{tr("Look")}<select value={fidelity} onChange={(e) => setFidelity(e.target.value as 'close' | 'own')} disabled={running}
             className="mt-1 block w-full rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none">
-            <option value="close">Match the original pixel by pixel and word by word (pictures in the same frames)</option>
-            <option value="own">Own design with a similar feel (same pages and navigation)</option>
+            <option value="close">{tr("Match the original pixel by pixel and word by word (pictures in the same frames)")}</option>
+            <option value="own">{tr("Own design with a similar feel (same pages and navigation)")}</option>
           </select>
         </label>
-        <label className="text-xs text-slate-300 md:col-span-2">
-          Folder (must be new or empty)
-          <div className="mt-1 flex gap-2">
+        <label className="text-xs text-slate-300 md:col-span-2">{tr("Folder (must be new or empty)")}<div className="mt-1 flex gap-2">
             <input value={folder} onChange={(e) => { setFolder(e.target.value); setFolderTouched(true); }} disabled={running}
               className="w-full rounded border border-slate-600 bg-slate-900 px-2 py-1.5 font-mono text-xs text-slate-100 focus:border-cyan-500 focus:outline-none" />
             <button disabled={running} onClick={async () => { const f = await api.builderChooseFolder(); if (f) { setFolder(f); setFolderTouched(true); } }}
-              className="shrink-0 rounded border border-slate-600 px-3 text-xs text-slate-100 hover:bg-slate-800 disabled:opacity-50">Choose…</button>
+              className="shrink-0 rounded border border-slate-600 px-3 text-xs text-slate-100 hover:bg-slate-800 disabled:opacity-50">{tr("Choose…")}</button>
           </div>
         </label>
         <div className="rounded border border-slate-700/60 p-2 text-xs text-slate-300 md:col-span-2">
-          <p className="font-semibold text-slate-200">Pictures and 3D models (optional)</p>
-          <p className="mt-0.5 text-[11px] text-slate-400">With your own fal.ai, OpenAI, OpenRouter, xAI or Meshy key, the builder can make original pictures (about $0.08–0.15 each) and 3D models (about $0.40–0.50 each) for the new app. Keys are stored encrypted on this computer and given only to File Lens's generation tool during a build.</p>
+          <p className="font-semibold text-slate-200">{tr("Pictures and 3D models (optional)")}</p>
+          <p className="mt-0.5 text-[11px] text-slate-400">{tr("With your own fal.ai, OpenAI, OpenRouter, xAI or Meshy key, the builder can make original pictures (about $0.08–0.15 each) and 3D models (about $0.40–0.50 each) for the new app. Keys are stored encrypted on this computer and given only to File Lens's generation tool during a build.")}</p>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <span className="text-[11px] text-slate-400">Saved keys: {keys ? (Object.entries(keys).filter(([, v]) => v).map(([k]) => ({ fal: 'fal.ai', openai: 'OpenAI', meshy: 'Meshy', openrouter: 'OpenRouter', xai: 'xAI' } as Record<string, string>)[k] ?? k).join(', ') || 'none') : '…'}</span>
+            <span className="text-[11px] text-slate-400">{tr("Saved keys:") + " "}{keys ? (Object.entries(keys).filter(([, v]) => v).map(([k]) => ({ fal: 'fal.ai', openai: 'OpenAI', meshy: 'Meshy', openrouter: 'OpenRouter', xai: 'xAI' } as Record<string, string>)[k] ?? k).join(', ') || 'none') : '…'}</span>
             <select value={keyDraft.provider} onChange={(e) => setKeyDraft({ provider: e.target.value as AssetProvider, key: '' })} disabled={running} className="rounded border border-slate-600 bg-slate-900 px-1 py-1 text-xs text-slate-100">
-              <option value="fal">fal.ai (pictures and 3D)</option><option value="openai">OpenAI (pictures)</option><option value="openrouter">OpenRouter (pictures)</option><option value="xai">xAI / Grok (pictures)</option><option value="meshy">Meshy (3D)</option>
+              <option value="fal">{tr("fal.ai (pictures and 3D)")}</option><option value="openai">{tr("OpenAI (pictures)")}</option><option value="openrouter">{tr("OpenRouter (pictures)")}</option><option value="xai">{tr("xAI / Grok (pictures)")}</option><option value="meshy">{tr("Meshy (3D)")}</option>
             </select>
-            <input type="password" value={keyDraft.key} onChange={(e) => setKeyDraft({ ...keyDraft, key: e.target.value })} disabled={running} placeholder="API key" autoComplete="off"
+            <input type="password" value={keyDraft.key} onChange={(e) => setKeyDraft({ ...keyDraft, key: e.target.value })} disabled={running} placeholder={tr("API key")} autoComplete="off"
               className="w-56 rounded border border-slate-600 bg-slate-900 px-2 py-1 font-mono text-xs text-slate-100 focus:border-cyan-500 focus:outline-none" />
             <button disabled={running || !keyDraft.key.trim()} onClick={async () => { const r = await api.assetSetKey(keyDraft.provider, keyDraft.key); if (r.ok) { setKeys(r.result); setKeyDraft({ ...keyDraft, key: '' }); } else setError(r.error); }}
-              className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-100 hover:bg-slate-800 disabled:opacity-40">Save key</button>
-            {keys?.[keyDraft.provider] && <button disabled={running} onClick={async () => { const r = await api.assetSetKey(keyDraft.provider, null); if (r.ok) setKeys(r.result); }} className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-100 hover:bg-slate-800">Remove key</button>}
+              className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-100 hover:bg-slate-800 disabled:opacity-40">{tr("Save key")}</button>
+            {keys?.[keyDraft.provider] && <button disabled={running} onClick={async () => { const r = await api.assetSetKey(keyDraft.provider, null); if (r.ok) setKeys(r.result); }} className="rounded border border-slate-600 px-2 py-1 text-xs text-slate-100 hover:bg-slate-800">{tr("Remove key")}</button>}
           </div>
           <label className="mt-2 flex items-center gap-2">
-            <input type="checkbox" checked={makeAssets} onChange={(e) => setMakeAssets(e.target.checked)} disabled={running || !keys || !Object.values(keys).some(Boolean)} />
-            Let the builder make pictures and 3D models with these keys
-          </label>
+            <input type="checkbox" checked={makeAssets} onChange={(e) => setMakeAssets(e.target.checked)} disabled={running || !keys || !Object.values(keys).some(Boolean)} />{tr("Let the builder make pictures and 3D models with these keys")}</label>
         </div>
-        <label className="text-xs text-slate-300 md:col-span-2">
-          Anything else? (optional)
-          <textarea value={notes} onChange={(e) => setNotes(e.target.value)} disabled={running} rows={2} placeholder="For example: keep it simple, dark theme, focus on rooms and chat"
+        <label className="text-xs text-slate-300 md:col-span-2">{tr("Anything else? (optional)")}<textarea value={notes} onChange={(e) => setNotes(e.target.value)} disabled={running} rows={2} placeholder={tr("For example: keep it simple, dark theme, focus on rooms and chat")}
             className="mt-1 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none" />
         </label>
         <label className="flex items-start gap-2 text-xs text-slate-200 md:col-span-2">
           <input type="checkbox" className="mt-0.5" checked={permission} onChange={(e) => setPermission(e.target.checked)} disabled={running} />
-          <span><span className="font-semibold">Permission Given</span> — I own this or have the owner's permission to copy it exactly (look and words). The builder is told so, and it is written in the build's REQUEST.json.</span>
+          <span><span className="font-semibold">{tr("Permission Given")}</span>{" " + tr("— I own this or have the owner's permission to copy it exactly (look and words). The builder is told so, and it is written in the build's REQUEST.json.")}</span>
         </label>
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {!running ? (
           <button onClick={start} disabled={!!nameProblem || !folder || !claude?.ok}
-            className="rounded bg-cyan-500 px-4 py-1.5 text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-40">Start building</button>
+            className="rounded bg-cyan-500 px-4 py-1.5 text-xs font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-40">{tr("Start building")}</button>
         ) : (
-          <button onClick={stop} className="rounded bg-red-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-red-500">Stop</button>
+          <button onClick={stop} className="rounded bg-red-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-red-500">{tr("Stop")}</button>
         )}
         {status !== 'idle' && folder && (
-          <button onClick={() => api.builderOpenFolder(folder)} className="rounded border border-slate-600 px-3 py-1.5 text-xs text-slate-100 hover:bg-slate-800">Open folder</button>
+          <button onClick={() => api.builderOpenFolder(folder)} className="rounded border border-slate-600 px-3 py-1.5 text-xs text-slate-100 hover:bg-slate-800">{tr("Open folder")}</button>
         )}
         {nameProblem && !running && <span className="text-[11px] text-amber-300">{nameProblem}</span>}
         <span className="text-[11px] text-slate-400">
@@ -224,9 +209,9 @@ export function BuildAppSection({ briefMarkdown, sourceKind, references, origina
 
       {status === 'done' && folder && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded border border-emerald-700/60 bg-emerald-950/30 px-3 py-2 text-xs">
-          <span className="font-semibold text-emerald-300">Your copy is built.</span>
-          <button className="rounded bg-emerald-500 px-3 py-1 font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-40" disabled={opened?.busy} onClick={() => void openCopy()}>{opened?.busy ? 'Starting it…' : 'Open it in the browser'}</button>
-          {opened?.url && <span className="text-slate-300">Opened at <span className="select-text font-mono">{opened.url}</span> (runs while File Lens is open)</span>}
+          <span className="font-semibold text-emerald-300">{tr("Your copy is built.")}</span>
+          <button className="rounded bg-emerald-500 px-3 py-1 font-semibold text-slate-950 hover:bg-emerald-400 disabled:opacity-40" disabled={opened?.busy} onClick={() => void openCopy()}>{opened?.busy ? tr("Starting it…") : tr("Open it in the browser")}</button>
+          {opened?.url && <span className="text-slate-300">{tr("Opened at") + " "}<span className="select-text font-mono">{opened.url}</span>{" " + tr("(runs while File Lens is open)")}</span>}
           {opened?.error && <span className="select-text text-amber-300">{opened.error}</span>}
         </div>
       )}

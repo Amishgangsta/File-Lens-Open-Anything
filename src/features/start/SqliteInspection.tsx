@@ -12,6 +12,7 @@
 // to File Lens by Randy Vickers is encouraged.
 // See the LICENSE file.
 // ============================================================
+import { tr } from '../../locales/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { Card } from '../../components/Card';
 import type { Evidence, TargetRef } from '../../core/evidence';
@@ -53,20 +54,20 @@ export function SqliteInspection({ target, file, onEvidence }: { target: TargetR
     const name = table || opened.counts[0]?.name; if (!name) return null;
     try { return tableRows(opened.db as SqliteDb, name, { offset: 0, limit: 1_000_000 }); } catch (e) { return { error: (e as Error).message }; }
   }, [opened, table]);
-  if (state.loading) return <Card className="p-5"><p className="text-sm text-slate-400">Reading the database…</p></Card>;
+  if (state.loading) return <Card className="p-5"><p className="text-sm text-slate-400">{tr("Reading the database…")}</p></Card>;
   if (state.error || !opened) return <Card className="p-5"><p className="text-sm text-red-300">{state.error}</p></Card>;
   if ('error' in opened) return <Card className="p-5"><p className="text-sm text-red-300">{opened.error}</p></Card>;
   const { db, counts, freed } = opened; const h = db.header;
   const rows = current && 'rows' in current ? current.rows.filter((r) => !find || r.values.some((v) => showValue(v, 100000).toLowerCase().includes(find.toLowerCase()))) : [];
   return (
     <Card className="p-5 text-xs text-slate-300">
-      <h3 className="text-sm font-semibold text-slate-100">SQLite database</h3>
-      <p className="mt-1">{h.pageCount.toLocaleString()} pages × {h.pageSize} bytes · {h.encoding} · written by SQLite {h.sqliteVersion} · changed {h.changeCounter} times{h.userVersion ? ` · user_version ${h.userVersion}` : ''}{h.application ? ` · ${h.application}` : h.applicationId ? ` · application id 0x${h.applicationId.toString(16)}` : ''}{h.writeVersion === 2 ? ' · WAL mode' : ''} · {h.freelistCount} free pages</p>
-      <p className="text-slate-400">Read by File Lens itself: no SQL is run and the file is not changed.</p>
+      <h3 className="text-sm font-semibold text-slate-100">{tr("SQLite database")}</h3>
+      <p className="mt-1">{h.pageCount.toLocaleString()}{" " + tr("pages ×") + " "}{h.pageSize}{" " + tr("bytes ·") + " "}{h.encoding}{" " + tr("· written by SQLite") + " "}{h.sqliteVersion}{" " + tr("· changed") + " "}{h.changeCounter}{" " + tr("times")}{h.userVersion ? ` · user_version ${h.userVersion}` : ''}{h.application ? ` · ${h.application}` : h.applicationId ? ` · application id 0x${h.applicationId.toString(16)}` : ''}{h.writeVersion === 2 ? " " + tr("· WAL mode") : ''} · {h.freelistCount}{" " + tr("free pages")}</p>
+      <p className="text-slate-400">{tr("Read by File Lens itself: no SQL is run and the file is not changed.")}</p>
       {db.wal && <div className="mt-2 rounded border border-slate-700 p-2">
-        <p>Waiting changes (-wal file): {db.wal.valid ? `${db.wal.frames} frames, ${db.wal.committedFrames} committed in ${db.wal.commits} transaction(s), ${db.wal.pages.length} pages newer than the main file` : 'not readable'}</p>
+        <p>{tr("Waiting changes (-wal file):") + " "}{db.wal.valid ? `${db.wal.frames} frames, ${db.wal.committedFrames} committed in ${db.wal.commits} transaction(s), ${db.wal.pages.length} pages newer than the main file` : tr("not readable")}</p>
         {db.wal.notes.map((n) => <p key={n} className="text-amber-300">{n}</p>)}
-        {db.wal.valid && <label className="mt-1 flex items-center gap-2"><input type="checkbox" checked={useWal} onChange={(e) => { setUseWal(e.target.checked); setPage(0); }} /> Show the newest state (with the committed changes from the -wal file)</label>}
+        {db.wal.valid && <label className="mt-1 flex items-center gap-2"><input type="checkbox" checked={useWal} onChange={(e) => { setUseWal(e.target.checked); setPage(0); }} />{" " + tr("Show the newest state (with the committed changes from the -wal file)")}</label>}
       </div>}
       {db.notes.map((n) => <p key={n} className="text-amber-300">{n}</p>)}
       <div className="mt-3 flex flex-wrap items-center gap-1">
@@ -78,22 +79,22 @@ export function SqliteInspection({ target, file, onEvidence }: { target: TargetR
         <div>
           {current && 'error' in current && <p className="text-red-300">{current.error}</p>}
           {current && 'rows' in current && <>
-            <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-slate-100">{current.table}</span><span className="text-slate-500">{current.total.toLocaleString()} rows{current.withoutRowid ? ' · WITHOUT ROWID' : ''}</span>
-              <input className="ml-auto w-56 rounded border border-slate-700 bg-slate-900 px-2 py-1" placeholder="Show rows containing…" value={find} onChange={(e) => { setFind(e.target.value); setPage(0); }} />
-              {rows.length > PAGE && <><button className={btn} disabled={page === 0} onClick={() => setPage(page - 1)}>‹</button><span>{page * PAGE + 1}–{Math.min(rows.length, (page + 1) * PAGE)} of {rows.length.toLocaleString()}</span><button className={btn} disabled={(page + 1) * PAGE >= rows.length} onClick={() => setPage(page + 1)}>›</button></>}</div>
-            <div className="mt-2 max-h-[65vh] overflow-auto"><table className="w-full font-mono text-[11px]"><thead className="sticky top-0 bg-slate-900"><tr>{!current.withoutRowid && <th className={th}>rowid</th>}{current.columns.map((c) => <th key={c} className={th}>{c}</th>)}</tr></thead>
+            <div className="flex flex-wrap items-center gap-2"><span className="font-mono text-slate-100">{current.table}</span><span className="text-slate-500">{current.total.toLocaleString()}{" " + tr("rows")}{current.withoutRowid ? " " + tr("· WITHOUT ROWID") : ''}</span>
+              <input className="ml-auto w-56 rounded border border-slate-700 bg-slate-900 px-2 py-1" placeholder={tr("Show rows containing…")} value={find} onChange={(e) => { setFind(e.target.value); setPage(0); }} />
+              {rows.length > PAGE && <><button className={btn} disabled={page === 0} onClick={() => setPage(page - 1)}>‹</button><span>{page * PAGE + 1}–{Math.min(rows.length, (page + 1) * PAGE)}{" " + tr("of") + " "}{rows.length.toLocaleString()}</span><button className={btn} disabled={(page + 1) * PAGE >= rows.length} onClick={() => setPage(page + 1)}>›</button></>}</div>
+            <div className="mt-2 max-h-[65vh] overflow-auto"><table className="w-full font-mono text-[11px]"><thead className="sticky top-0 bg-slate-900"><tr>{!current.withoutRowid && <th className={th}>{tr("rowid")}</th>}{current.columns.map((c) => <th key={c} className={th}>{c}</th>)}</tr></thead>
               <tbody>{rows.slice(page * PAGE, (page + 1) * PAGE).map((r, i) => <tr key={`${String(r.rowid)}-${i}`} className="border-t border-slate-800 align-top">{!current.withoutRowid && <td className="pr-3 text-slate-500">{String(r.rowid)}</td>}{r.values.map((v, k) => <td key={k} className={`max-w-[28rem] break-words pr-3 ${v === null ? 'text-slate-600' : typeof v === 'number' || typeof v === 'bigint' ? 'text-cyan-200' : v instanceof Uint8Array ? 'text-amber-200' : ''}`}>{showValue(v)}</td>)}</tr>)}</tbody></table></div>
           </>}
         </div>
       </div>}
 
-      {tab === 'schema' && <div className="mt-3 space-y-2">{db.schema.map((s) => <div key={`${s.type}-${s.name}`} className="rounded border border-slate-800 p-2"><div><span className="text-slate-500">{s.type}</span> <span className="font-mono text-slate-100">{s.name}</span>{s.table !== s.name ? <span className="text-slate-500"> on {s.table}</span> : null}{s.rootPage ? <span className="text-slate-600"> · root page {s.rootPage}</span> : null}</div>{s.sql && <pre className="mt-1 whitespace-pre-wrap font-mono text-[11px] text-slate-300">{s.sql}</pre>}</div>)}</div>}
+      {tab === 'schema' && <div className="mt-3 space-y-2">{db.schema.map((s) => <div key={`${s.type}-${s.name}`} className="rounded border border-slate-800 p-2"><div><span className="text-slate-500">{s.type}</span> <span className="font-mono text-slate-100">{s.name}</span>{s.table !== s.name ? <span className="text-slate-500">{" " + tr("on") + " "}{s.table}</span> : null}{s.rootPage ? <span className="text-slate-600">{" " + tr("· root page") + " "}{s.rootPage}</span> : null}</div>{s.sql && <pre className="mt-1 whitespace-pre-wrap font-mono text-[11px] text-slate-300">{s.sql}</pre>}</div>)}</div>}
 
       {tab === 'deleted' && <div className="mt-3">
-        <p className="text-slate-400">{freed.freePages.length} free pages ({freed.trunkPages.length} list pages). {freed.note}</p>
-        {freed.rows.length ? <div className="mt-2 max-h-[65vh] overflow-auto"><table className="w-full font-mono text-[11px]"><thead className="sticky top-0 bg-slate-900"><tr><th className={th}>Page</th><th className={th}>rowid</th><th className={th}>Likely table</th><th className={th}>Values</th></tr></thead>
+        <p className="text-slate-400">{freed.freePages.length}{" " + tr("free pages (")}{freed.trunkPages.length}{" " + tr("list pages).") + " "}{freed.note}</p>
+        {freed.rows.length ? <div className="mt-2 max-h-[65vh] overflow-auto"><table className="w-full font-mono text-[11px]"><thead className="sticky top-0 bg-slate-900"><tr><th className={th}>{tr("Page")}</th><th className={th}>{tr("rowid")}</th><th className={th}>{tr("Likely table")}</th><th className={th}>{tr("Values")}</th></tr></thead>
           <tbody>{freed.rows.slice(0, 2000).map((r, i) => <tr key={i} className="border-t border-slate-800 align-top"><td className="pr-3 text-slate-500">{r.page}</td><td className="pr-3">{String(r.rowid)}</td><td className="pr-3 text-slate-400">{r.table ?? '?'}</td><td className="break-words">{r.values.map((v) => showValue(v, 120)).join(' | ')}</td></tr>)}</tbody></table></div>
-          : <p className="mt-2 text-slate-500">No deleted rows are readable (free pages were wiped, reused, or there are none).</p>}
+          : <p className="mt-2 text-slate-500">{tr("No deleted rows are readable (free pages were wiped, reused, or there are none).")}</p>}
       </div>}
     </Card>
   );

@@ -19,6 +19,9 @@
  * to the requests it set off. Everything here is pure; the desktop side reads the files.
  */
 
+import { reportWords } from '../locales/reports';
+import type { Language } from '../locales/language';
+
 export type StepKind = 'navigate' | 'click' | 'type' | 'key' | 'scroll' | 'submit' | 'hover' | 'other';
 export interface Step { n: number; kind: StepKind; target: string; value?: string; url?: string; time?: number; end?: number; result?: string; appeared?: string[]; disappeared?: string[]; source: string;
   /** The recorder went back afterwards (File Lens presses a button, notes what happened, then returns to the page). */
@@ -285,50 +288,52 @@ export function buildAppReport(input: AppInput): AppReport {
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 const STEP_WORD: Record<StepKind, string> = { navigate: 'Opened', click: 'Pressed', type: 'Typed into', key: 'Pressed the key', scroll: 'Scrolled', submit: 'Sent the form', hover: 'Pointed at', other: 'Did' };
-export function stepText(s: Step): string {
+export function stepText(s: Step, language: Language = 'en'): string {
+  const { word } = reportWords(language);
   // Typed text is never shown (it can be an email, a password or a code); only its length.
-  const v = s.value !== undefined && s.kind === 'type' ? ` (${s.value.length} characters)` : '';
-  return `${STEP_WORD[s.kind]} ${s.target}${v}${s.result ? ` → ${s.result}` : ''}${s.appeared?.length ? ` → appeared: ${s.appeared.slice(0, 6).join(', ')}` : ''}`;
+  const v = s.value !== undefined && s.kind === 'type' ? ` (${s.value.length} ${word(s.value.length === 1 && language !== 'en' ? 'character' : 'characters')})` : '';
+  return `${word(STEP_WORD[s.kind])} ${s.target}${v}${s.result ? ` → ${s.result}` : ''}${s.appeared?.length ? ` → ${word('appeared')}: ${s.appeared.slice(0, 6).join(', ')}` : ''}`;
 }
 
-export function appReportMarkdown(r: AppReport): string {
-  const L: string[] = [`# Application report: ${r.name}`, ''];
+export function appReportMarkdown(r: AppReport, language: Language = 'en'): string {
+  const { word, count, note } = reportWords(language);
+  const L: string[] = [`# ${word('Application report')}: ${r.name}`, ''];
   const t = r.totals;
-  L.push(`${count(t.screens, 'screen')} · ${count(t.steps, 'recorded step')} · ${count(t.requests, 'request')} to ${count(t.hosts, 'host')} · ${count(r.api.length, 'back-end call')} · ${count(t.shots, 'screenshot')} · ${t.html} HTML and ${count(t.css, 'CSS file')}`, '');
-  if (r.notes.length) { L.push('## What could not be tied together', ''); for (const n of r.notes) L.push(`- ${n}`); L.push(''); }
-  L.push('## Screens', '');
+  L.push(`${count(t.screens, 'screen')} · ${count(t.steps, 'recorded step')} · ${count(t.requests, 'request')} ${word('to')} ${count(t.hosts, 'host')} · ${count(r.api.length, 'back-end call')} · ${count(t.shots, 'screenshot')} · ${t.html} HTML ${word('and')} ${count(t.css, 'CSS file')}`, '');
+  if (r.notes.length) { L.push('## ' + word('What could not be tied together'), ''); for (const n of r.notes) L.push(`- ${note(n)}`); L.push(''); }
+  L.push('## ' + word('Screens'), '');
   for (const s of r.screens) {
-    L.push(`### ${s.title || s.url}`, '', `Address: ${s.url}  `, `From: ${s.sources.join(', ')}`, '');
+    L.push(`### ${s.title || s.url}`, '', `${word('Address')}: ${s.url}  `, `${word('From')}: ${s.sources.join(', ')}`, '');
     if (s.html) {
-      if (s.html.headings.length) L.push(`- Headings: ${s.html.headings.slice(0, 8).join(' · ')}`);
-      if (s.html.buttons.length) L.push(`- Buttons: ${s.html.buttons.slice(0, 15).join(', ')}`);
-      for (const f of s.formTargets) L.push(`- Form ${f.form}${f.request ? ` → sent as ${f.request}` : ' → not seen being sent'}`);
+      if (s.html.headings.length) L.push(`- ${word('Headings')}: ${s.html.headings.slice(0, 8).join(' · ')}`);
+      if (s.html.buttons.length) L.push(`- ${word('Buttons')}: ${s.html.buttons.slice(0, 15).join(', ')}`);
+      for (const f of s.formTargets) L.push(`- ${word('Form')} ${f.form}${f.request ? ` → ${word('sent as')} ${f.request}` : ' → ' + word('not seen being sent')}`);
     }
-    for (const c of s.css) L.push(`- Style sheet ${c.name}${c.matched ? '' : ' (matched by shared classes)'}: ${count(c.facts.rules, 'rule')}${c.facts.fonts.length ? `, fonts ${c.facts.fonts.slice(0, 4).join(', ')}` : ''}${c.facts.colours.length ? `, ${count(c.facts.colours.length, 'colour')}` : ''}${c.facts.media.length ? `, ${count(c.facts.media.length, 'screen-size rule')}` : ''}`);
-    if (s.usedCssClasses !== undefined) L.push(`- Classes: ${s.usedCssClasses} used on this screen ${s.usedCssClasses === 1 ? 'is' : 'are'} styled; ${count(s.unusedCssClasses ?? 0, 'styled class', 'styled classes')} not used here`);
-    if (s.requests.total) L.push(`- Loads ${count(s.requests.total, 'request')} (${Object.entries(s.requests.byType).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${k}`).join(', ')}) from ${count(s.requests.hosts.length, 'host')}`);
+    for (const c of s.css) L.push(`- ${word('Style sheet')} ${c.name}${c.matched ? '' : ' (' + word('matched by shared classes') + ')'}: ${count(c.facts.rules, 'rule')}${c.facts.fonts.length ? `, ${word('fonts')} ${c.facts.fonts.slice(0, 4).join(', ')}` : ''}${c.facts.colours.length ? `, ${count(c.facts.colours.length, 'colour')}` : ''}${c.facts.media.length ? `, ${count(c.facts.media.length, 'screen-size rule')}` : ''}`);
+    if (s.usedCssClasses !== undefined) L.push(`- ${word('Classes')}: ${s.usedCssClasses} ${language === 'en' ? `used on this screen ${s.usedCssClasses === 1 ? 'is' : 'are'} styled` : word('used on this screen')}; ${count(s.unusedCssClasses ?? 0, 'styled class', 'styled classes')} ${word('not used here')}`);
+    if (s.requests.total) L.push(`- ${word('Loads')} ${count(s.requests.total, 'request')} (${Object.entries(s.requests.byType).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n} ${k}`).join(', ')}) ${word('from')} ${count(s.requests.hosts.length, 'host')}`);
     const api = uniq(s.requests.api.map(route));
-    if (api.length) L.push(`- Back-end calls: ${api.slice(0, 12).join('; ')}${api.length > 12 ? `; and ${api.length - 12} more` : ''}`);
-    if (s.shots.length) L.push(`- Screenshots: ${s.shots.map((x) => x.name).slice(0, 6).join(', ')}`);
-    if (s.steps.length) L.push(`- Recorded steps here: ${s.steps.slice(0, 20).join(', ')}`);
+    if (api.length) L.push(`- ${word('Back-end calls')}: ${api.slice(0, 12).join('; ')}${api.length > 12 ? `; ${word('and')} ${api.length - 12} ${word('more')}` : ''}`);
+    if (s.shots.length) L.push(`- ${word('Screenshots')}: ${s.shots.map((x) => x.name).slice(0, 6).join(', ')}`);
+    if (s.steps.length) L.push(`- ${word('Recorded steps here')}: ${s.steps.slice(0, 20).join(', ')}`);
     L.push('');
   }
   if (r.timeline.length) {
-    L.push('## What the user did', '');
+    L.push('## ' + word('What the user did'), '');
     for (const x of r.timeline) {
       const api = uniq(x.requests.filter((q) => requestType(q) === 'api').map(route));
-      L.push(`${x.step.n}. ${stepText(x.step)}${x.screen ? ` (on ${x.screen})` : ''}`);
-      if (x.requests.length) L.push(`   - Set off ${count(x.requests.length, 'request')}${api.length ? `; back-end calls: ${api.slice(0, 8).join('; ')}${api.length > 8 ? '; …' : ''}` : ''} (${x.basis})`);
-      if (x.shot) L.push(`   - Screenshot after it: ${x.shot.name}`);
+      L.push(`${x.step.n}. ${stepText(x.step, language)}${x.screen ? ` (${word('on')} ${x.screen})` : ''}`);
+      if (x.requests.length) L.push(`   - ${word('Set off')} ${count(x.requests.length, 'request')}${api.length ? `; ${word('back-end calls')}: ${api.slice(0, 8).join('; ')}${api.length > 8 ? '; …' : ''}` : ''} (${note(x.basis)})`);
+      if (x.shot) L.push(`   - ${word('Screenshot after it')}: ${x.shot.name}`);
     }
     L.push('');
   }
   if (r.api.length) {
-    L.push('## Back-end calls', '', '| Call | Times | Screens | Steps |', '|---|---|---|---|');
+    L.push('## ' + word('Back-end calls'), '', '| ' + ['Call', 'Times', 'Screens', 'Steps'].map(word).join(' | ') + ' |', '|---|---|---|---|');
     for (const a of r.api.slice(0, 80)) L.push(`| ${a.key} | ${a.count} | ${a.screens.length} | ${a.steps.join(', ') || '—'} |`);
-    if (r.api.length > 80) L.push('', `…and ${r.api.length - 80} more.`);
+    if (r.api.length > 80) L.push('', `…${word('and')} ${r.api.length - 80} ${word('more')}.`);
     L.push('');
   }
-  if (r.hosts.length) { L.push('## Hosts', ''); for (const h of r.hosts.slice(0, 40)) L.push(`- ${h.host}: ${count(h.requests, 'request')}${h.firstParty ? '' : ' (external)'}`); L.push(''); }
+  if (r.hosts.length) { L.push('## ' + word('Hosts'), ''); for (const h of r.hosts.slice(0, 40)) L.push(`- ${h.host}: ${count(h.requests, 'request')}${h.firstParty ? '' : ' (' + word('external') + ')'}`); L.push(''); }
   return L.join('\n');
 }

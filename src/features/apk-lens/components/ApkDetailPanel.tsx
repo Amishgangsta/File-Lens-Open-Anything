@@ -1,3 +1,18 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
+import { tr } from '../../../locales/ui';
 import { useEffect, useState } from 'react';
 import { Card } from '../../../components/Card';
 import type { ApkFileEntry } from '../types/apkTypes';
@@ -52,16 +67,12 @@ function ImageLightbox({ src, name, onClose }: { src: string; name: string; onCl
         <button
           onClick={() => setZoom(0.5)}
           className="rounded bg-slate-700 px-2 py-1 text-xs text-slate-200 hover:bg-slate-600"
-        >
-          Fit
-        </button>
+        >{tr("Fit")}</button>
         <div className="mx-2 h-4 w-px bg-slate-700" />
         <button
           onClick={onClose}
           className="rounded bg-slate-700 px-2 py-1 text-xs text-slate-300 hover:bg-slate-600"
-        >
-          ✕ Close
-        </button>
+        >{tr("✕ Close")}</button>
       </div>
 
       {/* Scrollable image area */}
@@ -78,7 +89,7 @@ function ImageLightbox({ src, name, onClose }: { src: string; name: string; onCl
         />
       </div>
 
-      <p className="mt-2 text-[11px] text-slate-600">Click outside or press Esc to close</p>
+      <p className="mt-2 text-[11px] text-slate-600">{tr("Click outside or press Esc to close")}</p>
     </div>
   );
 }
@@ -91,15 +102,11 @@ function HtmlPreview({ source, name }: { source: string; name: string }) {
         <button
           onClick={() => setMode('rendered')}
           className={`rounded px-3 py-1 text-xs font-medium transition-colors ${mode === 'rendered' ? 'bg-cyan-700 text-white' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}`}
-        >
-          Rendered
-        </button>
+        >{tr("Rendered")}</button>
         <button
           onClick={() => setMode('source')}
           className={`rounded px-3 py-1 text-xs font-medium transition-colors ${mode === 'source' ? 'bg-cyan-700 text-white' : 'bg-slate-700 text-slate-300 hover:bg-slate-600'}`}
-        >
-          Source
-        </button>
+        >{tr("Source")}</button>
       </div>
       {mode === 'rendered' ? (
         <iframe
@@ -126,34 +133,34 @@ export function ApkDetailPanel({ entry }: Props) {
   if (!entry) {
     return (
       <Card className="h-full">
-        <h2 className="text-lg font-semibold text-slate-50">File Details</h2>
-        <p className="mt-3 text-sm text-slate-400">Select a file in the tree to inspect its path, size, category, and safe previews.</p>
+        <h2 className="text-lg font-semibold text-slate-50">{tr("File Details")}</h2>
+        <p className="mt-3 text-sm text-slate-400">{tr("Select a file in the tree to inspect its path, size, category, and safe previews.")}</p>
       </Card>
     );
   }
 
   return (
     <Card className="h-full">
-      <h2 className="text-lg font-semibold text-slate-50">File Details</h2>
+      <h2 className="text-lg font-semibold text-slate-50">{tr("File Details")}</h2>
       <dl className="mt-4 space-y-3 text-sm">
         <div>
-          <dt className="text-slate-400">Path</dt>
+          <dt className="text-slate-400">{tr("Path")}</dt>
           <dd className="break-all font-mono text-xs text-cyan-100">{entry.path}</dd>
         </div>
         <div>
-          <dt className="text-slate-400">Folder</dt>
+          <dt className="text-slate-400">{tr("Folder")}</dt>
           <dd className="text-slate-100">{entry.folder}</dd>
         </div>
         <div>
-          <dt className="text-slate-400">Category</dt>
+          <dt className="text-slate-400">{tr("Category")}</dt>
           <dd className="text-slate-100">{entry.category}</dd>
         </div>
         <div>
-          <dt className="text-slate-400">Uncompressed size</dt>
+          <dt className="text-slate-400">{tr("Uncompressed size")}</dt>
           <dd className="text-slate-100">{formatBytes(entry.size)}</dd>
         </div>
         <div>
-          <dt className="text-slate-400">Compressed size</dt>
+          <dt className="text-slate-400">{tr("Compressed size")}</dt>
           <dd className="text-slate-100">{formatBytes(entry.compressedSize)}</dd>
         </div>
       </dl>
@@ -170,11 +177,9 @@ export function ApkDetailPanel({ entry }: Props) {
                   alt={entry.name}
                   onClick={() => setLightboxOpen(true)}
                   className="max-h-48 cursor-zoom-in rounded border border-slate-700 bg-slate-900 object-contain p-1 transition-opacity group-hover:opacity-80"
-                  title="Click to open full-size viewer"
+                  title={tr("Click to open full-size viewer")}
                 />
-                <span className="pointer-events-none absolute bottom-2 right-2 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-slate-300 opacity-0 transition-opacity group-hover:opacity-100">
-                  Click to zoom
-                </span>
+                <span className="pointer-events-none absolute bottom-2 right-2 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-slate-300 opacity-0 transition-opacity group-hover:opacity-100">{tr("Click to zoom")}</span>
               </div>
               {lightboxOpen && (
                 <ImageLightbox

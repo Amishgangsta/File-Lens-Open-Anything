@@ -16,6 +16,7 @@
  * "All tools": every File Lens tool (the same list the command line and AI tools use), grouped, with a form built
  * from each tool's own description of its inputs, a Run button, progress, and the result as text and pictures.
  */
+import { tr } from '../../locales/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Card } from '../../components/Card';
 
@@ -52,7 +53,7 @@ export function ToolsPanel() {
   useEffect(() => { void api?.toolsList().then((r) => { if (r.ok) { setGroups(r.result.groups); setTools(r.result.tools); } else setError(r.error); }); }, [api]);
   const shown = useMemo(() => { const q = query.trim().toLowerCase(); return tools.filter((t) => (group === 'all' || t.group === group) && (!q || `${t.title} ${t.name} ${t.cli} ${t.description}`.toLowerCase().includes(q))); }, [tools, group, query]);
   const tool = tools.find((t) => t.name === pick) ?? null; const props = tool?.inputSchema.properties ?? {}; const required = new Set(tool?.inputSchema.required ?? []);
-  if (!api) return <p className="text-sm text-slate-400">The tool list needs the File Lens desktop app.</p>;
+  if (!api) return <p className="text-sm text-slate-400">{tr("The tool list needs the File Lens desktop app.")}</p>;
   const choose = (name: string) => { setPick(name); setValues({}); setOut(null); setError(''); setProgress([]); };
   const browse = async (k: string, folder: boolean) => { const p = folder ? await api.targetPickFolder() : await api.targetPickFile(); if (p) setValues((v) => ({ ...v, [k]: p })); };
   const runIt = async () => {
@@ -66,40 +67,40 @@ export function ToolsPanel() {
     <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(260px,1fr)_2fr]">
       <Card className="min-w-0 p-3">
         <div className="flex gap-2">
-          <select value={group} onChange={(e) => setGroup(e.target.value)} className={input} aria-label="Group">
-            <option value="all">All groups ({tools.length})</option>
+          <select value={group} onChange={(e) => setGroup(e.target.value)} className={input} aria-label={tr("Group")}>
+            <option value="all">{tr("All groups (")}{tools.length})</option>
             {groups.map((g) => <option key={g.id} value={g.id} title={g.about}>{g.title} ({tools.filter((t) => t.group === g.id).length})</option>)}
           </select>
         </div>
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search tools, e.g. uefi, yara, build" className={`${input} mt-2`} />
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Search tools, e.g. uefi, yara, build")} className={`${input} mt-2`} />
         <ul className="mt-2 max-h-[60vh] space-y-0.5 overflow-y-auto">
           {shown.map((t) => <li key={t.name}><button onClick={() => choose(t.name)} className={`w-full rounded px-2 py-1 text-left text-xs ${t.name === pick ? 'bg-cyan-900/50 text-cyan-100' : 'text-slate-300 hover:bg-slate-800'}`}>{t.title}<span className="ml-1 font-mono text-[10px] text-slate-500">{t.cli}</span></button></li>)}
         </ul>
       </Card>
       <Card className="min-w-0 p-4">
-        {!tool ? <p className="text-sm text-slate-400">Pick a tool on the left. Its form appears here; the result shows below it, with pictures when the tool takes screenshots.</p> : (
+        {!tool ? <p className="text-sm text-slate-400">{tr("Pick a tool on the left. Its form appears here; the result shows below it, with pictures when the tool takes screenshots.")}</p> : (
           <div>
             <h3 className="text-sm font-semibold text-slate-100">{tool.title}</h3>
             <p className="mt-1 text-xs text-slate-400">{tool.description}</p>
-            <p className="mt-1 font-mono text-[10px] text-slate-500">filelens {tool.cli}</p>
+            <p className="mt-1 font-mono text-[10px] text-slate-500">{tr("filelens") + " "}{tool.cli}</p>
             <form className="mt-3 space-y-2" onSubmit={(e) => { e.preventDefault(); void runIt(); }}>
               {Object.entries(props).map(([k, p]) => (
                 <label key={k} className="block text-xs text-slate-300">
                   <span>{k.replace(/_/g, ' ')}{required.has(k) ? ' *' : ''}</span>{p.description && <span className="ml-2 text-[11px] text-slate-500">{p.description}</span>}
                   {p.type === 'boolean' ? <div><input type="checkbox" checked={values[k] === true} onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.checked }))} /></div>
-                    : p.enum ? <select className={input} value={String(values[k] ?? '')} onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))}><option value="">(default)</option>{p.enum.map((x) => <option key={x}>{x}</option>)}</select>
+                    : p.enum ? <select className={input} value={String(values[k] ?? '')} onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))}><option value="">{tr("(default)")}</option>{p.enum.map((x) => <option key={x}>{x}</option>)}</select>
                     : p.type === 'object' || (p.type === 'array' && p.items?.type !== 'string') ? <textarea rows={3} className={`${input} font-mono`} value={String(values[k] ?? '')} placeholder={p.type === 'object' ? '{ … }' : '[ … ]'} onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))} />
                     : <div className="flex gap-1"><input className={input} value={String(values[k] ?? '')} placeholder={p.type === 'array' ? 'comma-separated' : ''} onChange={(e) => setValues((v) => ({ ...v, [k]: e.target.value }))} />
-                      {PATHY.test(k) && <><button type="button" className={btn} onClick={() => void browse(k, false)}>File…</button><button type="button" className={btn} onClick={() => void browse(k, true)}>Folder…</button></>}</div>}
+                      {PATHY.test(k) && <><button type="button" className={btn} onClick={() => void browse(k, false)}>{tr("File…")}</button><button type="button" className={btn} onClick={() => void browse(k, true)}>{tr("Folder…")}</button></>}</div>}
                 </label>
               ))}
-              <button className={`${btn} border-cyan-600 text-cyan-100`} disabled={busy}>{busy ? 'Running…' : 'Run'}</button>
+              <button className={`${btn} border-cyan-600 text-cyan-100`} disabled={busy}>{busy ? tr("Running…") : tr("Run")}</button>
             </form>
             {progress.length > 0 && <pre className="mt-3 max-h-24 overflow-y-auto text-[11px] text-slate-400">{progress.join('\n')}</pre>}
             {error && <p className="mt-3 whitespace-pre-wrap rounded bg-red-950/40 px-3 py-2 text-xs text-red-300">{error}</p>}
             {out && <div className="mt-3 space-y-2">
               {out.images.map((im) => <img key={im.path} src={im.dataUrl} alt={im.path} title={im.path} className="max-w-full rounded border border-slate-700" />)}
-              {out.plain && <div className="flex gap-2 text-[11px]"><button type="button" className={btn} onClick={() => setAsJson(!asJson)}>{asJson ? 'Show as text' : 'Show everything (JSON)'}</button></div>}
+              {out.plain && <div className="flex gap-2 text-[11px]"><button type="button" className={btn} onClick={() => setAsJson(!asJson)}>{asJson ? tr("Show as text") : tr("Show everything (JSON)")}</button></div>}
               <pre className="max-h-[50vh] overflow-auto whitespace-pre-wrap break-words rounded bg-slate-950 p-2 text-[11px] text-slate-300">{out.plain && !asJson ? out.plain : out.text}</pre>
             </div>}
           </div>

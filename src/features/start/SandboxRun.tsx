@@ -1,3 +1,18 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
+import { tr } from '../../locales/ui';
 import { useState } from 'react';
 import { makeEvidence, type Evidence, type TargetRef } from '../../core/evidence';
 import type { SandboxResult } from '../../../electron/sandboxRun';
@@ -12,7 +27,7 @@ export function SandboxRun({ target, onAddEvidence }: { target: TargetRef; onAdd
   const [net, setNet] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [state, setState] = useState<{ running: boolean; error?: string; r?: SandboxResult }>({ running: false });
-  if (!api || !target.path) return <p className="mt-3 text-xs text-slate-400">Running a program needs the desktop app and a file opened from disk.</p>;
+  if (!api || !target.path) return <p className="mt-3 text-xs text-slate-400">{tr("Running a program needs the desktop app and a file opened from disk.")}</p>;
   const run = async () => {
     setState({ running: true });
     const x = await api.sandboxRun({ program: target.path!, args: args.trim() ? args.trim().split(/\s+/) : [], seconds, allowNetwork: net, confirmed });
@@ -32,19 +47,19 @@ export function SandboxRun({ target, onAddEvidence }: { target: TargetRef; onAdd
   );
   return (
     <div className="mt-3 space-y-3 text-xs text-slate-300">
-      <p className="rounded bg-amber-950/40 p-2 text-amber-200">This runs the program. File Lens runs it inside a sandbox: the system is read-only, your home folder and drives are hidden, {net ? 'the network is ALLOWED' : 'there is no network'}, and it is stopped after {seconds} seconds. A sandbox lowers the risk but does not remove it; only run programs you are prepared to run.</p>
-      <p className="text-[10px] text-slate-500">Without network the sandbox has only its own loopback: connections to 127.0.0.1 stay inside it.</p>
+      <p className="rounded bg-amber-950/40 p-2 text-amber-200">{tr("This runs the program. File Lens runs it inside a sandbox: the system is read-only, your home folder and drives are hidden,") + " "}{net ? tr("the network is ALLOWED") : tr("there is no network")}{tr(", and it is stopped after") + " "}{seconds}{" " + tr("seconds. A sandbox lowers the risk but does not remove it; only run programs you are prepared to run.")}</p>
+      <p className="text-[10px] text-slate-500">{tr("Without network the sandbox has only its own loopback: connections to 127.0.0.1 stay inside it.")}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <label>Arguments <input value={args} onChange={(e) => setArgs(e.target.value)} className="ml-1 w-56 rounded bg-slate-900 px-2 py-1 font-mono text-slate-100" /></label>
-        <label>Seconds <input type="number" min={1} max={120} value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} className="ml-1 w-16 rounded bg-slate-900 px-2 py-1 text-slate-100" /></label>
-        <label className="flex items-center gap-1"><input type="checkbox" checked={net} onChange={(e) => setNet(e.target.checked)} /> allow network</label>
-        <label className="flex items-center gap-1"><input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /> I understand this runs the program</label>
-        <button className={btn} disabled={!confirmed || state.running} onClick={run}>{state.running ? 'Running…' : 'Run in sandbox and watch'}</button>
+        <label>{tr("Arguments") + " "}<input value={args} onChange={(e) => setArgs(e.target.value)} className="ml-1 w-56 rounded bg-slate-900 px-2 py-1 font-mono text-slate-100" /></label>
+        <label>{tr("Seconds") + " "}<input type="number" min={1} max={120} value={seconds} onChange={(e) => setSeconds(Number(e.target.value))} className="ml-1 w-16 rounded bg-slate-900 px-2 py-1 text-slate-100" /></label>
+        <label className="flex items-center gap-1"><input type="checkbox" checked={net} onChange={(e) => setNet(e.target.checked)} />{" " + tr("allow network")}</label>
+        <label className="flex items-center gap-1"><input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />{" " + tr("I understand this runs the program")}</label>
+        <button className={btn} disabled={!confirmed || state.running} onClick={run}>{state.running ? tr("Running…") : tr("Run in sandbox and watch")}</button>
       </div>
       {state.error && <p className="text-red-300">{state.error}</p>}
       {r && (
         <>
-          <p>{r.timedOut ? `Stopped after ${r.seconds} s.` : `Finished with exit code ${r.exitCode ?? '?'}${r.killedBy ? ` (killed by ${r.killedBy})` : ''}.`} {r.processes} process(es) · {r.lines} system calls recorded.</p>
+          <p>{r.timedOut ? `Stopped after ${r.seconds} s.` : `Finished with exit code ${r.exitCode ?? '?'}${r.killedBy ? ` (killed by ${r.killedBy})` : ''}.`} {r.processes}{" " + tr("process(es) ·") + " "}{r.lines}{" " + tr("system calls recorded.")}</p>
           <div className="grid gap-2 md:grid-cols-2">
             {list('Programs started', r.executed.map((e) => `${e.target}${e.result === 'failed' ? ` — failed ${e.error ?? ''}` : ''}`))}
             {list('Network attempts', r.network.map((e) => `${e.target} — ${e.result}${e.error ? ` ${e.error}` : ''}${e.note ? ` (${e.note})` : ''}`))}

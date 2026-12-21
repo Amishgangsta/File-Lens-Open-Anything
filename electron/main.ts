@@ -46,6 +46,7 @@ import { compareWalkthroughs, desktopPictures, listDesktopApps, listWalkthroughs
 import type { Compression } from '../src/core/kernelImage';
 import { basename, join, dirname, isAbsolute, resolve, sep } from 'path';
 import { listSurveys, loadSurvey, runSurvey } from './survey';
+import { supported } from '../src/locales/language';
 import { makeAppReport } from './appReport';
 import { fileURLToPath } from 'url';
 import { readSettings, writeSettings, assetKeyStatus, setAssetKey, assetKeys, setExtraKey, extraKey } from './settings.js';
@@ -225,9 +226,9 @@ ipcMain.handle('shell:openExternal', (_e, url: string) => { if (!isWebLink(url))
 
 // ── File dialog ────────────────────────────────────────────────────────────
 
-ipcMain.handle('dialog:openApk', async () => {
+ipcMain.handle('dialog:openApk', async (_event, language?: unknown) => {
   const { canceled, filePaths } = await dialog.showOpenDialog({
-    title: 'Open APK File',
+    title: language === 'de' ? 'APK-Datei öffnen' : language === 'es' ? 'Abrir archivo APK' : 'Open APK File',
     filters: [
       { name: 'Android Package', extensions: ['apk'] },
       { name: 'All Files', extensions: ['*'] },
@@ -282,24 +283,24 @@ ipcMain.handle('ai:extra', (_e, patch: { name?: string | null; address?: string 
   } catch (err) { return { ok: false, error: errText(err) }; }
 });
 let runningAsk = false;
-ipcMain.handle('ai:ask', async (e, target: string, question: string, harness?: string, model?: string) => {
+ipcMain.handle('ai:ask', async (e, target: string, question: string, harness?: string, model?: string, language?: unknown) => {
   if (runningAsk) return { ok: false, error: 'The AI is already answering a question.' };
   runningAsk = true; const sender = e.sender;
   try {
     const chosen = aiChoice('inspect'); const choice: AiChoice = harness ? { harness: harnessOf(String(harness)).id, ...(model ? { model: String(model) } : {}) } : { ...chosen, ...(model ? { model: String(model) } : {}) };
-    const entry = await aiAsk(String(target ?? ''), String(question ?? ''), { choice, mcp: fileLensMcp(), extra: extraSlot(extraKey()), onEvent: (ev) => { if (!sender.isDestroyed()) sender.send('ai:event', ev); } });
+    const entry = await aiAsk(String(target ?? ''), String(question ?? ''), { language: supported(language) ? language : undefined, choice, mcp: fileLensMcp(), extra: extraSlot(extraKey()), onEvent: (ev) => { if (!sender.isDestroyed()) sender.send('ai:event', ev); } });
     return { ok: true, result: entry };
   } catch (err) { return { ok: false, error: errText(err) }; } finally { runningAsk = false; }
 });
 ipcMain.handle('ai:askHistory', () => askHistory());
 let runningJoint = false;
-ipcMain.handle('ai:joint', async (e, target: string, question: string, picks: Array<{ harness: string; model?: string }>) => {
+ipcMain.handle('ai:joint', async (e, target: string, question: string, picks: Array<{ harness: string; model?: string }>, language?: unknown) => {
   if (runningJoint) return { ok: false, error: 'A Joint Analysis is already running.' };
   if (!Array.isArray(picks) || picks.length !== 2) return { ok: false, error: 'Choose two AIs.' };
   runningJoint = true; const sender = e.sender;
   try {
     const choices = picks.map((p) => ({ harness: harnessOf(String(p.harness)).id, ...(p.model ? { model: String(p.model) } : {}) })) as [AiChoice, AiChoice];
-    const entry = await aiJoint(String(target ?? ''), String(question ?? ''), { choices, mcp: fileLensMcp(), extra: extraSlot(extraKey()),
+    const entry = await aiJoint(String(target ?? ''), String(question ?? ''), { language: supported(language) ? language : undefined, choices, mcp: fileLensMcp(), extra: extraSlot(extraKey()),
       onStep: (step, ai) => { if (!sender.isDestroyed()) sender.send('ai:jointStep', { step, ai }); },
       onEvent: (n, ev) => { if (!sender.isDestroyed() && ev.type === 'tool') sender.send('ai:jointStep', { tool: n, name: ev.name }); } });
     return { ok: true, result: entry };
@@ -546,13 +547,13 @@ ipcMain.handle('tools:run', async (e, runId: string, name: string, args: Record<
   } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) }; }
 });
 
-ipcMain.handle('target:pickFile', async () => {
-  const { canceled, filePaths } = await dialog.showOpenDialog({ title: 'Open a file to inspect', properties: ['openFile'] });
+ipcMain.handle('target:pickFile', async (_event, language?: unknown) => {
+  const { canceled, filePaths } = await dialog.showOpenDialog({ title: language === 'de' ? 'Datei zur Untersuchung öffnen' : language === 'es' ? 'Abrir un archivo para examinarlo' : 'Open a file to inspect', properties: ['openFile'] });
   return canceled ? null : filePaths[0];
 });
 
-ipcMain.handle('target:pickFolder', async () => {
-  const { canceled, filePaths } = await dialog.showOpenDialog({ title: 'Open a folder to inspect', properties: ['openDirectory'] });
+ipcMain.handle('target:pickFolder', async (_event, language?: unknown) => {
+  const { canceled, filePaths } = await dialog.showOpenDialog({ title: language === 'de' ? 'Ordner zur Untersuchung öffnen' : language === 'es' ? 'Abrir una carpeta para examinarla' : 'Open a folder to inspect', properties: ['openDirectory'] });
   return canceled ? null : filePaths[0];
 });
 
@@ -724,17 +725,17 @@ let websiteCaptureRunning = false;
 
 ipcMain.handle('website:captures', async () => { try { return { ok: true, result: listCaptures(join(app.getPath('userData'), 'website-captures')) }; } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) }; } });
 // Application report: a saved website scan and/or loose files (HAR, HTML, CSS, pictures, recordings) tied together.
-ipcMain.handle('appreport:pick', async () => {
-  const r = await dialog.showOpenDialog({ title: 'Files for the application report', properties: ['openFile', 'multiSelections'], filters: [
+ipcMain.handle('appreport:pick', async (_event, language?: unknown) => {
+  const r = await dialog.showOpenDialog({ title: language === 'de' ? 'Dateien für den Anwendungsbericht' : language === 'es' ? 'Archivos para el informe de aplicación' : 'Files for the application report', properties: ['openFile', 'multiSelections'], filters: [
     { name: 'Recordings, pages, styles, pictures', extensions: ['har', 'json', 'zip', 'html', 'htm', 'css', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'] }, { name: 'All files', extensions: ['*'] }] });
   return r.canceled ? [] : r.filePaths;
 });
-ipcMain.handle('appreport:build', async (_e, captureFolder: string | null, files: string[]) => {
+ipcMain.handle('appreport:build', async (_e, captureFolder: string | null, files: string[], language?: unknown) => {
   try {
     if (captureFolder && !isSavedCapture(String(captureFolder))) return { ok: false, error: 'Not a saved website scan.' };
     const list = Array.isArray(files) ? files.map(String).filter((f) => isAbsolute(f)) : [];
     if (!captureFolder && !list.length) return { ok: false, error: 'Choose a saved scan or add some files first.' };
-    return { ok: true, result: await makeAppReport(join(app.getPath('userData'), 'app-reports'), captureFolder ? resolve(String(captureFolder)) : null, list) };
+    return { ok: true, result: await makeAppReport(join(app.getPath('userData'), 'app-reports'), captureFolder ? resolve(String(captureFolder)) : null, list, supported(language) ? language : 'en') };
   } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) }; }
 });
 ipcMain.handle('appreport:show', async (_e, folder: string) => { const root = join(app.getPath('userData'), 'app-reports'); if (resolve(String(folder)).startsWith(root + sep)) void shell.openPath(resolve(String(folder))); });

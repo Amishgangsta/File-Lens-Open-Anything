@@ -12,6 +12,7 @@
 // to File Lens by Randy Vickers is encouraged.
 // See the LICENSE file.
 // ============================================================
+import { tr } from '../../locales/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { Card } from '../../components/Card';
 import type { Evidence, TargetRef } from '../../core/evidence';
@@ -51,21 +52,21 @@ export function BeamInspection({ target, file, onEvidence }: { target: TargetRef
     for (const i of state.r?.imports ?? []) m.set(i.module, [...(m.get(i.module) ?? []), `${i.name}/${i.arity}`]);
     return [...m].sort((a, b) => a[0].localeCompare(b[0]));
   }, [state.r]);
-  if (state.loading) return <Card className="p-5"><p className="text-sm text-slate-400">Reading the module…</p></Card>;
+  if (state.loading) return <Card className="p-5"><p className="text-sm text-slate-400">{tr("Reading the module…")}</p></Card>;
   if (state.error || !state.r) return <Card className="p-5"><p className="text-sm text-red-300">{state.error}</p></Card>;
   const r = state.r, lq = q.toLowerCase();
   const docOf = (n: string, a: number) => r.docs.find((d) => d.name === n && d.arity === a);
   return (
     <Card className="space-y-3 p-5 text-xs text-slate-300">
-      <h3 className="text-sm font-semibold text-slate-100">{r.language} module <span className="font-mono text-amber-300">{r.module}</span></h3>
-      <p className="text-slate-400">{r.exports.length} exported and {r.locals.length} local functions · {r.lambdas} {r.lambdas === 1 ? 'lambda' : 'lambdas'} · calls into {calls.length} modules · {r.atoms} atoms{r.literals !== undefined && ` · ${r.literals} literals`}
-        {r.code && ` · code: ${r.code.functions} functions, ${r.code.labels} labels, highest opcode ${r.code.opcodeMax}`}{r.compilerVersion && ` · compiler ${r.compilerVersion}`}. Nothing was run.</p>
-      {r.source && <p>Compiled from <span className="break-all font-mono text-cyan-200">{r.source}</span></p>}
-      {r.debugInfo && <p>Debug information: {r.debugInfo}. {r.debugInfo.includes('empty') ? '' : 'With this, the source can be rebuilt from the module.'}</p>}
+      <h3 className="text-sm font-semibold text-slate-100">{r.language}{" " + tr("module") + " "}<span className="font-mono text-amber-300">{r.module}</span></h3>
+      <p className="text-slate-400">{r.exports.length}{" " + tr("exported and") + " "}{r.locals.length}{" " + tr("local functions ·") + " "}{r.lambdas} {r.lambdas === 1 ? tr("lambda") : tr("lambdas")}{" " + tr("· calls into") + " "}{calls.length}{" " + tr("modules ·") + " "}{r.atoms}{" " + tr("atoms")}{r.literals !== undefined && ` · ${r.literals} literals`}
+        {r.code && ` · code: ${r.code.functions} functions, ${r.code.labels} labels, highest opcode ${r.code.opcodeMax}`}{r.compilerVersion && ` · compiler ${r.compilerVersion}`}{tr(". Nothing was run.")}</p>
+      {r.source && <p>{tr("Compiled from") + " "}<span className="break-all font-mono text-cyan-200">{r.source}</span></p>}
+      {r.debugInfo && <p>{tr("Debug information:") + " "}{r.debugInfo}. {r.debugInfo.includes('empty') ? '' : tr("With this, the source can be rebuilt from the module.")}</p>}
       {r.error && <p className="text-red-300">{r.error}</p>}
-      {r.moduleDoc === '(hidden)' && <p className="text-slate-500">Module documentation: marked hidden.</p>}
+      {r.moduleDoc === '(hidden)' && <p className="text-slate-500">{tr("Module documentation: marked hidden.")}</p>}
       {r.moduleDoc && r.moduleDoc !== '(hidden)' && <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded bg-slate-900 p-2 text-[11px]">{r.moduleDoc}</pre>}
-      <div className="flex items-center gap-2"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search functions and calls" className="w-64 rounded bg-slate-900 px-2 py-1 text-slate-100" /></div>
+      <div className="flex items-center gap-2"><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Search functions and calls")} className="w-64 rounded bg-slate-900 px-2 py-1 text-slate-100" /></div>
       <div className="grid gap-3 md:grid-cols-2">
         <Box title={`Exported functions (${r.exports.length})`}>
           <ul className="max-h-80 overflow-y-auto font-mono text-[11px]">{r.exports.filter((e) => !lq || e.name.toLowerCase().includes(lq)).map((e, i) => {
@@ -79,7 +80,7 @@ export function BeamInspection({ target, file, onEvidence }: { target: TargetRef
         <Box title={`Calls into other modules (${r.imports.length} functions in ${calls.length} modules)`}>
           <ul className="max-h-80 overflow-y-auto font-mono text-[11px]">{calls.filter(([m, f]) => !lq || m.toLowerCase().includes(lq) || f.some((x) => x.toLowerCase().includes(lq))).map(([m, f]) => <li key={m}><span className="text-amber-200">{m}</span>: <span className="text-slate-400">{f.join(', ')}</span></li>)}</ul>
         </Box>
-        <Box title="Attributes and compile information">
+        <Box title={tr("Attributes and compile information")}>
           <ul className="max-h-80 overflow-y-auto break-all font-mono text-[11px]">{[...r.attributes, ...r.compile].map((a, i) => <li key={i}><span className="text-slate-500">{a.key}</span> {a.value}</li>)}</ul>
         </Box>
       </div>
@@ -89,7 +90,7 @@ export function BeamInspection({ target, file, onEvidence }: { target: TargetRef
         </Box>
       )}
       <Box title={`Chunks (${r.chunks.length})`}>
-        <table className="w-full font-mono text-[11px]"><tbody>{r.chunks.map((c, i) => <tr key={i}><td className="pr-3 text-slate-100">{c.id}</td><td className="pr-3 text-right">{c.size.toLocaleString()} bytes</td><td className="text-slate-400">{c.meaning}</td></tr>)}</tbody></table>
+        <table className="w-full font-mono text-[11px]"><tbody>{r.chunks.map((c, i) => <tr key={i}><td className="pr-3 text-slate-100">{c.id}</td><td className="pr-3 text-right">{c.size.toLocaleString()}{" " + tr("bytes")}</td><td className="text-slate-400">{c.meaning}</td></tr>)}</tbody></table>
       </Box>
     </Card>
   );

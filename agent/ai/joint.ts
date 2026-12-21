@@ -23,6 +23,8 @@
  * Both first answers and both reviews are kept beside the report. Only reads: nothing is built or changed.
  * Agreement between two AIs is not proof; every finding must cite File Lens evidence.
  */
+import { reportWords } from '../../src/locales/reports';
+import { languagePrompt, type Language } from '../../src/locales/language';
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -97,21 +99,22 @@ export function readApproval(text: string): { approved: boolean; objections: str
   return { approved: false, objections: t.replace(/^[*#_`\s]*OBJECTIONS[*#_`:\s]*/i, '').trim() || t };
 }
 
-export function jointMarkdown(e: Omit<JointEntry, 'folder' | 'approvalReply'>): string {
+export function jointMarkdown(e: Omit<JointEntry, 'folder' | 'approvalReply'>, language: Language = 'en'): string {
+  const { word } = reportWords(language);
   const [a, b] = e.ais;
   return [
-    `# Joint Analysis`, '',
-    `**Target:** ${e.target}  `, `**Question:** ${e.question}  `, `**Analysts:** ${a} and ${b}  `, `**Date:** ${e.at}`, '',
-    e.approved ? `Both analysts approved this report.` : `**${b} did not approve this report.** Its objections are listed at the end.`, '',
+    `# ${word('Joint Analysis')}`, '',
+    `**${word('Target')}:** ${e.target}  `, `**${word('Question')}:** ${e.question}  `, `**${word('Analysts')}:** ${a} ${word('and')} ${b}  `, `**${word('Date')}:** ${e.at}`, '',
+    e.approved ? `${word('Both analysts approved this report.')}` : `**${b} ${word('did not approve this report.')}** ${word('Its objections are listed at the end.')}`, '',
     e.report.trim(), '',
-    ...(e.approved ? [] : [`## Objections from ${b}`, '', e.objections.trim(), '']),
-    '---', '', 'Agreement between two AIs is not proof. Check each finding against the evidence it cites.',
-    'Both first answers, both reviews and the approval reply are saved beside this report (first-1.md, first-2.md, review-1.md, review-2.md, approval.md).', '',
+    ...(e.approved ? [] : [`## ${word('Objections from')} ${b}`, '', e.objections.trim(), '']),
+    '---', '', word('Agreement between two AIs is not proof. Check each finding against the evidence it cites.'),
+    word('Both first answers, both reviews and the approval reply are saved beside this report') + ' (first-1.md, first-2.md, review-1.md, review-2.md, approval.md).', '',
   ].join('\n');
 }
 
 /** Runs a Joint Analysis of a target (full path or http(s) address) with two AIs. */
-export async function aiJoint(target: string, question: string, o: { choices: [AiChoice, AiChoice]; mcp: McpServer; extra?: ExtraSlot; onStep?: (step: JointStep, ai: string) => void; onEvent?: (ai: number, e: AiEvent) => void; timeoutMs?: number; ask?: Asker }): Promise<JointEntry> {
+export async function aiJoint(target: string, question: string, o: { language?: Language; choices: [AiChoice, AiChoice]; mcp: McpServer; extra?: ExtraSlot; onStep?: (step: JointStep, ai: string) => void; onEvent?: (ai: number, e: AiEvent) => void; timeoutMs?: number; ask?: Asker }): Promise<JointEntry> {
   const t = target.trim(); const q = question.trim();
   if (!/^https?:\/\//i.test(t)) { if (!isAbsolute(t)) throw new Error('Give the full path of the file or folder, or an http(s) address.'); if (!existsSync(t)) throw new Error(`${t} does not exist.`); }
   if (q.length < 3) throw new Error('Ask a question (at least a few words).');
@@ -120,11 +123,12 @@ export async function aiJoint(target: string, question: string, o: { choices: [A
   const tgt = /^https?:/i.test(t) ? t : resolve(t);
   const id = `j_${randomBytes(4).toString('hex')}`; const folder = join(dataDir(), id); mkdirSync(folder, { recursive: true });
   const a = nameOf(ca, o.extra), b = nameOf(cb, o.extra);
-  const ask: Asker = o.ask ?? (async (choice, prompt, cwd) => {
+  const send: Asker = o.ask ?? (async (choice, prompt, cwd) => {
     const n = choice === ca ? 0 : 1;
     const r = await askAi(choice, { cwd, prompt, mcp: { filelens: o.mcp } }, { extra: o.extra, timeoutMs: o.timeoutMs, onEvent: (ev) => o.onEvent?.(n, ev) });
     return { ok: r.ok, answer: r.answer, seconds: r.seconds };
   });
+  const ask: Asker = (choice, prompt, cwd) => send(choice, prompt + languagePrompt(o.language), cwd);
   const dir = (s: string) => { const d = join(folder, s); mkdirSync(d, { recursive: true }); return d; };
   const t0 = Date.now();
   // A run that fails keeps the answers it already has (they were paid for), with a note; history lists only finished runs.
@@ -153,7 +157,7 @@ export async function aiJoint(target: string, question: string, o: { choices: [A
   const entry: JointEntry = { id, target: t, question: q, at: new Date().toISOString(), seconds: Math.round((Date.now() - t0) / 100) / 10, folder,
     ais: [a, b], first: [first[0].answer, first[1].answer], reviews: [reviews[0].answer, reviews[1].answer], report: rep.answer, approved, objections, approvalReply: ap.answer, ok: true };
   writeFileSync(join(folder, 'approval.md'), `# ${b}: reply to the report\n\n${ap.answer}\n`);
-  writeFileSync(join(folder, 'JOINT.md'), jointMarkdown(entry));
+  writeFileSync(join(folder, 'JOINT.md'), jointMarkdown(entry, o.language));
   writeFileSync(join(folder, 'joint.json'), JSON.stringify(entry, null, 2));
   return entry;
   }

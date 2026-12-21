@@ -12,6 +12,7 @@
 // to File Lens by Randy Vickers is encouraged.
 // See the LICENSE file.
 // ============================================================
+import { currentLanguage, tr, translated } from '../../locales/ui';
 import { PycInspection } from './PycInspection';
 import { BeamInspection } from './BeamInspection';
 import { EvmInspection } from './EvmInspection';
@@ -111,10 +112,10 @@ export function StartPage({ onOpenApk }: Props) {
 
   return (
     <div className="space-y-4">
-      <Plate id="open" title="Open a study" group="intake" order={1} intro="A file, a folder, a website address or a phone. File Lens says what it is and records the evidence.">
+      <Plate id="open" title={tr("Open a study")} group="intake" order={1} intro={tr("A file, a folder, a website address or a phone. File Lens says what it is and records the evidence.")}>
       <Card className="p-5">
-        <h2 className="text-lg font-semibold text-slate-50">What do you want to look at?</h2>
-        <p className="mt-1 text-sm text-slate-400">Open a file or a folder, or enter a website address. File Lens says what it is and records the evidence.</p>
+        <h2 className="text-lg font-semibold text-slate-50">{tr("What do you want to look at?")}</h2>
+        <p className="mt-1 text-sm text-slate-400">{tr("Open a file or a folder, or enter a website address. File Lens says what it is and records the evidence.")}</p>
         <div
           className="mt-4 flex flex-wrap items-center gap-2"
           onDragOver={(e) => e.preventDefault()}
@@ -126,27 +127,27 @@ export function StartPage({ onOpenApk }: Props) {
             void run('Reading the file…', () => (desktop && native ? openPath(native) : openBrowserFile(f)));
           }}
         >
-          <button className={primary} onClick={pickFile} disabled={!!busy}>Open file…</button>
-          <button className={btn} onClick={pickFolder} disabled={!!busy}>Open folder…</button>
-          <span className="px-1 text-xs text-slate-500">or</span>
-          <form className="flex min-w-[320px] flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); if (address.trim()) void run('Fetching the website…', () => openUrl(address)); }}>
-            <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="Website address, e.g. example.com" disabled={!desktop || !!busy}
+          <button className={primary} onClick={pickFile} disabled={!!busy}>{tr("Open file…")}</button>
+          <button className={btn} onClick={pickFolder} disabled={!!busy}>{tr("Open folder…")}</button>
+          <span className="px-1 text-xs text-slate-500">{tr("or")}</span>
+          <form className="flex min-w-0 basis-[335px] grow gap-2 [&>input]:min-w-0 [&>button]:shrink-0" onSubmit={(e) => { e.preventDefault(); if (address.trim()) void run('Fetching the website…', () => openUrl(address)); }}>
+            <input value={address} onChange={(e) => setAddress(e.target.value)} placeholder={tr("Website address, e.g. example.com")} disabled={!desktop || !!busy}
               className="w-full rounded border border-slate-600 bg-slate-900 px-3 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none disabled:opacity-50" />
-            <button className={btn} disabled={!desktop || !!busy || !address.trim()}>Inspect website</button>
+            <button className={btn} disabled={!desktop || !!busy || !address.trim()}>{tr("Inspect website")}</button>
           </form>
         </div>
-        {!desktop && <p className="mt-2 text-[11px] text-slate-500">Website inspection needs the File Lens desktop app.</p>}
-        <p className="mt-2 text-[11px] text-slate-500">You can also drop a file here.</p>
+        {!desktop && <p className="mt-2 text-[11px] text-slate-500">{tr("Website inspection needs the File Lens desktop app.")}</p>}
+        <p className="mt-2 text-[11px] text-slate-500">{tr("You can also drop a file here.")}</p>
         <input ref={fileInput} type="file" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void run('Reading the file…', () => openBrowserFile(f)); }} />
         <input ref={folderInput} type="file" className="hidden" {...({ webkitdirectory: '' } as Record<string, string>)} onChange={(e) => { if (e.target.files?.length) void run('Reading the folder…', () => openBrowserFolder(e.target.files!)); }} />
       </Card>
 
-      {busy && <p className="text-sm text-slate-400">{busy}</p>}
+      {busy && <p className="text-sm text-slate-400">{tr(busy)}</p>}
       {error && <p className="rounded bg-red-950/40 px-3 py-2 text-sm text-red-300">{error}</p>}
       </Plate>
-      {desktop && <Plate id="app-report" title="Application report" group="intake" order={3} intro="One report of a web application from a saved website scan and/or HAR, HTML, CSS, screenshots and recorded user steps, all tied together by screen and step."><AppReportPanel /></Plate>}
-      {desktop && <Plate id="all-tools" title="All tools" group="intake" order={2} intro="Every File Lens tool in one place: pick one, fill in its form, run it. Includes the build computers (Docker desktops), firmware, package and program readers."><ToolsPanel /></Plate>}
-      {desktop && <Plate id="phone" title="Android phone" group="live" order={1} mode="live" intro="A phone connected by USB with USB debugging on: its apps, copying an app here, run and watch, and Frida tracing through a traceable copy."><DevicePanel onOpenApk={(t) => onOpenApk(t)} /></Plate>}
+      {desktop && <Plate id="app-report" title={tr("Application report")} group="intake" order={3} intro={tr("One report of a web application from a saved website scan and/or HAR, HTML, CSS, screenshots and recorded user steps, all tied together by screen and step.")}><AppReportPanel /></Plate>}
+      {desktop && <Plate id="all-tools" title={tr("All tools")} group="intake" order={2} intro={tr("Every File Lens tool in one place: pick one, fill in its form, run it. Includes the build computers (Docker desktops), firmware, package and program readers.")}><ToolsPanel /></Plate>}
+      {desktop && <Plate id="phone" title={tr("Android phone")} group="live" order={1} mode="live" intro={tr("A phone connected by USB with USB debugging on: its apps, copying an app here, run and watch, and Frida tracing through a traceable copy.")}><DevicePanel onOpenApk={(t) => onOpenApk(t)} /></Plate>}
       {target && <TargetView key={`${target.ref.kind}:${target.ref.sha256}:${target.ref.path ?? ''}`} target={target} onOpenApk={onOpenApk} onOpenPath={(p) => run('Reading the file…', () => openPath(p))} />}
     </div>
   );
@@ -182,35 +183,40 @@ function TargetView({ target, onOpenApk, onOpenPath }: { target: OpenedTarget; o
   const entries = target.entries ?? [];
   const wb = useWorkbench();
   const program = ['pe-exe', 'pe-dll', 'dotnet-exe', 'dotnet-dll', 'elf-exe', 'elf-shared', 'elf-object', 'gc-dol', 'game-rom'].includes(triage.kind);
+  function exportNotebook() {
+    const lang = currentLanguage('report');
+    const summary = { label: translated(triage.label, lang), plainEnglish: translated(triage.plainEnglish, lang) };
+    return notebookToMarkdown(notebook, ref, summary, evidence, new Date(), lang);
+  }
   const inspector = inspectorTitle(triage.kind, ref.kind);
   const godot = ['godot-pck', 'godot-game'].includes(triage.kind) || triage.facts.some((f) => f.label === GODOT_FACT.label);
   useEffect(() => { wb?.setCase({ name: ref.name, kind: triage.label, sha256: ref.sha256, evidence: evidence.length, path: ref.path }); }, [ref.name, triage.label, ref.sha256, evidence.length, ref.path]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { wb?.log(`Opened ${ref.name} (${triage.label})`); wb?.show(inspector ? 'case-inspect' : godot ? 'case-godot' : triage.kind === 'unity-game' ? 'case-unity' : ['unreal-game', 'unreal-package'].includes(triage.kind) ? 'case-unreal' : 'case-overview'); return () => wb?.setCase(null); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { wb?.log(`Opened ${ref.name} (${tr(triage.label)})`); wb?.show(inspector ? 'case-inspect' : godot ? 'case-godot' : triage.kind === 'unity-game' ? 'case-unity' : ['unreal-game', 'unreal-package'].includes(triage.kind) ? 'case-unreal' : 'case-overview'); return () => wb?.setCase(null); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="space-y-4">
-      <Plate id="case-overview" title="Overview" group="case" order={1} intro={triage.plainEnglish}>
+      <Plate id="case-overview" title={tr("Overview")} group="case" order={1} intro={tr(triage.plainEnglish)}>
       <Card className="p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-cyan-400">{triage.label}</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-cyan-400">{tr(triage.label)}</p>
             <h2 className="mt-1 break-all text-lg font-semibold text-slate-50">{ref.name}</h2>
             {ref.path && ref.path !== ref.name && <p className="break-all font-mono text-[11px] text-slate-500">{ref.path}</p>}
-            <p className="mt-1 break-all font-mono text-[11px] text-slate-500">SHA-256 {ref.sha256}{ref.kind === 'folder' ? ' (of the folder listing)' : ref.kind === 'website' ? ' (of the first page)' : ''}</p>
+            <p className="mt-1 break-all font-mono text-[11px] text-slate-500">SHA-256 {ref.sha256}{ref.kind === 'folder' ? " " + tr("(of the folder listing)") : ref.kind === 'website' ? " " + tr("(of the first page)") : ''}</p>
           </div>
           <div className="flex gap-2">
             {triage.inspector === 'apk' && (
-              <button className={primary} onClick={() => onOpenApk({ path: ref.path, file: target.file })}>Open full APK inspection</button>
+              <button className={primary} onClick={() => onOpenApk({ path: ref.path, file: target.file })}>{tr("Open full APK inspection")}</button>
             )}
-            <button className={btn} onClick={() => download(`${ref.name.replace(/[^a-z0-9._-]+/gi, '-')}-report.md`, notebookToMarkdown(notebook, ref, triage, evidence))}>Export report</button>
+            <button className={btn} onClick={() => download(`${ref.name.replace(/[^a-z0-9._-]+/gi, '-')}-report.md`, exportNotebook())}>{tr("Export report")}</button>
           </div>
         </div>
-        <p className="mt-3 text-sm text-slate-300">{triage.plainEnglish}</p>
+        <p className="mt-3 text-sm text-slate-300">{tr(triage.plainEnglish)}</p>
         <table className="mt-3 w-full text-left text-xs">
           <tbody>
             {triage.facts.map((f, i) => (
               <tr key={i} className="border-t border-slate-800">
-                <td className="w-56 py-1.5 pr-3 align-top text-slate-400">{f.label}</td>
+                <td className="w-56 py-1.5 pr-3 align-top text-slate-400">{tr(f.label)}</td>
                 <td className="break-all py-1.5 text-slate-100">{f.value}</td>
               </tr>
             ))}
@@ -258,126 +264,122 @@ function TargetView({ target, onOpenApk, onOpenPath }: { target: OpenedTarget; o
       {triage.kind === 'lnk' && <LnkInspection target={ref} file={target.file} onEvidence={setExtraEvidence} />}
       {['jar', 'java-class'].includes(triage.kind) && <JavaInspection target={ref} onEvidence={setExtraEvidence} onAddEvidence={(e) => setCodeEvidence((prev) => [...prev, ...e.filter((x) => !prev.some((p) => p.id === x.id))])} />}
       </Plate>}
-      {godot && <Plate id="case-godot" title="Godot game" group="case" order={2.5} intro="A game made with the Godot engine: every file in its package, the scripts as text (compiled ones turned back), and extract.">
+      {godot && <Plate id="case-godot" title={tr("Godot game")} group="case" order={2.5} intro={tr("A game made with the Godot engine: every file in its package, the scripts as text (compiled ones turned back), and extract.")}>
       <GodotInspection target={ref} onEvidence={(e) => setGodotEvidence(e)} onAddEvidence={(e) => setCodeEvidence((prev) => [...prev, ...e.filter((x) => !prev.some((p) => p.id === x.id))])} />
       </Plate>}
-      {['unreal-game', 'unreal-package'].includes(triage.kind) && <Plate id="case-unreal" title="Unreal Engine game" group="case" order={2.5} intro="A game made with Unreal Engine: engine version, code modules, every file in its .pak files and IoStore containers, and extract.">
+      {['unreal-game', 'unreal-package'].includes(triage.kind) && <Plate id="case-unreal" title={tr("Unreal Engine game")} group="case" order={2.5} intro={tr("A game made with Unreal Engine: engine version, code modules, every file in its .pak files and IoStore containers, and extract.")}>
       <UnrealInspection target={ref} onEvidence={(e) => setGodotEvidence(e)} />
       </Plate>}
-      {triage.kind === 'unity-game' && <Plate id="case-unity" title="Unity game" group="case" order={2.5} intro="A game made with the Unity engine: version, its C# classes with fields, methods and their addresses (IL2CPP), scenes, and every object in its data files and asset bundles.">
+      {triage.kind === 'unity-game' && <Plate id="case-unity" title={tr("Unity game")} group="case" order={2.5} intro={tr("A game made with the Unity engine: version, its C# classes with fields, methods and their addresses (IL2CPP), scenes, and every object in its data files and asset bundles.")}>
       <UnityInspection target={ref} onEvidence={(e) => setGodotEvidence(e)} onAddEvidence={(e) => setCodeEvidence((prev) => [...prev, ...e.filter((x) => !prev.some((p) => p.id === x.id))])} />
       </Plate>}
       {program && (
-        <Plate id="case-code" title="Code view" group="case" order={3} intro="Every function with its disassembly, where each function, import and string is used, callers and a call tree (rizin); C-like code with Ghidra.">
+        <Plate id="case-code" title={tr("Code view")} group="case" order={3} intro={tr("Every function with its disassembly, where each function, import and string is used, callers and a call tree (rizin); C-like code with Ghidra.")}>
         <CodeView target={ref} debuggable={['elf-exe', 'elf-shared'].includes(triage.kind)} onAddEvidence={(e) => setCodeEvidence((prev) => [...prev, ...e.filter((x) => !prev.some((p) => p.id === x.id))])} />
         </Plate>
       )}
 
-      <Plate id="compare" title="Compare versions" group="workbench" order={1} mode="static" intro="Compare this study with another version: changed facts and, per part, what was added and removed.">
+      <Plate id="compare" title={tr("Compare versions")} group="workbench" order={1} mode="static" intro={tr("Compare this study with another version: changed facts and, per part, what was added and removed.")}>
       <ComparePanel target={ref} onAddEvidence={(e) => setCodeEvidence((prev) => [...prev, ...e.filter((x) => !prev.some((p) => p.id === x.id))])} />
       </Plate>
 
       <LedgerPortal tab="notebook">
         <div>
-          <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold text-slate-100">Notebook</h3>
-            <button className={btn} onClick={() => download(`${ref.name.replace(/[^a-z0-9._-]+/gi, '-')}-report.md`, notebookToMarkdown(notebook, ref, triage, evidence))}>Export report</button></div>
-          <label className="mt-3 block text-xs text-slate-400">
-            Brief: what are you trying to find out?
-            <textarea value={notebook.brief} onChange={(e) => update(setBrief(notebook, e.target.value))} rows={3}
+          <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold text-slate-100">{tr("Notebook")}</h3>
+            <button className={btn} onClick={() => download(`${ref.name.replace(/[^a-z0-9._-]+/gi, '-')}-report.md`, exportNotebook())}>{tr("Export report")}</button></div>
+          <label className="mt-3 block text-xs text-slate-400">{tr("Brief: what are you trying to find out?")}<textarea value={notebook.brief} onChange={(e) => update(setBrief(notebook, e.target.value))} rows={3}
               className="mt-1 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none" />
           </label>
 
-          <p className="mt-4 text-xs font-semibold text-slate-300">Findings ({notebook.findings.length})</p>
+          <p className="mt-4 text-xs font-semibold text-slate-300">{tr("Findings (")}{notebook.findings.length})</p>
           <ul className="mt-1 space-y-1.5">
             {notebook.findings.map((f) => (
               <li key={f.id} className="rounded border border-slate-700/60 p-2 text-xs">
                 <div className="flex justify-between gap-2"><span className="text-slate-100">{f.text}</span>
-                  <button className="text-slate-500 hover:text-red-300" onClick={() => update(removeFinding(notebook, f.id))}>remove</button></div>
-                <div className="mt-1 font-mono text-[10px] text-slate-500">{f.evidenceIds.length ? `evidence: ${f.evidenceIds.join(', ')}` : 'no evidence linked'}</div>
+                  <button className="text-slate-500 hover:text-red-300" onClick={() => update(removeFinding(notebook, f.id))}>{tr("remove")}</button></div>
+                <div className="mt-1 font-mono text-[10px] text-slate-500">{f.evidenceIds.length ? `evidence: ${f.evidenceIds.join(', ')}` : tr("no evidence linked")}</div>
               </li>
             ))}
           </ul>
-          <textarea value={findingText} onChange={(e) => setFindingText(e.target.value)} rows={2} placeholder="Write a finding, then tick the evidence that supports it"
+          <textarea value={findingText} onChange={(e) => setFindingText(e.target.value)} rows={2} placeholder={tr("Write a finding, then tick the evidence that supports it")}
             className="mt-2 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none" />
-          <button className={btn} disabled={!findingText.trim()} onClick={() => { update(logged(addFinding(notebook, findingText, linked), `finding: ${findingText.trim()}`)); setFindingText(''); setLinked([]); }}>
-            Add finding{linked.length ? ` with ${linked.length} evidence` : ''}
+          <button className={btn} disabled={!findingText.trim()} onClick={() => { update(logged(addFinding(notebook, findingText, linked), `finding: ${findingText.trim()}`)); setFindingText(''); setLinked([]); }}>{tr("Add finding")}{linked.length ? ` with ${linked.length} evidence` : ''}
           </button>
 
-          <p className="mt-4 text-xs font-semibold text-slate-300">Open questions ({notebook.questions.filter((q) => q.status === 'open').length})</p>
+          <p className="mt-4 text-xs font-semibold text-slate-300">{tr("Open questions (")}{notebook.questions.filter((q) => q.status === 'open').length})</p>
           <ul className="mt-1 space-y-1.5">
             {notebook.questions.map((q) => (
               <li key={q.id} className="rounded border border-slate-700/60 p-2 text-xs">
                 <div className={q.status === 'answered' ? 'text-slate-400' : 'text-slate-100'}>{q.text}</div>
-                {q.settle && <div className="text-[11px] text-slate-500">Settled by: {q.settle}</div>}
-                {q.status === 'answered' ? <div className="mt-1 text-emerald-300">Answer: {q.answer}</div> : (
+                {q.settle && <div className="text-[11px] text-slate-500">{tr("Settled by:") + " "}{q.settle}</div>}
+                {q.status === 'answered' ? <div className="mt-1 text-emerald-300">{tr("Answer:") + " "}{q.answer}</div> : (
                   <div className="mt-1 flex gap-2">
-                    <input value={answers[q.id] ?? ''} onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })} placeholder="Answer"
+                    <input value={answers[q.id] ?? ''} onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })} placeholder={tr("Answer")}
                       className="w-full rounded border border-slate-600 bg-slate-900 px-2 py-1 text-xs text-slate-100 focus:outline-none" />
-                    <button className={btn} disabled={!(answers[q.id] ?? '').trim()} onClick={() => tryUpdate(() => editQuestion(notebook, q.id, { answer: answers[q.id] ?? '', evidenceIds: linked.length ? linked : undefined }))}>Save</button>
+                    <button className={btn} disabled={!(answers[q.id] ?? '').trim()} onClick={() => tryUpdate(() => editQuestion(notebook, q.id, { answer: answers[q.id] ?? '', evidenceIds: linked.length ? linked : undefined }))}>{tr("Save")}</button>
                   </div>
                 )}
               </li>
             ))}
           </ul>
           <form className="mt-2 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); update(addQuestionFull(notebook, questionText, settleText)); setQuestionText(''); setSettleText(''); }}>
-            <input value={questionText} onChange={(e) => setQuestionText(e.target.value)} placeholder="Add an open question"
+            <input value={questionText} onChange={(e) => setQuestionText(e.target.value)} placeholder={tr("Add an open question")}
               className="min-w-0 flex-1 rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none" />
-            <input value={settleText} onChange={(e) => setSettleText(e.target.value)} placeholder="What would settle it? (optional)"
+            <input value={settleText} onChange={(e) => setSettleText(e.target.value)} placeholder={tr("What would settle it? (optional)")}
               className="min-w-0 flex-1 rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none" />
-            <button className={btn} disabled={!questionText.trim()}>Add</button>
+            <button className={btn} disabled={!questionText.trim()}>{tr("Add")}</button>
           </form>
 
-          <p className="mt-4 text-xs font-semibold text-slate-300">Ideas being tested ({(notebook.ideas ?? []).filter((i) => i.status === 'testing').length})</p>
+          <p className="mt-4 text-xs font-semibold text-slate-300">{tr("Ideas being tested (")}{(notebook.ideas ?? []).filter((i) => i.status === 'testing').length})</p>
           <ul className="mt-1 space-y-1.5">
             {(notebook.ideas ?? []).map((i) => (
               <li key={i.id} className="rounded border border-slate-700/60 p-2 text-xs">
                 <div className="flex justify-between gap-2"><span className={i.status === 'testing' ? 'text-slate-100' : i.status === 'confirmed' ? 'text-emerald-300' : 'text-slate-400 line-through'}>{i.claim}</span><span className="text-[10px] uppercase text-slate-400">{i.status}</span></div>
-                {i.prediction && <div className="mt-0.5 text-[11px] text-slate-400">Prediction: {i.prediction}</div>}
-                <div className="mt-0.5 font-mono text-[10px] text-slate-500">for: {i.support.join(', ') || '—'} · against: {i.against.join(', ') || '—'}{i.note ? ` · ${i.note}` : ''}</div>
+                {i.prediction && <div className="mt-0.5 text-[11px] text-slate-400">{tr("Prediction:") + " "}{i.prediction}</div>}
+                <div className="mt-0.5 font-mono text-[10px] text-slate-500">{tr("for:") + " "}{i.support.join(', ') || '—'}{" " + tr("· against:") + " "}{i.against.join(', ') || '—'}{i.note ? ` · ${i.note}` : ''}</div>
                 {i.status === 'testing' && <div className="mt-1 flex flex-wrap gap-1">
-                  <button className={btn} disabled={!linked.length} title="Tick evidence in the Evidence tab first" onClick={() => { tryUpdate(() => updateIdea(notebook, i.id, { support: linked })); setLinked([]); }}>+ ticked evidence for it</button>
-                  <button className={btn} disabled={!linked.length} title="Tick evidence in the Evidence tab first" onClick={() => { tryUpdate(() => updateIdea(notebook, i.id, { against: linked })); setLinked([]); }}>+ ticked evidence against</button>
-                  <button className={btn} onClick={() => tryUpdate(() => updateIdea(notebook, i.id, { status: 'confirmed' }))}>Confirmed</button>
-                  <button className={btn} onClick={() => tryUpdate(() => updateIdea(notebook, i.id, { status: 'refuted' }))}>Refuted</button>
-                  <button className={btn} onClick={() => tryUpdate(() => updateIdea(notebook, i.id, { status: 'dropped' }))}>Drop</button>
+                  <button className={btn} disabled={!linked.length} title={tr("Tick evidence in the Evidence tab first")} onClick={() => { tryUpdate(() => updateIdea(notebook, i.id, { support: linked })); setLinked([]); }}>{tr("+ ticked evidence for it")}</button>
+                  <button className={btn} disabled={!linked.length} title={tr("Tick evidence in the Evidence tab first")} onClick={() => { tryUpdate(() => updateIdea(notebook, i.id, { against: linked })); setLinked([]); }}>{tr("+ ticked evidence against")}</button>
+                  <button className={btn} onClick={() => tryUpdate(() => updateIdea(notebook, i.id, { status: 'confirmed' }))}>{tr("Confirmed")}</button>
+                  <button className={btn} onClick={() => tryUpdate(() => updateIdea(notebook, i.id, { status: 'refuted' }))}>{tr("Refuted")}</button>
+                  <button className={btn} onClick={() => tryUpdate(() => updateIdea(notebook, i.id, { status: 'dropped' }))}>{tr("Drop")}</button>
                 </div>}
               </li>
             ))}
           </ul>
           <form className="mt-2 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); tryUpdate(() => addIdea(notebook, ideaText, { prediction: ideaPrediction })); setIdeaText(''); setIdeaPrediction(''); }}>
-            <input value={ideaText} onChange={(e) => setIdeaText(e.target.value)} placeholder="An idea to test (e.g. the save file is checksummed)" className="min-w-0 flex-1 rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none" />
-            <input value={ideaPrediction} onChange={(e) => setIdeaPrediction(e.target.value)} placeholder="What would confirm or refute it?" className="min-w-0 flex-1 rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none" />
-            <button className={btn} disabled={!ideaText.trim()}>Add</button>
+            <input value={ideaText} onChange={(e) => setIdeaText(e.target.value)} placeholder={tr("An idea to test (e.g. the save file is checksummed)")} className="min-w-0 flex-1 rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none" />
+            <input value={ideaPrediction} onChange={(e) => setIdeaPrediction(e.target.value)} placeholder={tr("What would confirm or refute it?")} className="min-w-0 flex-1 rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none" />
+            <button className={btn} disabled={!ideaText.trim()}>{tr("Add")}</button>
           </form>
           {nbError && <p className="mt-1 text-xs text-red-300">{nbError}</p>}
 
-          <p className="mt-4 text-xs font-semibold text-slate-300">Plan ({(notebook.plan ?? []).filter((p) => p.done).length} of {(notebook.plan ?? []).length} done)</p>
+          <p className="mt-4 text-xs font-semibold text-slate-300">{tr("Plan (")}{(notebook.plan ?? []).filter((p) => p.done).length}{" " + tr("of") + " "}{(notebook.plan ?? []).length}{" " + tr("done)")}</p>
           <ul className="mt-1 space-y-0.5 text-xs">
             {(notebook.plan ?? []).map((p) => (
               <li key={p.id} className="flex items-center gap-2"><input type="checkbox" checked={p.done} onChange={() => update(updatePlan(notebook, p.done ? { undone: [p.id] } : { done: [p.id] }))} />
                 <span className={p.done ? 'text-slate-500 line-through' : 'text-slate-100'}>{p.text}</span>
-                <button className="ml-auto text-slate-500 hover:text-red-300" onClick={() => update(updatePlan(notebook, { remove: [p.id] }))}>remove</button></li>
+                <button className="ml-auto text-slate-500 hover:text-red-300" onClick={() => update(updatePlan(notebook, { remove: [p.id] }))}>{tr("remove")}</button></li>
             ))}
           </ul>
           <form className="mt-1 flex gap-2" onSubmit={(e) => { e.preventDefault(); update(updatePlan(notebook, { add: [stepText] })); setStepText(''); }}>
-            <input value={stepText} onChange={(e) => setStepText(e.target.value)} placeholder="Add a step" className="w-full rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none" />
-            <button className={btn} disabled={!stepText.trim()}>Add</button>
+            <input value={stepText} onChange={(e) => setStepText(e.target.value)} placeholder={tr("Add a step")} className="w-full rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none" />
+            <button className={btn} disabled={!stepText.trim()}>{tr("Add")}</button>
           </form>
 
-          <label className="mt-4 block text-xs text-slate-400">
-            Handoff: where we are, what's next, traps to avoid {notebook.handoff?.at && <span className="text-slate-500">(written {notebook.handoff.at.slice(0, 16).replace('T', ' ')})</span>}
+          <label className="mt-4 block text-xs text-slate-400">{tr("Handoff: where we are, what's next, traps to avoid") + " "}{notebook.handoff?.at && <span className="text-slate-500">{tr("(written") + " "}{notebook.handoff.at.slice(0, 16).replace('T', ' ')})</span>}
             <textarea defaultValue={notebook.handoff?.text ?? ''} key={notebook.handoff?.at ?? 'none'} onBlur={(e) => { if (e.target.value.trim() !== (notebook.handoff?.text ?? '')) update(writeHandoff(notebook, e.target.value)); }} rows={3}
               className="mt-1 w-full rounded border border-slate-600 bg-slate-900 px-2 py-1.5 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none" />
           </label>
-          {(notebook.journal ?? []).length > 0 && <details className="mt-2 text-[11px] text-slate-400"><summary className="cursor-pointer">Journal ({(notebook.journal ?? []).length} changes)</summary>
+          {(notebook.journal ?? []).length > 0 && <details className="mt-2 text-[11px] text-slate-400"><summary className="cursor-pointer">{tr("Journal (")}{(notebook.journal ?? []).length}{" " + tr("changes)")}</summary>
             <ul className="mt-1 max-h-48 overflow-y-auto font-mono text-[10px]">{[...(notebook.journal ?? [])].reverse().map((j, k) => <li key={k}>{j.at.slice(0, 19).replace('T', ' ')}  {j.what}</li>)}</ul></details>}
         </div>
       </LedgerPortal>
 
       <LedgerPortal tab="evidence">
         <div>
-          <h3 className="text-sm font-semibold text-slate-100">Evidence ({evidence.length})</h3>
-          <p className="mt-1 text-xs text-slate-400">Each observation has an id that stays the same for the same file. Tick items to link them to a new finding.</p>
+          <h3 className="text-sm font-semibold text-slate-100">{tr("Evidence (")}{evidence.length})</h3>
+          <p className="mt-1 text-xs text-slate-400">{tr("Each observation has an id that stays the same for the same file. Tick items to link them to a new finding.")}</p>
           <ul className="mt-2 space-y-1">
             {evidence.map((e) => (
               <li key={e.id} className="flex gap-2 text-xs">
@@ -432,8 +434,8 @@ function inspectorTitle(kind: string, refKind: string): string | null {
 function FolderContents({ entries, truncated, path, onOpenPath, showAll, setShowAll }: { entries: string[]; truncated: boolean; path?: string; onOpenPath: (p: string) => void; showAll: boolean; setShowAll: (v: boolean) => void }) {
   return (
     <Card className="p-5">
-      <h3 className="text-sm font-semibold text-slate-100">Contents</h3>
-      <p className="mt-1 text-xs text-slate-400">{entries.length.toLocaleString()} items{truncated ? ' (listing stopped at 5,000)' : ''}. Select a file to inspect it.</p>
+      <h3 className="text-sm font-semibold text-slate-100">{tr("Contents")}</h3>
+      <p className="mt-1 text-xs text-slate-400">{entries.length.toLocaleString()}{" " + tr("items")}{truncated ? " " + tr("(listing stopped at 5,000)") : ''}{tr(". Select a file to inspect it.")}</p>
       <ul className="mt-2 max-h-80 overflow-y-auto font-mono text-[11px]">
         {(showAll ? entries : entries.slice(0, 300)).map((e) => (
           <li key={e}>
@@ -441,7 +443,7 @@ function FolderContents({ entries, truncated, path, onOpenPath, showAll, setShow
           </li>
         ))}
       </ul>
-      {entries.length > 300 && !showAll && <button className={`${btn} mt-2`} onClick={() => setShowAll(true)}>Show all {entries.length.toLocaleString()}</button>}
+      {entries.length > 300 && !showAll && <button className={`${btn} mt-2`} onClick={() => setShowAll(true)}>{tr("Show all") + " "}{entries.length.toLocaleString()}</button>}
     </Card>
   );
 }

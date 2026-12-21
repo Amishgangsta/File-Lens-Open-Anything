@@ -12,6 +12,7 @@
 // to File Lens by Randy Vickers is encouraged.
 // See the LICENSE file.
 // ============================================================
+import { tr } from '../../../locales/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ApkReport, ResourceEntry } from '../types/apkTypes';
 
@@ -170,13 +171,11 @@ export function GlobalSearch({ report, onNavigate, onClose }: Props) {
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search files, strings, classes, permissions, resources…"
+            placeholder={tr("Search files, strings, classes, permissions, resources…")}
             className="flex-1 bg-transparent text-sm text-slate-100 placeholder-slate-500 outline-none"
           />
           {query && (
-            <button onClick={() => setQuery('')} className="shrink-0 text-xs text-slate-500 hover:text-slate-300">
-              Clear
-            </button>
+            <button onClick={() => setQuery('')} className="shrink-0 text-xs text-slate-500 hover:text-slate-300">{tr("Clear")}</button>
           )}
           <kbd className="shrink-0 rounded border border-slate-700 bg-slate-800 px-1.5 py-px text-[10px] text-slate-500">
             Esc
@@ -187,14 +186,13 @@ export function GlobalSearch({ report, onNavigate, onClose }: Props) {
         <div className="max-h-[62vh] overflow-y-auto">
           {q.length < MIN_LEN ? (
             <div className="space-y-2 px-4 py-6 text-center">
-              <p className="text-sm text-slate-500">Search across every layer of the APK simultaneously</p>
+              <p className="text-sm text-slate-500">{tr("Search across every layer of the APK simultaneously")}</p>
               <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11px] text-slate-600">
                 {CATEGORY_ORDER.map(c => <span key={c}>{CATEGORY_LABEL[c]}</span>)}
               </div>
             </div>
           ) : results.length === 0 ? (
-            <div className="px-4 py-8 text-center text-sm text-slate-500">
-              No results for <span className="text-slate-300">"{q}"</span>
+            <div className="px-4 py-8 text-center text-sm text-slate-500">{tr("No results for") + " "}<span className="text-slate-300">"{q}"</span>
             </div>
           ) : (
             <div className="py-1">
@@ -236,7 +234,7 @@ export function GlobalSearch({ report, onNavigate, onClose }: Props) {
         <div className="border-t border-slate-800 px-4 py-2 text-[10px] text-slate-600">
           {results.length > 0
             ? `${results.length} result${results.length !== 1 ? 's' : ''} — click to navigate`
-            : 'Type at least 2 characters · Esc or click outside to close'}
+            : tr("Type at least 2 characters · Esc or click outside to close")}
         </div>
       </div>
     </div>

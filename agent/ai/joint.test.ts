@@ -39,6 +39,16 @@ function fake(approval: string) {
 }
 
 describe('Joint Analysis', () => {
+  it('requests Spanish at each stage and retains the approval protocol and evidence IDs', async () => {
+    const f = fake('OBJECTIONS\nFalta ev_2');
+    const result = await aiJoint(target, 'Which servers?', { language: 'es', choices: [claude, grok], mcp, ask: f.ask });
+    expect(f.seen).toHaveLength(6);
+    expect(f.seen.every(x => x.prompt.includes('in Spanish'))).toBe(true);
+    expect(result.approved).toBe(false);
+    const md = readFileSync(join(result.folder, 'JOINT.md'), 'utf8');
+    expect(md).toContain('# Análisis conjunto');
+    expect(md).toContain('Falta ev_2');
+  });
   it('runs both on their own, cross-checks, writes one report both approved', async () => {
     const f = fake('APPROVED');
     const e = await aiJoint(target, 'What servers does it call?', { choices: [claude, grok], mcp, ask: f.ask });

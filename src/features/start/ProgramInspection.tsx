@@ -12,6 +12,7 @@
 // to File Lens by Randy Vickers is encouraged.
 // See the LICENSE file.
 // ============================================================
+import { tr } from '../../locales/ui';
 import { useEffect, useState } from 'react';
 import { RecordedRunsPanel } from './RecordedRunsPanel';
 import { PlateTabs } from '../../app/Workbench';
@@ -74,7 +75,7 @@ export function ProgramInspection({ target, file, onEvidence, onAddEvidence }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target.sha256]);
 
-  if (state.loading) return <Card className="p-5"><p className="text-sm text-slate-400">Inspecting the program…</p></Card>;
+  if (state.loading) return <Card className="p-5"><p className="text-sm text-slate-400">{tr("Inspecting the program…")}</p></Card>;
   if (state.error || !state.data) return <Card className="p-5"><p className="text-sm text-red-300">{state.error}</p></Card>;
   const { report: r, signature: s, findings } = state.data;
   const importCount = r.imports.reduce((n, i) => n + i.functions.length, 0);
@@ -82,41 +83,41 @@ export function ProgramInspection({ target, file, onEvidence, onAddEvidence }: {
   return (
     <Card className="p-5">
       <div className="flex flex-wrap items-start gap-4">
-        {r.icon && <img src={r.icon} alt="program icon" className="h-12 w-12" />}
+        {r.icon && <img src={r.icon} alt={tr("program icon")} className="h-12 w-12" />}
         <div className="min-w-0 flex-1">
           <h3 className="text-sm font-semibold text-slate-100">{r.version.ProductName || r.version.FileDescription || 'Windows program'}</h3>
           <p className="text-xs text-slate-400">
             {[r.version.CompanyName, r.version.FileVersion && `version ${r.version.FileVersion}`, r.version.OriginalFilename && `original name ${r.version.OriginalFilename}`].filter(Boolean).join(' · ') || 'No version information'}
           </p>
-          {r.builtWith.length > 0 && <p className="mt-1 text-xs text-cyan-300">Built with: {r.builtWith.join(', ')}</p>}
+          {r.builtWith.length > 0 && <p className="mt-1 text-xs text-cyan-300">{tr("Built with:") + " "}{r.builtWith.join(', ')}</p>}
         </div>
       </div>
 
       <div className="mt-4 grid gap-3 md:grid-cols-2">
         <div className="rounded border border-slate-700/60 p-3 text-xs">
-          <p className="font-semibold text-slate-200">Digital signature</p>
-          {!s.present ? <p className="mt-1 text-amber-300">Not signed.</p> : (
+          <p className="font-semibold text-slate-200">{tr("Digital signature")}</p>
+          {!s.present ? <p className="mt-1 text-amber-300">{tr("Not signed.")}</p> : (
             <ul className="mt-1 space-y-0.5 text-slate-300">
-              <li>File unchanged since signing: <b className={s.fileHashMatches ? 'text-emerald-300' : 'text-red-300'}>{s.fileHashMatches === null ? 'not checked' : s.fileHashMatches ? 'yes' : 'NO'}</b> ({s.digestAlgorithm})</li>
-              <li>Signature verifies: <b className={s.signatureValid ? 'text-emerald-300' : 'text-red-300'}>{s.signatureValid === null ? 'not checked' : s.signatureValid ? 'yes' : 'NO'}</b></li>
-              <li>Signed by: {s.signer?.subject ?? 'unknown'}</li>
-              <li>Certificate issued by: {s.signer?.issuer ?? '?'}</li>
-              <li>Certificate valid: {s.signer?.notBefore?.slice(0, 10)} to {s.signer?.notAfter?.slice(0, 10)}</li>
-              <li>Timestamp: {s.timestamp ? `${s.timestamp.time ?? '?'} (${s.timestamp.kind}${s.timestamp.authority ? `, ${s.timestamp.authority}` : ''})` : 'none'}</li>
-              <li className="text-slate-500">Certificate chain to a trusted root and revocation: not checked.</li>
+              <li>{tr("File unchanged since signing:") + " "}<b className={s.fileHashMatches ? 'text-emerald-300' : 'text-red-300'}>{s.fileHashMatches === null ? tr("not checked") : s.fileHashMatches ? tr("yes") : 'NO'}</b> ({s.digestAlgorithm})</li>
+              <li>{tr("Signature verifies:") + " "}<b className={s.signatureValid ? 'text-emerald-300' : 'text-red-300'}>{s.signatureValid === null ? tr("not checked") : s.signatureValid ? tr("yes") : 'NO'}</b></li>
+              <li>{tr("Signed by:") + " "}{s.signer?.subject ?? 'unknown'}</li>
+              <li>{tr("Certificate issued by:") + " "}{s.signer?.issuer ?? '?'}</li>
+              <li>{tr("Certificate valid:") + " "}{s.signer?.notBefore?.slice(0, 10)}{" " + tr("to") + " "}{s.signer?.notAfter?.slice(0, 10)}</li>
+              <li>{tr("Timestamp:") + " "}{s.timestamp ? `${s.timestamp.time ?? '?'} (${s.timestamp.kind}${s.timestamp.authority ? `, ${s.timestamp.authority}` : ''})` : tr("none")}</li>
+              <li className="text-slate-500">{tr("Certificate chain to a trusted root and revocation: not checked.")}</li>
               {s.problems.map((p, i) => <li key={i} className="text-red-300">{p}</li>)}
             </ul>
           )}
         </div>
         <div className="rounded border border-slate-700/60 p-3 text-xs text-slate-300">
-          <p className="font-semibold text-slate-200">Program</p>
+          <p className="font-semibold text-slate-200">{tr("Program")}</p>
           <ul className="mt-1 space-y-0.5">
-            <li>{r.isDll ? 'Library (DLL)' : `Program, ${r.subsystem}`} · {r.machine} · {r.bits}-bit{r.dotnet ? ` · .NET ${r.dotnetRuntime ?? ''}` : ''}</li>
-            <li>Entry point 0x{r.entryPoint.toString(16)} · image base {r.imageBase} · linker {r.linkerVersion} · needs Windows {r.osVersion}+</li>
-            <li>Protections: {[['ASLR', r.hardening.aslr], ['high-entropy ASLR', r.hardening.highEntropyAslr], ['DEP/NX', r.hardening.dep], ['Control Flow Guard', r.hardening.cfg]].map(([n, on]) => `${n} ${on ? '✓' : '✗'}`).join(' · ')}</li>
-            <li>Runs as: {r.requestedExecutionLevel ?? 'not stated (normal user)'}</li>
-            <li>{r.imports.length} libraries, {importCount} imported functions{r.exports.count ? ` · ${r.exports.count} exports` : ''}</li>
-            {r.overlay && <li>Extra data after the program: {(r.overlay.size / 1024 / 1024).toFixed(2)} MB (entropy {r.overlay.entropy})</li>}
+            <li>{r.isDll ? tr("Library (DLL)") : `Program, ${r.subsystem}`} · {r.machine} · {r.bits}{tr("-bit")}{r.dotnet ? ` · .NET ${r.dotnetRuntime ?? ''}` : ''}</li>
+            <li>{tr("Entry point 0x")}{r.entryPoint.toString(16)}{" " + tr("· image base") + " "}{r.imageBase}{" " + tr("· linker") + " "}{r.linkerVersion}{" " + tr("· needs Windows") + " "}{r.osVersion}+</li>
+            <li>{tr("Protections:") + " "}{[['ASLR', r.hardening.aslr], ['high-entropy ASLR', r.hardening.highEntropyAslr], ['DEP/NX', r.hardening.dep], ['Control Flow Guard', r.hardening.cfg]].map(([n, on]) => `${n} ${on ? '✓' : '✗'}`).join(' · ')}</li>
+            <li>{tr("Runs as:") + " "}{r.requestedExecutionLevel ?? 'not stated (normal user)'}</li>
+            <li>{r.imports.length}{" " + tr("libraries,") + " "}{importCount}{" " + tr("imported functions")}{r.exports.count ? ` · ${r.exports.count} exports` : ''}</li>
+            {r.overlay && <li>{tr("Extra data after the program:") + " "}{(r.overlay.size / 1024 / 1024).toFixed(2)}{" " + tr("MB (entropy") + " "}{r.overlay.entropy})</li>}
           </ul>
         </div>
       </div>
@@ -139,13 +140,13 @@ export function ProgramInspection({ target, file, onEvidence, onAddEvidence }: {
         <div className="mt-3 space-y-2 text-xs">
           {r.imports.map((i, k) => (
             <details key={k} className="rounded border border-slate-700/60 p-2">
-              <summary className="cursor-pointer text-slate-100">{i.dll} <span className="text-slate-500">({i.functions.length}{i.delayLoad ? ', delay-loaded' : ''})</span></summary>
+              <summary className="cursor-pointer text-slate-100">{i.dll} <span className="text-slate-500">({i.functions.length}{i.delayLoad ? tr(", delay-loaded") : ''})</span></summary>
               <p className="mt-1 break-all font-mono text-[10px] text-slate-400">{i.functions.join(', ')}</p>
             </details>
           ))}
           {r.exports.count > 0 && (
             <details className="rounded border border-slate-700/60 p-2">
-              <summary className="cursor-pointer text-slate-100">Exports {r.exports.dllName ? `of ${r.exports.dllName}` : ''} ({r.exports.count})</summary>
+              <summary className="cursor-pointer text-slate-100">{tr("Exports") + " "}{r.exports.dllName ? `of ${r.exports.dllName}` : ''} ({r.exports.count})</summary>
               <p className="mt-1 break-all font-mono text-[10px] text-slate-400">{r.exports.names.join(', ')}</p>
             </details>
           )}
@@ -154,7 +155,7 @@ export function ProgramInspection({ target, file, onEvidence, onAddEvidence }: {
 
       {tab === 'sections' && (
         <table className="mt-3 w-full text-left text-xs">
-          <thead className="text-slate-400"><tr><th className="py-1">Name</th><th>Virtual address</th><th>Size in memory</th><th>Size in file</th><th>Access</th><th>Entropy</th></tr></thead>
+          <thead className="text-slate-400"><tr><th className="py-1">{tr("Name")}</th><th>{tr("Virtual address")}</th><th>{tr("Size in memory")}</th><th>{tr("Size in file")}</th><th>{tr("Access")}</th><th>{tr("Entropy")}</th></tr></thead>
           <tbody>{r.sections.map((x, k) => (
             <tr key={k} className="border-t border-slate-800 text-slate-200">
               <td className="py-1 font-mono">{x.name || '(none)'}</td><td className="font-mono">0x{x.virtualAddress.toString(16)}</td><td>{x.virtualSize.toLocaleString()}</td><td>{x.rawSize.toLocaleString()}</td>
@@ -172,7 +173,7 @@ export function ProgramInspection({ target, file, onEvidence, onAddEvidence }: {
               <ul className="mt-1 max-h-48 overflow-y-auto break-all font-mono text-[10px] text-slate-400">{list.map((x, k) => <li key={k}>{x}</li>)}</ul>
             </div>
           ))}
-          <p className="text-[10px] text-slate-500">{r.strings.total.toLocaleString()} readable strings scanned.</p>
+          <p className="text-[10px] text-slate-500">{r.strings.total.toLocaleString()}{" " + tr("readable strings scanned.")}</p>
         </div>
       )}
 
@@ -193,18 +194,18 @@ export function ProgramInspection({ target, file, onEvidence, onAddEvidence }: {
       {tab === 'interface' && (
         <div className="mt-3 grid gap-3 text-xs md:grid-cols-2">
           <div className="rounded border border-slate-700/60 p-2">
-            <p className="font-semibold text-slate-200">Menus ({r.ui.menus.length})</p>
-            {r.ui.menus.length === 0 && <p className="text-slate-500">No menu resources.</p>}
+            <p className="font-semibold text-slate-200">{tr("Menus (")}{r.ui.menus.length})</p>
+            {r.ui.menus.length === 0 && <p className="text-slate-500">{tr("No menu resources.")}</p>}
             <ul className="mt-1 max-h-96 overflow-y-auto font-mono text-[10px] text-slate-300">{r.ui.menus.flatMap((m) => m.items.map((i, k) => { const [label, key] = i.split('\t'); return <li key={`${m.id}-${k}`} style={{ paddingLeft: `${(label.split(' > ').length - 1) * 12}px` }}>{label.split(' > ').pop()}{key && <span className="text-slate-500"> {key}</span>}</li>; }))}</ul>
           </div>
           <div className="rounded border border-slate-700/60 p-2">
-            <p className="font-semibold text-slate-200">Dialog boxes ({r.ui.dialogs.length})</p>
+            <p className="font-semibold text-slate-200">{tr("Dialog boxes (")}{r.ui.dialogs.length})</p>
             <ul className="mt-1 max-h-96 space-y-1 overflow-y-auto text-[10px]">{r.ui.dialogs.map((d) => (
               <li key={String(d.id)}><span className="text-slate-200">{d.caption || `(untitled ${d.id})`}</span> <span className="text-slate-500">{d.controls.filter((c) => c.text).map((c) => `[${c.kind}] ${c.text}`).slice(0, 12).join(' · ')}</span></li>
             ))}</ul>
           </div>
           <div className="rounded border border-slate-700/60 p-2 md:col-span-2">
-            <p className="font-semibold text-slate-200">String table ({r.ui.strings.length})</p>
+            <p className="font-semibold text-slate-200">{tr("String table (")}{r.ui.strings.length})</p>
             <ul className="mt-1 max-h-64 overflow-y-auto font-mono text-[10px] text-slate-400">{r.ui.strings.slice(0, 2000).map((x) => <li key={x.id}><span className="text-slate-600">{x.id}</span> {x.text}</li>)}</ul>
           </div>
         </div>
@@ -216,7 +217,7 @@ export function ProgramInspection({ target, file, onEvidence, onAddEvidence }: {
         const md = briefToMarkdown(brief);
         return (
           <div className="mt-3 space-y-3 text-xs">
-            <p className="text-slate-300">A brief for building a copy of this program: {brief.sections.map((x) => `${x.totalCount ?? x.items.length} ${x.title.toLowerCase()}`).join(' · ')}.</p>
+            <p className="text-slate-300">{tr("A brief for building a copy of this program:") + " "}{brief.sections.map((x) => `${x.totalCount ?? x.items.length} ${x.title.toLowerCase()}`).join(' · ')}.</p>
             <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded bg-slate-950 p-2 text-[10px] text-slate-400">{md}</pre>
             <BuildAppSection briefMarkdown={md} originalName={brief.title} sourceKind="Windows program" />
           </div>

@@ -1,3 +1,18 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
+import { tr } from '../../locales/ui';
 import { useEffect, useState } from 'react';
 import { Card } from '../../components/Card';
 import type { Evidence, TargetRef } from '../../core/evidence';
@@ -46,7 +61,7 @@ export function OfficeInspection({ target, file, onEvidence }: { target: TargetR
     // Inspect once per target.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target.sha256]);
-  if (state.loading) return <Card className="p-5"><p className="text-sm text-slate-400">Reading the document…</p></Card>;
+  if (state.loading) return <Card className="p-5"><p className="text-sm text-slate-400">{tr("Reading the document…")}</p></Card>;
   if (state.error || !state.r) return <Card className="p-5"><p className="text-sm text-red-300">{state.error}</p></Card>;
   const r = state.r;
   const modules = r.vba.flatMap((v) => v.modules.map((m) => ({ ...m, project: v.path })));
@@ -54,12 +69,12 @@ export function OfficeInspection({ target, file, onEvidence }: { target: TargetR
   const flagged = new Map((m ? r.macroFlags.filter((f) => f.module === m.name) : []).map((f) => [f.line, f]));
   return (
     <Card className="p-5">
-      <h3 className="text-sm font-semibold text-slate-100">{r.format}{r.encrypted ? ' · encrypted' : ''}</h3>
-      <p className="mt-1 text-xs text-slate-400">{modules.length} VBA module(s) · {r.xlm.length} Excel 4 macro sheet(s) · {r.dde.length} DDE · {r.external.length} external link(s) · {r.embedded.length} embedded object(s) · {r.activeX.length} ActiveX control(s) · {r.parts.length} parts</p>
+      <h3 className="text-sm font-semibold text-slate-100">{r.format}{r.encrypted ? " " + tr("· encrypted") : ''}</h3>
+      <p className="mt-1 text-xs text-slate-400">{modules.length}{" " + tr("VBA module(s) ·") + " "}{r.xlm.length}{" " + tr("Excel 4 macro sheet(s) ·") + " "}{r.dde.length}{" " + tr("DDE ·") + " "}{r.external.length}{" " + tr("external link(s) ·") + " "}{r.embedded.length}{" " + tr("embedded object(s) ·") + " "}{r.activeX.length}{" " + tr("ActiveX control(s) ·") + " "}{r.parts.length}{" " + tr("parts")}</p>
       <Findings items={r.findings} />
       {modules.length > 0 && (
         <div className="mt-4">
-          <p className="text-xs font-semibold text-slate-200">Macro code</p>
+          <p className="text-xs font-semibold text-slate-200">{tr("Macro code")}</p>
           <div className="mt-1 flex flex-wrap gap-1">
             {modules.map((x, i) => (
               <button key={i} onClick={() => setModule(i)} className={`rounded px-2 py-0.5 font-mono text-[11px] ${i === module ? 'bg-cyan-700 text-white' : 'bg-slate-800 text-slate-300 hover:bg-slate-700'}`}>{x.filename}</button>
@@ -73,12 +88,12 @@ export function OfficeInspection({ target, file, onEvidence }: { target: TargetR
               })}
             </pre>
           )}
-          <p className="mt-1 text-[10px] text-slate-500">{m?.project ? `${m.project}/` : ''}{m?.stream}. Highlighted: amber runs automatically, red suspicious or obfuscated, blue addresses and file names.</p>
+          <p className="mt-1 text-[10px] text-slate-500">{m?.project ? `${m.project}/` : ''}{m?.stream}{tr(". Highlighted: amber runs automatically, red suspicious or obfuscated, blue addresses and file names.")}</p>
         </div>
       )}
       {r.xlm.map((s) => (
         <div key={s.source + s.name} className="mt-4">
-          <p className="text-xs font-semibold text-slate-200">Excel 4 macro sheet “{s.name}” ({s.state}) <span className="font-normal text-slate-500">{s.source}</span></p>
+          <p className="text-xs font-semibold text-slate-200">{tr("Excel 4 macro sheet “")}{s.name}” ({s.state}) <span className="font-normal text-slate-500">{s.source}</span></p>
           <table className="mt-1 w-full font-mono text-[11px] text-slate-300"><tbody>
             {s.formulas.slice(0, 500).map((x, i) => <tr key={i} className="border-t border-slate-800"><td className="w-16 pr-2 text-slate-500">{x.cell}</td><td className="break-all">={x.formula}</td></tr>)}
           </tbody></table>
@@ -86,13 +101,13 @@ export function OfficeInspection({ target, file, onEvidence }: { target: TargetR
       ))}
       {r.embedded.length > 0 && (
         <div className="mt-4">
-          <p className="text-xs font-semibold text-slate-200">Embedded objects</p>
+          <p className="text-xs font-semibold text-slate-200">{tr("Embedded objects")}</p>
           <ul className="mt-1 space-y-1 font-mono text-[11px] text-slate-400">{r.embedded.map((o, i) => <li key={i} className="break-all">{o.className ?? 'object'}{o.fileName ? ` · ${o.fileName}` : ''}{o.size !== undefined ? ` · ${o.size} bytes` : ''}{o.sourcePath ? ` · from ${o.sourcePath}` : ''}{o.note ? ` · ${o.note}` : ''} <span className="text-slate-600">({o.part})</span></li>)}</ul>
         </div>
       )}
       {r.external.length > 0 && (
         <div className="mt-4">
-          <p className="text-xs font-semibold text-slate-200">External relationships</p>
+          <p className="text-xs font-semibold text-slate-200">{tr("External relationships")}</p>
           <ul className="mt-1 max-h-40 space-y-1 overflow-y-auto font-mono text-[11px] text-slate-400">{r.external.map((e, i) => <li key={i} className="break-all">{e.type}: {e.target} <span className="text-slate-600">({e.part})</span></li>)}</ul>
         </div>
       )}
@@ -117,13 +132,13 @@ export function LnkInspection({ target, file, onEvidence }: { target: TargetRef;
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target.sha256]);
-  if (state.loading) return <Card className="p-5"><p className="text-sm text-slate-400">Reading the shortcut…</p></Card>;
+  if (state.loading) return <Card className="p-5"><p className="text-sm text-slate-400">{tr("Reading the shortcut…")}</p></Card>;
   if (state.error || !state.r) return <Card className="p-5"><p className="text-sm text-red-300">{state.error}</p></Card>;
   const r = state.r;
   const row = (label: string, value?: string | number) => (value === undefined || value === '' ? null : <tr className="border-t border-slate-800"><td className="w-40 py-1 pr-3 align-top text-slate-500">{label}</td><td className="break-all py-1 font-mono text-slate-200">{value}</td></tr>);
   return (
     <Card className="p-5">
-      <h3 className="text-sm font-semibold text-slate-100">Windows shortcut</h3>
+      <h3 className="text-sm font-semibold text-slate-100">{tr("Windows shortcut")}</h3>
       <p className="mt-1 break-all font-mono text-xs text-cyan-200">{r.target || '(no target)'} {r.arguments}</p>
       <Findings items={r.findings} />
       <table className="mt-4 w-full text-xs"><tbody>

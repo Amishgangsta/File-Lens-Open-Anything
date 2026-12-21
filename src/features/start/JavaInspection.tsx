@@ -1,3 +1,18 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
+import { tr } from '../../locales/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { Card } from '../../components/Card';
 import { makeEvidence, type Evidence, type TargetRef } from '../../core/evidence';
@@ -28,7 +43,7 @@ export function JavaInspection({ target, onEvidence, onAddEvidence }: { target: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target.sha256]);
   const classes = useMemo(() => state.r?.classes.filter((c) => !q || c.name.toLowerCase().includes(q.toLowerCase())) ?? [], [state.r, q]);
-  if (state.loading) return <Card className="p-5"><p className="text-sm text-slate-400">Reading the Java classes…</p></Card>;
+  if (state.loading) return <Card className="p-5"><p className="text-sm text-slate-400">{tr("Reading the Java classes…")}</p></Card>;
   if (state.error || !state.r) return <Card className="p-5"><p className="text-sm text-red-300">{state.error}</p></Card>;
   const r = state.r;
   const open = async (name: string) => {
@@ -39,7 +54,7 @@ export function JavaInspection({ target, onEvidence, onAddEvidence }: { target: 
   return (
     <Card className="p-5">
       <h3 className="text-sm font-semibold text-slate-100">{r.manifest['Implementation-Title'] ?? r.manifest['Implementation-Name'] ?? r.manifest['Bundle-Name'] ?? (r.kind === 'class' ? 'Java class' : 'Java archive')} {r.manifest['Implementation-Version'] && <span className="text-xs font-normal text-slate-400">{r.manifest['Implementation-Version']}</span>}</h3>
-      <p className="mt-1 text-xs text-slate-300">{r.classes.length.toLocaleString()} classes in {r.packages.length} packages · Java {Object.entries(r.javaVersions).map(([v, n]) => `${v} (${n})`).join(', ')}{r.manifest['Main-Class'] ? ` · runs ${r.manifest['Main-Class']}` : ''}</p>
+      <p className="mt-1 text-xs text-slate-300">{r.classes.length.toLocaleString()}{" " + tr("classes in") + " "}{r.packages.length}{" " + tr("packages · Java") + " "}{Object.entries(r.javaVersions).map(([v, n]) => `${v} (${n})`).join(', ')}{r.manifest['Main-Class'] ? ` · runs ${r.manifest['Main-Class']}` : ''}</p>
       {r.failed.length > 0 && <p className="text-[10px] text-amber-300">{r.failed.slice(0, 3).join(' · ')}</p>}
       <ul className="mt-3 space-y-2">{r.findings.map((f) => (
         <li key={f.id} className="rounded border border-slate-700/60 p-3 text-xs">
@@ -49,18 +64,18 @@ export function JavaInspection({ target, onEvidence, onAddEvidence }: { target: 
         </li>))}</ul>
       <div className="mt-3 grid gap-3 lg:grid-cols-[340px_1fr]">
         <div className="rounded border border-slate-700/60 p-2 text-xs">
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search classes" className="w-full rounded bg-slate-900 px-2 py-1 text-slate-100" />
-          <p className="mt-1 text-[10px] text-slate-500">{classes.length.toLocaleString()} classes{classes.length > 500 ? ' (showing 500)' : ''}</p>
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Search classes")} className="w-full rounded bg-slate-900 px-2 py-1 text-slate-100" />
+          <p className="mt-1 text-[10px] text-slate-500">{classes.length.toLocaleString()}{" " + tr("classes")}{classes.length > 500 ? " " + tr("(showing 500)") : ''}</p>
           <ul className="mt-1 max-h-[480px] overflow-y-auto font-mono text-[10px]">{classes.slice(0, 500).map((c) => (
             <li key={c.path}><button title={c.name} className={`w-full truncate rounded px-1 text-left hover:bg-slate-800 ${src?.name === c.name.split('$')[0] ? 'text-cyan-200' : 'text-slate-300'}`} onClick={() => open(c.name)}>{c.name} <span className="text-slate-600">{c.methods}m</span></button></li>
           ))}</ul>
         </div>
         <div className="min-w-0 rounded border border-slate-700/60 p-2 text-xs">
-          {!src && <p className="text-slate-400">Pick a class to see its Java source (Vineflower).</p>}
-          {src?.loading && <p className="text-amber-300">Vineflower is decompiling {src.name}…</p>}
+          {!src && <p className="text-slate-400">{tr("Pick a class to see its Java source (Vineflower).")}</p>}
+          {src?.loading && <p className="text-amber-300">{tr("Vineflower is decompiling") + " "}{src.name}…</p>}
           {src?.error && <p className="text-red-300">{src.error}</p>}
           {src?.code && (<>
-            <div className="flex items-center justify-between"><p className="font-mono text-slate-100">{src.name}</p><button className={btn} onClick={() => onAddEvidence([makeEvidence(target, 'java-decompile', `Java source of ${src.name} (${src.code!.split('\n').length} lines) from Vineflower`, `vineflower ${src.name}`, 'derived')])}>Add to evidence</button></div>
+            <div className="flex items-center justify-between"><p className="font-mono text-slate-100">{src.name}</p><button className={btn} onClick={() => onAddEvidence([makeEvidence(target, 'java-decompile', `Java source of ${src.name} (${src.code!.split('\n').length} lines) from Vineflower`, `vineflower ${src.name}`, 'derived')])}>{tr("Add to evidence")}</button></div>
             <pre className="mt-1 max-h-[480px] overflow-auto rounded bg-slate-950 p-2 text-[11px] leading-4 text-slate-200">{src.code}</pre>
           </>)}
         </div>

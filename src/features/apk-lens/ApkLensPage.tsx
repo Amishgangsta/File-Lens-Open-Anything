@@ -12,6 +12,7 @@
 // to File Lens by Randy Vickers is encouraged.
 // See the LICENSE file.
 // ============================================================
+import { tr } from '../../locales/ui';
 import { useEffect, useState } from 'react';
 import { FlutterPanel } from '../start/FlutterPanel';
 import { usePlateTabs } from '../../app/Workbench';
@@ -171,22 +172,16 @@ export function ApkLensPage({ initial }: ApkLensPageProps = {}) {
           </div>
           {report ? (
             <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" onClick={() => exportApkReportJson(report)}>
-                Export JSON
-              </Button>
-              <Button variant="secondary" onClick={() => exportApkReportMarkdown(report)}>
-                Export Markdown
-              </Button>
-              <Button onClick={() => exportUiSnapshotHtml(report)}>
-                Export Current UI as Editable HTML Snapshot
-              </Button>
+              <Button variant="secondary" onClick={() => exportApkReportJson(report)}>{tr("Export JSON")}</Button>
+              <Button variant="secondary" onClick={() => exportApkReportMarkdown(report)}>{tr("Export Markdown")}</Button>
+              <Button onClick={() => exportUiSnapshotHtml(report)}>{tr("Export Current UI as Editable HTML Snapshot")}</Button>
             </div>
           ) : null}
         </div>
       ) : null}
 
       {error ? <ErrorPanel message={error} /> : null}
-      {isParsing ? <p className="text-sm text-slate-400">Parsing APK archive locally…</p> : null}
+      {isParsing ? <p className="text-sm text-slate-400">{tr("Parsing APK archive locally…")}</p> : null}
 
       <div className="space-y-4">
         {!inRail && <Tabs tabs={shownTabs} activeTab={activeTab} onChange={setActiveTab} />}
@@ -194,7 +189,7 @@ export function ApkLensPage({ initial }: ApkLensPageProps = {}) {
           renderActiveTab()
         ) : (
           <EmptyState
-            title="No APK loaded"
+            title={tr("No APK loaded")}
             body="Open a local APK to inspect its archive structure, key folders, DEX files, native libraries, and size profile."
           />
         )}

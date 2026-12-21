@@ -17,6 +17,8 @@
  * finding linked to evidence ids) and what is still open. Saved per target, and exported as
  * a Markdown report.
  */
+import { reportWords } from '../locales/reports';
+import type { Language } from '../locales/language';
 import type { Evidence, TargetRef } from './evidence';
 import { FILE_LENS_VERSION, fnv1a64 } from './evidence';
 
@@ -132,43 +134,44 @@ export function saveNotebook(n: Notebook, storage: Pick<Storage, 'setItem'> | un
   try { storage?.setItem(n.targetKey, JSON.stringify(n)); } catch { /* storage full or unavailable */ }
 }
 
-export function notebookToMarkdown(n: Notebook, target: TargetRef, summary: { label: string; plainEnglish: string }, evidence: Evidence[], at = new Date()): string {
+export function notebookToMarkdown(n: Notebook, target: TargetRef, summary: { label: string; plainEnglish: string }, evidence: Evidence[], at = new Date(), language: Language = 'en'): string {
+  const { word } = reportWords(language);
   const byId = new Map(evidence.map((e) => [e.id, e]));
   const out: string[] = [];
-  out.push(`# Investigation: ${target.name}`, '');
-  out.push(`Report written by File Lens ${FILE_LENS_VERSION} on ${at.toISOString()}.`, '');
-  out.push(`- **Target:** ${target.name} (${target.kind})`);
-  if (target.path) out.push(`- **Path:** ${target.path}`);
+  out.push(`# ${word('Investigation')}: ${target.name}`, '');
+  out.push(`${word('Report written by File Lens')} ${FILE_LENS_VERSION} ${language === 'es' ? 'el' : language === 'de' ? 'am' : 'on'} ${at.toISOString()}.`, '');
+  out.push(`- **${word('Target')}:** ${target.name} (${target.kind})`);
+  if (target.path) out.push(`- **${word('Path')}:** ${target.path}`);
   out.push(`- **SHA-256:** \`${target.sha256}\``);
-  if (target.size !== undefined) out.push(`- **Size:** ${target.size.toLocaleString()} bytes`);
-  out.push(`- **What it is:** ${summary.label} — ${summary.plainEnglish}`, '');
-  out.push('## Brief', '', n.brief.trim() || '_No brief written._', '');
-  out.push('## Findings', '');
-  if (n.findings.length === 0) out.push('_No findings recorded._');
+  if (target.size !== undefined) out.push(`- **${word('Size')}:** ${target.size.toLocaleString()} bytes`);
+  out.push(`- **${word('What it is')}:** ${summary.label} — ${summary.plainEnglish}`, '');
+  out.push('## ' + word('Brief'), '', n.brief.trim() || '_' + word('No brief written.') + '_', '');
+  out.push('## ' + word('Findings'), '');
+  if (n.findings.length === 0) out.push('_' + word('No findings recorded.') + '_');
   for (const f of n.findings) {
     out.push(`- **${f.text}** (${f.id})`);
     for (const id of f.evidenceIds) {
       const ev = byId.get(id);
-      out.push(ev ? `  - evidence \`${id}\`: ${ev.observation} _(source: ${ev.source})_` : `  - evidence \`${id}\` (not in this report)`);
+      out.push(ev ? `  - ${word('evidence')} \`${id}\`: ${ev.observation} _(${word('source')}: ${ev.source})_` : `  - ${word('evidence')} \`${id}\` (${word('not in this report')})`);
     }
   }
-  out.push('', '## Open questions', '');
+  out.push('', '## ' + word('Open questions'), '');
   const open = n.questions.filter((q) => q.status === 'open');
   const answered = n.questions.filter((q) => q.status === 'answered');
-  if (open.length === 0) out.push('_None._');
-  for (const q of open) out.push(`- ${q.text}${q.settle ? ` — _would be settled by: ${q.settle}_` : ''}`);
+  if (open.length === 0) out.push('_' + word('None.') + '_');
+  for (const q of open) out.push(`- ${q.text}${q.settle ? ` — _${word('would be settled by')}: ${q.settle}_` : ''}`);
   if (answered.length) {
-    out.push('', '## Answered questions', '');
+    out.push('', '## ' + word('Answered questions'), '');
     for (const q of answered) out.push(`- ${q.text} — **${q.answer}**`);
   }
   const ideas = n.ideas ?? [];
   if (ideas.length) {
-    out.push('', '## Ideas tested', '');
-    for (const i of ideas) out.push(`- **${i.claim}** — ${i.status}${i.prediction ? `; prediction: ${i.prediction}` : ''}${i.support.length ? `; for: ${i.support.map((x) => `\`${x}\``).join(', ')}` : ''}${i.against.length ? `; against: ${i.against.map((x) => `\`${x}\``).join(', ')}` : ''}${i.note ? ` (${i.note})` : ''}`);
+    out.push('', '## ' + word('Ideas tested'), '');
+    for (const i of ideas) out.push(`- **${i.claim}** — ${i.status}${i.prediction ? `; ${word('prediction')}: ${i.prediction}` : ''}${i.support.length ? `; ${word('for')}: ${i.support.map((x) => `\`${x}\``).join(', ')}` : ''}${i.against.length ? `; ${word('against')}: ${i.against.map((x) => `\`${x}\``).join(', ')}` : ''}${i.note ? ` (${i.note})` : ''}`);
   }
-  if (n.plan?.length) { out.push('', '## Plan', ''); for (const p of n.plan) out.push(`- [${p.done ? 'x' : ' '}] ${p.text}`); }
-  if (n.handoff?.text) out.push('', '## Handoff', '', `_${n.handoff.at}_`, '', n.handoff.text);
-  out.push('', '## Evidence', '', '| ID | Observation | Source | Operation |', '|---|---|---|---|');
+  if (n.plan?.length) { out.push('', '## ' + word('Plan'), ''); for (const p of n.plan) out.push(`- [${p.done ? 'x' : ' '}] ${p.text}`); }
+  if (n.handoff?.text) out.push('', '## ' + word('Handoff'), '', `_${n.handoff.at}_`, '', n.handoff.text);
+  out.push('', '## ' + word('Evidence'), '', '| ID | ' + ['Observation', 'Source', 'Operation'].map(word).join(' | ') + ' |', '|---|---|---|---|');
   for (const e of evidence) out.push(`| \`${e.id}\` | ${e.observation.replace(/\|/g, '\\|')} | ${e.source.replace(/\|/g, '\\|')} | ${e.operation} |`);
   out.push('');
   return out.join('\n');

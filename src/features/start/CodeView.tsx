@@ -12,6 +12,7 @@
 // to File Lens by Randy Vickers is encouraged.
 // See the LICENSE file.
 // ============================================================
+import { tr } from '../../locales/ui';
 import { debugBreakAt } from './debugLinks';
 import { useEffect, useMemo, useState } from 'react';
 import { Card } from '../../components/Card';
@@ -44,11 +45,11 @@ function CallTreeNode({ fn, depth, open, seen }: { fn: { name: string; addr: num
       <span className="font-mono">
         {!loop && depth < 8 ? <button className="w-4 text-slate-500" onClick={toggle}>{expanded ? '▾' : '▸'}</button> : <span className="inline-block w-4" />}
         <button className="text-cyan-300 hover:underline" onClick={() => open(fn.addr)}>{fn.name}</button>
-        <span className="text-slate-500"> {hex(fn.addr)}{loop ? ' (already above: recursion)' : ''}</span>
+        <span className="text-slate-500"> {hex(fn.addr)}{loop ? " " + tr("(already above: recursion)") : ''}</span>
       </span>
       {expanded && kids && (
         <ul className="ml-4 border-l border-slate-800 pl-2">
-          {kids.length === 0 && <li className="text-slate-500">calls nothing</li>}
+          {kids.length === 0 && <li className="text-slate-500">{tr("calls nothing")}</li>}
           {kids.map((k) => <CallTreeNode key={k.to} fn={{ name: k.fn ?? hex(k.to), addr: k.fnAddr ?? k.to }} depth={depth + 1} open={open} seen={new Set([...seen, fn.addr])} />)}
         </ul>
       )}
@@ -189,8 +190,8 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
     onAddEvidence([e]);
   };
 
-  if (!api) return <Card className="p-5"><p className="text-sm text-slate-400">The code view needs the desktop app.</p></Card>;
-  if (!target.path) return <Card className="p-5"><p className="text-sm text-slate-400">The code view needs a file opened from disk (Open file…), not a dropped copy.</p></Card>;
+  if (!api) return <Card className="p-5"><p className="text-sm text-slate-400">{tr("The code view needs the desktop app.")}</p></Card>;
+  if (!target.path) return <Card className="p-5"><p className="text-sm text-slate-400">{tr("The code view needs a file opened from disk (Open file…), not a dropped copy.")}</p></Card>;
 
   const d = detail.d;
   /** Save what the editor holds: a name, a comment above, an end-of-line note or a bookmark (empty = remove). */
@@ -208,39 +209,38 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
   return (
     <Card className="p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-slate-100">Code view <span className="text-xs font-normal text-slate-400">· functions, disassembly, cross-references, call trees and control flow; C-like code (Ghidra)</span></h3>
+        <h3 className="text-sm font-semibold text-slate-100">{tr("Code view") + " "}<span className="text-xs font-normal text-slate-400">{tr("· functions, disassembly, cross-references, call trees and control flow; C-like code (Ghidra)")}</span></h3>
         <span className="flex items-center gap-2 text-[10px] text-slate-500">
-          <label>Engine{' '}
+          <label>{tr("Engine")}{' '}
             <select className="rounded bg-slate-900 px-1 py-0.5 text-[10px] text-slate-200" value={engine} disabled={state.phase === 'loading'}
               onChange={(e) => { const v = e.target.value as 'builtin' | 'rizin'; setEngine(v); if (state.phase !== 'idle') void start(v); }}>
-              <option value="builtin">File Lens built-in</option>
-              <option value="rizin" disabled={!tools?.rizin}>rizin{tools?.rizin ? '' : ' (not installed)'}</option>
+              <option value="builtin">{tr("File Lens built-in")}</option>
+              <option value="rizin" disabled={!tools?.rizin}>{tr("rizin")}{tools?.rizin ? '' : " " + tr("(not installed)")}</option>
             </select>
-          </label>
-          · Ghidra {tools?.ghidra ? '✓' : '✗ not installed'}
+          </label>{tr("· Ghidra") + " "}{tools?.ghidra ? '✓' : tr("✗ not installed")}
         </span>
       </div>
 
       {state.phase === 'idle' && (
         <div className="mt-3 text-xs text-slate-300">
-          {(target.size ?? 0) > AUTO_START_BYTES && <p>This program is {((target.size ?? 0) / 1024 / 1024).toFixed(0)} MB, so finding its functions can take a few minutes.</p>}
-          <button className={`${btn} mt-2`} onClick={() => void start()}>Find functions and code</button>
+          {(target.size ?? 0) > AUTO_START_BYTES && <p>{tr("This program is") + " "}{((target.size ?? 0) / 1024 / 1024).toFixed(0)}{" " + tr("MB, so finding its functions can take a few minutes.")}</p>}
+          <button className={`${btn} mt-2`} onClick={() => void start()}>{tr("Find functions and code")}</button>
         </div>
       )}
-      {state.phase === 'loading' && <p className="mt-3 text-xs text-slate-400">{engine === 'rizin' ? 'rizin' : 'File Lens engine'}: {progress}…</p>}
-      {state.phase === 'error' && <p className="mt-3 text-xs text-red-300">{state.error} <button className={btn} onClick={() => void start()}>Try again</button></p>}
+      {state.phase === 'loading' && <p className="mt-3 text-xs text-slate-400">{engine === 'rizin' ? tr("rizin") : tr("File Lens engine")}: {progress}…</p>}
+      {state.phase === 'error' && <p className="mt-3 text-xs text-red-300">{state.error} <button className={btn} onClick={() => void start()}>{tr("Try again")}</button></p>}
 
       {o && (
         <>
           <p className="mt-2 text-[11px] text-slate-400">
-            {o.format} · {o.arch} {o.bits}-bit · base {hex(o.baseAddress)} · {o.functions.filter((f) => !f.isImport).length.toLocaleString()} functions · {o.imports.length} imports · {o.strings.length.toLocaleString()} strings · analysed in {o.seconds} s ({o.analysis})
+            {o.format} · {o.arch} {o.bits}{tr("-bit · base") + " "}{hex(o.baseAddress)} · {o.functions.filter((f) => !f.isImport).length.toLocaleString()}{" " + tr("functions ·") + " "}{o.imports.length}{" " + tr("imports ·") + " "}{o.strings.length.toLocaleString()}{" " + tr("strings · analysed in") + " "}{o.seconds} s ({o.analysis})
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-slate-300">
-            <span>Ghidra C code: {decomp ? `${decomp.decompiled.toLocaleString()} functions decompiled` : 'not run yet'}</span>
+            <span>{tr("Ghidra C code:") + " "}{decomp ? `${decomp.decompiled.toLocaleString()} functions decompiled` : tr("not run yet")}</span>
             {tools?.ghidra && !ghidra.running && (!decomp || decomp.decompiled < o.functions.filter((f) => !f.isImport).length) && (
-              <button className={btn} onClick={() => decompile(null)}>Decompile all functions with Ghidra</button>
+              <button className={btn} onClick={() => decompile(null)}>{tr("Decompile all functions with Ghidra")}</button>
             )}
-            {ghidra.running && <><span className="text-amber-300">{ghidra.stage}…</span><button className={btn} onClick={() => api.codeStopGhidra()}>Stop</button></>}
+            {ghidra.running && <><span className="text-amber-300">{ghidra.stage}…</span><button className={btn} onClick={() => api.codeStopGhidra()}>{tr("Stop")}</button></>}
             {ghidra.error && <span className="text-red-300">{ghidra.error}</span>}
           </div>
 
@@ -251,10 +251,10 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
                   <button key={s} onClick={() => setSide(s)} className={`rounded px-2 py-0.5 text-[11px] ${side === s ? 'bg-cyan-700 text-white' : 'bg-slate-800 text-slate-300'}`}>{s[0].toUpperCase() + s.slice(1)}</button>
                 ))}
               </div>
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search names, addresses or text" className="mt-2 w-full rounded bg-slate-900 px-2 py-1 text-xs text-slate-100" />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("Search names, addresses or text")} className="mt-2 w-full rounded bg-slate-900 px-2 py-1 text-xs text-slate-100" />
               {side !== 'strings' && (
                 <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} className="mt-1 w-full rounded bg-slate-900 px-1 py-0.5 text-[11px] text-slate-300">
-                  <option value="addr">Sort by address</option><option value="name">Sort by name</option><option value="size">Biggest first</option><option value="callers">Most called first</option>
+                  <option value="addr">{tr("Sort by address")}</option><option value="name">{tr("Sort by name")}</option><option value="size">{tr("Biggest first")}</option><option value="callers">{tr("Most called first")}</option>
                 </select>
               )}
               <p className="mt-1 text-[10px] text-slate-500">{list.length.toLocaleString()} {list.length > LIST_LIMIT ? `(showing ${LIST_LIMIT}; search to narrow)` : ''}</p>
@@ -277,43 +277,43 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
 
             <div className="min-w-0 space-y-3">
               <div className="rounded border border-slate-700/60 p-2 text-xs">
-                <p className="font-semibold text-slate-200">Find a feature</p>
-                <p className="text-[10px] text-slate-500">Words from it (a message, a menu item, a file or API name); every word must appear, "in quotes" for an exact phrase. Shows the code that uses them and how it is reached.</p>
+                <p className="font-semibold text-slate-200">{tr("Find a feature")}</p>
+                <p className="text-[10px] text-slate-500">{tr("Words from it (a message, a menu item, a file or API name); every word must appear, \"in quotes\" for an exact phrase. Shows the code that uses them and how it is reached.")}</p>
                 <form className="mt-1 flex gap-1" onSubmit={async (ev) => { ev.preventDefault(); if (!feat?.q.trim()) return; setFeat({ q: feat.q, busy: true }); const r = await api.codeFeature(feat.q); setFeat({ q: feat.q, busy: false, ...(r.ok ? { r: r.result } : { error: r.error }) }); }}>
-                  <input value={feat?.q ?? ''} onChange={(ev) => setFeat({ q: ev.target.value, busy: false })} placeholder='e.g. save failed   or   "Failed to load"' className="min-w-0 flex-1 rounded bg-slate-900 px-2 py-1 text-xs text-slate-100" />
-                  <button className={btn} disabled={feat?.busy || !feat?.q.trim()}>{feat?.busy ? 'Looking…' : 'Find'}</button>
-                  {feat?.r && <button type="button" className={btn} disabled={added.has('feat' + feat.r.query)} onClick={() => addEvidence('feat' + feat.r!.query, makeEvidence(target, 'derived', `Feature "${feat.r!.query}": ${feat.r!.summary}${feat.r!.functions.length ? ` Main functions: ${feat.r!.functions.slice(0, 8).map((f) => `${f.name}@${f.address}`).join(', ')}` : ''}`, 'rizin strings, imports and names; axt on each match; direct-call graph'))}>{added.has('feat' + feat.r.query) ? 'Added to evidence' : 'Add to evidence'}</button>}
-                  {feat && <button type="button" className={btn} onClick={() => setFeat(null)}>Clear</button>}
+                  <input value={feat?.q ?? ''} onChange={(ev) => setFeat({ q: ev.target.value, busy: false })} placeholder={tr("e.g. save failed   or   \"Failed to load\"")} className="min-w-0 flex-1 rounded bg-slate-900 px-2 py-1 text-xs text-slate-100" />
+                  <button className={btn} disabled={feat?.busy || !feat?.q.trim()}>{feat?.busy ? tr("Looking…") : tr("Find")}</button>
+                  {feat?.r && <button type="button" className={btn} disabled={added.has('feat' + feat.r.query)} onClick={() => addEvidence('feat' + feat.r!.query, makeEvidence(target, 'derived', `Feature "${feat.r!.query}": ${feat.r!.summary}${feat.r!.functions.length ? ` Main functions: ${feat.r!.functions.slice(0, 8).map((f) => `${f.name}@${f.address}`).join(', ')}` : ''}`, 'rizin strings, imports and names; axt on each match; direct-call graph'))}>{added.has('feat' + feat.r.query) ? tr("Added to evidence") : tr("Add to evidence")}</button>}
+                  {feat && <button type="button" className={btn} onClick={() => setFeat(null)}>{tr("Clear")}</button>}
                 </form>
                 {feat?.error && <p className="mt-1 text-red-300">{feat.error}</p>}
                 {feat?.r && (
                   <div className="mt-1 max-h-80 overflow-y-auto">
-                    <p className="text-slate-300">{feat.r.summary} <span className="text-slate-500">(searched {feat.r.searched.strings.toLocaleString()} strings, {feat.r.searched.imports} imports, {feat.r.searched.functions.toLocaleString()} functions)</span></p>
+                    <p className="text-slate-300">{feat.r.summary} <span className="text-slate-500">{tr("(searched") + " "}{feat.r.searched.strings.toLocaleString()}{" " + tr("strings,") + " "}{feat.r.searched.imports}{" " + tr("imports,") + " "}{feat.r.searched.functions.toLocaleString()}{" " + tr("functions)")}</span></p>
                     {feat.r.notes.map((n, i) => <p key={i} className="text-[10px] text-amber-200/80">{n}</p>)}
-                    {feat.r.functions.length > 0 && <p className="mt-1 font-semibold text-slate-300">Functions</p>}
+                    {feat.r.functions.length > 0 && <p className="mt-1 font-semibold text-slate-300">{tr("Functions")}</p>}
                     <ul className="font-mono text-[11px]">
                       {feat.r.functions.map((f) => (
                         <li key={f.address} className="mt-0.5">
-                          <button className="text-cyan-300 hover:underline" onClick={() => open(parseInt(f.address, 16))}>{f.name}</button> <span className="text-slate-500">{f.address} · {f.uses.length} match(es)</span>
+                          <button className="text-cyan-300 hover:underline" onClick={() => open(parseInt(f.address, 16))}>{f.name}</button> <span className="text-slate-500">{f.address} · {f.uses.length}{" " + tr("match(es)")}</span>
                           <div className="pl-3 text-[10px] text-slate-400">{f.uses.slice(0, 3).join(' · ')}</div>
-                          <div className="pl-3 text-[10px] text-slate-500">{f.fromStart ? `from start: ${['start', ...f.fromStart].join(' → ')}` : f.fromExported ? `from exported: ${f.fromExported.join(' → ')}` : 'no direct chain from the start (reached through a pointer?)'}</div>
+                          <div className="pl-3 text-[10px] text-slate-500">{f.fromStart ? `from start: ${['start', ...f.fromStart].join(' → ')}` : f.fromExported ? `from exported: ${f.fromExported.join(' → ')}` : tr("no direct chain from the start (reached through a pointer?)")}</div>
                         </li>
                       ))}
                     </ul>
-                    {feat.r.joins.length > 0 && <><p className="mt-1 font-semibold text-slate-300">Ties them together</p><ul className="font-mono text-[11px]">{feat.r.joins.slice(0, 12).map((j) => <li key={j.address}><button className="text-cyan-300 hover:underline" onClick={() => open(parseInt(j.address, 16))}>{j.name}</button> <span className="text-slate-500">→ {j.ties.join(', ')}</span></li>)}</ul></>}
-                    {(feat.r.strings.length > 0 || feat.r.imports.length > 0) && <p className="mt-1 font-semibold text-slate-300">Matching text and imports</p>}
+                    {feat.r.joins.length > 0 && <><p className="mt-1 font-semibold text-slate-300">{tr("Ties them together")}</p><ul className="font-mono text-[11px]">{feat.r.joins.slice(0, 12).map((j) => <li key={j.address}><button className="text-cyan-300 hover:underline" onClick={() => open(parseInt(j.address, 16))}>{j.name}</button> <span className="text-slate-500">→ {j.ties.join(', ')}</span></li>)}</ul></>}
+                    {(feat.r.strings.length > 0 || feat.r.imports.length > 0) && <p className="mt-1 font-semibold text-slate-300">{tr("Matching text and imports")}</p>}
                     <ul className="font-mono text-[11px]">
                       {feat.r.strings.slice(0, 40).map((t) => <li key={t.address}><button className="text-slate-200 hover:underline" onClick={() => showXrefs(`"${t.text.slice(0, 80)}"`, parseInt(t.address, 16))}>"{t.text.slice(0, 90)}"</button> <span className="text-slate-500">← {t.usedIn.join(', ') || 'no direct use'}</span></li>)}
                       {feat.r.imports.map((t) => <li key={t.address}><button className="text-slate-200 hover:underline" onClick={() => showXrefs(t.name, parseInt(t.address, 16))}>{t.name}</button> <span className="text-slate-500">← {t.usedIn.slice(0, 8).join(', ') || 'no direct use'}</span></li>)}
                     </ul>
                   </div>
                 )}
-                <p className="mt-2 font-semibold text-slate-200">Chain of calls</p>
+                <p className="mt-2 font-semibold text-slate-200">{tr("Chain of calls")}</p>
                 <form className="mt-1 flex flex-wrap gap-1" onSubmit={async (ev) => { ev.preventDefault(); if (!route.to.trim()) return; setRoute({ ...route, busy: true, error: undefined, r: undefined }); const r = await api.codeCallPath(route.from || 'start', route.to); setRoute((x) => ({ ...x, busy: false, ...(r.ok ? { r: r.result } : { error: r.error }) })); }}>
-                  <input value={route.from} onChange={(ev) => setRoute({ ...route, from: ev.target.value })} placeholder="from (start, a name or 0x…)" className="w-40 rounded bg-slate-900 px-2 py-1 text-xs text-slate-100" />
+                  <input value={route.from} onChange={(ev) => setRoute({ ...route, from: ev.target.value })} placeholder={tr("from (start, a name or 0x…)")} className="w-40 rounded bg-slate-900 px-2 py-1 text-xs text-slate-100" />
                   <input value={route.to} onChange={(ev) => setRoute({ ...route, to: ev.target.value })} placeholder={d ? `to (e.g. ${d.fn.name})` : 'to (a name or 0x…)'} className="min-w-0 flex-1 rounded bg-slate-900 px-2 py-1 text-xs text-slate-100" />
-                  {d && <button type="button" className={btn} onClick={() => setRoute({ ...route, to: d.fn.name })}>Use open function</button>}
-                  <button className={btn} disabled={route.busy || !route.to.trim()}>{route.busy ? 'Looking…' : 'Find chain'}</button>
+                  {d && <button type="button" className={btn} onClick={() => setRoute({ ...route, to: d.fn.name })}>{tr("Use open function")}</button>}
+                  <button className={btn} disabled={route.busy || !route.to.trim()}>{route.busy ? tr("Looking…") : tr("Find chain")}</button>
                 </form>
                 {route.error && <p className="mt-1 text-red-300">{route.error}</p>}
                 {route.r && (
@@ -329,24 +329,24 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
               {xrefs && (
                 <div className="rounded border border-slate-700/60 p-2 text-xs">
                   <div className="flex items-center justify-between">
-                    <p className="font-semibold text-slate-200">Where {xrefs.label} is used ({hex(xrefs.addr)})</p>
+                    <p className="font-semibold text-slate-200">{tr("Where") + " "}{xrefs.label}{" " + tr("is used (")}{hex(xrefs.addr)})</p>
                     <span className="flex gap-1">
                       {xrefs.refs && xrefs.refs.length > 0 && (
                         <button className={btn} disabled={added.has('x' + xrefs.addr)} onClick={() => addEvidence('x' + xrefs.addr, makeEvidence(target, 'code-xrefs', `${xrefs.label} at ${hex(xrefs.addr)} is referenced from ${xrefs.refs!.length} place(s): ${xrefs.refs!.slice(0, 12).map((r) => `${r.fn ?? '?'}@${hex(r.from)}`).join(', ')}${xrefs.refs!.length > 12 ? ', …' : ''}`, `rizin axt @ ${hex(xrefs.addr)}`))}>
-                          {added.has('x' + xrefs.addr) ? 'Added to evidence' : 'Add to evidence'}
+                          {added.has('x' + xrefs.addr) ? tr("Added to evidence") : tr("Add to evidence")}
                         </button>
                       )}
-                      <button className={btn} onClick={() => setXrefs(null)}>Close</button>
+                      <button className={btn} onClick={() => setXrefs(null)}>{tr("Close")}</button>
                     </span>
                   </div>
-                  {!xrefs.refs && !xrefs.error && <p className="text-slate-400">Looking…</p>}
+                  {!xrefs.refs && !xrefs.error && <p className="text-slate-400">{tr("Looking…")}</p>}
                   {xrefs.error && <p className="text-red-300">{xrefs.error}</p>}
-                  {xrefs.refs?.length === 0 && <p className="text-slate-400">No references found. Code can still reach it indirectly (for example through a computed pointer).</p>}
+                  {xrefs.refs?.length === 0 && <p className="text-slate-400">{tr("No references found. Code can still reach it indirectly (for example through a computed pointer).")}</p>}
                   <ul className="mt-1 max-h-56 overflow-y-auto font-mono text-[11px]">
                     {xrefs.refs?.map((r, i) => (
                       <li key={i} className="text-slate-300">
                         <span className="text-slate-500">{hex(r.from)}</span> <span className="text-slate-500">{r.type}</span>{' '}
-                        {r.fnAddr !== undefined ? <button className="text-cyan-300 hover:underline" onClick={() => open(r.fnAddr!)}>{r.fn}</button> : <span>(outside any function)</span>}
+                        {r.fnAddr !== undefined ? <button className="text-cyan-300 hover:underline" onClick={() => open(r.fnAddr!)}>{r.fn}</button> : <span>{tr("(outside any function)")}</span>}
                         {r.text && <span className="text-slate-400"> · {r.text}</span>}
                       </li>
                     ))}
@@ -356,48 +356,48 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
 
               <div className="rounded border border-slate-700/60 p-2">
                 <form className="mb-2 flex flex-wrap items-center gap-1 text-[11px]" onSubmit={(ev) => { ev.preventDefault(); void goTo(gotoText); }}>
-                  <input value={gotoText} onChange={(ev) => setGotoText(ev.target.value)} placeholder="Go to: 0x401000, a name, or offset:0x400 (place in the file)" className="min-w-0 flex-1 rounded bg-slate-900 px-2 py-1 font-mono text-xs text-slate-100" />
-                  <button className={btn} disabled={!gotoText.trim()}>Go</button>
+                  <input value={gotoText} onChange={(ev) => setGotoText(ev.target.value)} placeholder={tr("Go to: 0x401000, a name, or offset:0x400 (place in the file)")} className="min-w-0 flex-1 rounded bg-slate-900 px-2 py-1 font-mono text-xs text-slate-100" />
+                  <button className={btn} disabled={!gotoText.trim()}>{tr("Go")}</button>
                   {gotoMsg && <span className="w-full text-amber-300">{gotoMsg}</span>}
                 </form>
-                {detail.loading && <p className="text-xs text-slate-400">Loading…</p>}
+                {detail.loading && <p className="text-xs text-slate-400">{tr("Loading…")}</p>}
                 {detail.error && <p className="text-xs text-red-300">{detail.error}</p>}
-                {!d && !detail.loading && !detail.error && <p className="text-xs text-slate-400">Pick a function on the left.</p>}
+                {!d && !detail.loading && !detail.error && <p className="text-xs text-slate-400">{tr("Pick a function on the left.")}</p>}
                 {d && !detail.loading && (
                   <>
                     <div className="flex flex-wrap items-center gap-2">
-                      <button className={btn} disabled={history.length < 2} onClick={back}>← Back</button>
-                      <button className={btn} disabled={!future.length} onClick={forward}>Forward →</button>
-                      <p className="min-w-0 flex-1 truncate font-mono text-xs text-slate-100">{d.fn.name} <span className="text-slate-500">{hex(d.fn.addr)}{place && place.addr === d.fn.addr ? ` · ${place.section ?? ''}${place.fileOffset !== null ? ` file offset ${hex(place.fileOffset)}` : ''}` : ''} · {d.fn.size.toLocaleString()} bytes · {d.fn.blocks} blocks · {d.ops.length.toLocaleString()} instructions</span></p>
-                      <button className={btn} title="Your own name for this function, kept for this file" onClick={() => setEdit({ kind: 'name', addr: d.fn.addr, text: notes?.names['0x' + d.fn.addr.toString(16)]?.name ?? d.fn.name })}>Rename</button>
-                      <button className={btn} onClick={() => showXrefs(d.fn.name, d.fn.addr)}>Where is this used?</button>
+                      <button className={btn} disabled={history.length < 2} onClick={back}>{tr("← Back")}</button>
+                      <button className={btn} disabled={!future.length} onClick={forward}>{tr("Forward →")}</button>
+                      <p className="min-w-0 flex-1 truncate font-mono text-xs text-slate-100">{d.fn.name} <span className="text-slate-500">{hex(d.fn.addr)}{place && place.addr === d.fn.addr ? ` · ${place.section ?? ''}${place.fileOffset !== null ? ` file offset ${hex(place.fileOffset)}` : ''}` : ''} · {d.fn.size.toLocaleString()}{" " + tr("bytes ·") + " "}{d.fn.blocks}{" " + tr("blocks ·") + " "}{d.ops.length.toLocaleString()}{" " + tr("instructions")}</span></p>
+                      <button className={btn} title={tr("Your own name for this function, kept for this file")} onClick={() => setEdit({ kind: 'name', addr: d.fn.addr, text: notes?.names['0x' + d.fn.addr.toString(16)]?.name ?? d.fn.name })}>{tr("Rename")}</button>
+                      <button className={btn} onClick={() => showXrefs(d.fn.name, d.fn.addr)}>{tr("Where is this used?")}</button>
                       <button
                         className={btn}
                         disabled={added.has('f' + d.fn.addr)}
                         onClick={() => addEvidence('f' + d.fn.addr, makeEvidence(target, 'code-function', `Function ${d.fn.name} at ${hex(d.fn.addr)} (${d.ops.length} instructions) is called from ${d.callers.length} place(s) and calls: ${d.callees.map((x) => x.fn ?? hex(x.to)).slice(0, 25).join(', ') || 'nothing'}`, `rizin pdf, axt and afx @ ${hex(d.fn.addr)}`))}
                       >
-                        {added.has('f' + d.fn.addr) ? 'Added to evidence' : 'Add to evidence'}
+                        {added.has('f' + d.fn.addr) ? tr("Added to evidence") : tr("Add to evidence")}
                       </button>
-                      {debuggable && <button className={btn} title="Adds a stop point here in the Linux program's Debugger tab" onClick={() => debugBreakAt(d.fn.addr)}>Stop here in the debugger</button>}
+                      {debuggable && <button className={btn} title={tr("Adds a stop point here in the Linux program's Debugger tab")} onClick={() => debugBreakAt(d.fn.addr)}>{tr("Stop here in the debugger")}</button>}
                     </div>
-                    {notes?.names['0x' + d.fn.addr.toString(16)]?.was && <p className="mt-1 text-[10px] text-slate-500">Your name; it was {notes.names['0x' + d.fn.addr.toString(16)].was}.</p>}
+                    {notes?.names['0x' + d.fn.addr.toString(16)]?.was && <p className="mt-1 text-[10px] text-slate-500">{tr("Your name; it was") + " "}{notes.names['0x' + d.fn.addr.toString(16)].was}.</p>}
                     {sel !== null && !edit && d.ops.some((op) => op.addr === sel) && (
                       <div className="mt-2 flex flex-wrap items-center gap-1 text-[11px] text-slate-300">
                         <span className="font-mono text-cyan-200">{hex(sel)}</span>
-                        <button className={btn} onClick={() => setEdit({ kind: 'comment', addr: sel, text: notes?.comments[hex(sel)]?.text ?? '' })}>Comment above</button>
-                        <button className={btn} onClick={() => setEdit({ kind: 'inline', addr: sel, text: notes?.inline[hex(sel)]?.text ?? '' })}>Note at end of line</button>
-                        <button className={btn} onClick={() => setEdit({ kind: 'bookmark', addr: sel, text: notes?.bookmarks[hex(sel)]?.label ?? '' })}>Bookmark</button>
-                        <button className={btn} onClick={() => setEdit({ kind: 'name', addr: sel, text: notes?.names[hex(sel)]?.name ?? '' })}>Name this address</button>
+                        <button className={btn} onClick={() => setEdit({ kind: 'comment', addr: sel, text: notes?.comments[hex(sel)]?.text ?? '' })}>{tr("Comment above")}</button>
+                        <button className={btn} onClick={() => setEdit({ kind: 'inline', addr: sel, text: notes?.inline[hex(sel)]?.text ?? '' })}>{tr("Note at end of line")}</button>
+                        <button className={btn} onClick={() => setEdit({ kind: 'bookmark', addr: sel, text: notes?.bookmarks[hex(sel)]?.label ?? '' })}>{tr("Bookmark")}</button>
+                        <button className={btn} onClick={() => setEdit({ kind: 'name', addr: sel, text: notes?.names[hex(sel)]?.name ?? '' })}>{tr("Name this address")}</button>
                         <button className={btn} onClick={() => setSel(null)}>×</button>
                       </div>
                     )}
                     {edit && (
                       <form className="mt-2 flex flex-wrap items-center gap-1 text-[11px]" onSubmit={(ev) => { ev.preventDefault(); void saveEdit(); }}>
-                        <span className="text-slate-300">{{ name: 'Name', comment: 'Comment above', inline: 'End-of-line note', bookmark: 'Bookmark' }[edit.kind]} at <span className="font-mono">{hex(edit.addr)}</span>:</span>
+                        <span className="text-slate-300">{{ name: 'Name', comment: 'Comment above', inline: 'End-of-line note', bookmark: 'Bookmark' }[edit.kind]}{" " + tr("at") + " "}<span className="font-mono">{hex(edit.addr)}</span>:</span>
                         <input autoFocus value={edit.text} onChange={(ev) => setEdit({ ...edit, text: ev.target.value, error: undefined })} placeholder={edit.kind === 'name' ? 'e.g. load_save_file (no spaces)' : ''} className="min-w-0 flex-1 rounded bg-slate-900 px-2 py-1 font-mono text-xs text-slate-100" />
-                        <button className={btn}>Save</button>
-                        <button type="button" className={btn} onClick={() => void saveEdit(true)}>{edit.kind === 'name' ? 'Back to the original name' : 'Remove'}</button>
-                        <button type="button" className={btn} onClick={() => setEdit(null)}>Cancel</button>
+                        <button className={btn}>{tr("Save")}</button>
+                        <button type="button" className={btn} onClick={() => void saveEdit(true)}>{edit.kind === 'name' ? tr("Back to the original name") : tr("Remove")}</button>
+                        <button type="button" className={btn} onClick={() => setEdit(null)}>{tr("Cancel")}</button>
                         {edit.error && <span className="w-full text-red-300">{edit.error}</span>}
                       </form>
                     )}
@@ -414,7 +414,7 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
                           {above.map((t, k) => <div key={'c' + k} className="whitespace-pre-wrap text-emerald-300/90">; {t}</div>)}
                           {marks.map((t, k) => <div key={'b' + k} className="text-amber-300">; ★ {t}</div>)}
                           <div className={`whitespace-pre text-slate-300 ${sel === op.addr ? 'bg-slate-800' : ''}`}>
-                            <button className="text-slate-600 hover:text-cyan-300" title="Comment, bookmark or name this place" onClick={() => setSel(sel === op.addr ? null : op.addr)}>{op.addr.toString(16).padStart(8, '0')}  </button>
+                            <button className="text-slate-600 hover:text-cyan-300" title={tr("Comment, bookmark or name this place")} onClick={() => setSel(sel === op.addr ? null : op.addr)}>{op.addr.toString(16).padStart(8, '0')}  </button>
                             <span className={op.type === 'call' || op.type === 'ucall' ? 'text-amber-200' : /jmp|cjmp/.test(op.type) ? 'text-sky-300' : op.type === 'ret' ? 'text-red-300' : ''}>{op.text}</span>
                             {op.target && op.jump !== undefined && op.jump !== d.fn.addr && (
                               <button className="ml-2 text-cyan-400 hover:underline" onClick={() => open(op.jump!)}>→ {op.target}</button>
@@ -423,15 +423,15 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
                           </div>
                           </div>
                         ); })}
-                        {d.truncated && <p className="text-amber-300">Showing the first {d.ops.length.toLocaleString()} instructions.</p>}
+                        {d.truncated && <p className="text-amber-300">{tr("Showing the first") + " "}{d.ops.length.toLocaleString()}{" " + tr("instructions.")}</p>}
                       </div>
                     )}
 
                     {pane === 'c' && (ownCAvailable || tools?.ghidra) && (
                       <div className="mt-2 flex items-center gap-2 text-[11px] text-slate-400">
-                        <span>Decompiler:</span>
-                        {ownCAvailable && <button className={cFrom === 'builtin' ? 'text-cyan-300 underline' : 'hover:text-cyan-300'} onClick={() => setCFrom('builtin')}>File Lens (built-in)</button>}
-                        {tools?.ghidra && <button className={cFrom === 'ghidra' || !ownCAvailable ? 'text-cyan-300 underline' : 'hover:text-cyan-300'} onClick={() => setCFrom('ghidra')}>Ghidra</button>}
+                        <span>{tr("Decompiler:")}</span>
+                        {ownCAvailable && <button className={cFrom === 'builtin' ? 'text-cyan-300 underline' : 'hover:text-cyan-300'} onClick={() => setCFrom('builtin')}>{tr("File Lens (built-in)")}</button>}
+                        {tools?.ghidra && <button className={cFrom === 'ghidra' || !ownCAvailable ? 'text-cyan-300 underline' : 'hover:text-cyan-300'} onClick={() => setCFrom('ghidra')}>{tr("Ghidra")}</button>}
                       </div>
                     )}
                     {pane === 'c' && ownCAvailable && cFrom === 'builtin' && (() => { const oc = ownC.get(d.fn.addr); return (
@@ -440,13 +440,13 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
                           <>
                             <div className="mb-1 flex justify-end">
                               <button className={btn} disabled={added.has('oc' + d.fn.addr)} onClick={() => addEvidence('oc' + d.fn.addr, makeEvidence(target, 'code-decompile', `C code for ${d.fn.name} at ${hex(d.fn.addr)} (${oc.code!.split('\n').length} lines)`, `File Lens built-in decompiler @ ${hex(d.fn.addr)}`, 'derived'))}>
-                                {added.has('oc' + d.fn.addr) ? 'Added to evidence' : 'Add to evidence'}
+                                {added.has('oc' + d.fn.addr) ? tr("Added to evidence") : tr("Add to evidence")}
                               </button>
                             </div>
                             <pre className="max-h-[560px] overflow-auto rounded bg-slate-950 p-2 text-[11px] leading-4 text-slate-200">{oc.code}</pre>
-                            <p className="mt-1 text-[10px] text-slate-500">File Lens's own decompiler. Control flow, calls, strings and arithmetic come from the machine code; names (param_1, local_10) and types are guesses{oc.gotos ? ', and goto marks flow it could not put into if, while or switch' : ''}. The disassembly is the ground truth.</p>
+                            <p className="mt-1 text-[10px] text-slate-500">{tr("File Lens's own decompiler. Control flow, calls, strings and arithmetic come from the machine code; names (param_1, local_10) and types are guesses")}{oc.gotos ? tr(", and goto marks flow it could not put into if, while or switch") : ''}{tr(". The disassembly is the ground truth.")}</p>
                           </>
-                        ) : oc?.error ? <p className="text-xs text-red-300">{oc.error}</p> : <p className="text-xs text-slate-400">Decompiling…</p>}
+                        ) : oc?.error ? <p className="text-xs text-red-300">{oc.error}</p> : <p className="text-xs text-slate-400">{tr("Decompiling…")}</p>}
                       </div>
                     ); })()}
                     {pane === 'c' && !(ownCAvailable && cFrom === 'builtin') && (
@@ -455,22 +455,22 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
                           <>
                             <div className="mb-1 flex justify-end">
                               <button className={btn} disabled={added.has('c' + d.fn.addr)} onClick={() => addEvidence('c' + d.fn.addr, makeEvidence(target, 'code-decompile', `Ghidra C code for ${d.fn.name} at ${hex(d.fn.addr)} (${c.code!.split('\n').length} lines; Ghidra name ${c.name})`, `Ghidra decompiler @ ${hex(d.fn.addr)}`, 'derived'))}>
-                                {added.has('c' + d.fn.addr) ? 'Added to evidence' : 'Add to evidence'}
+                                {added.has('c' + d.fn.addr) ? tr("Added to evidence") : tr("Add to evidence")}
                               </button>
                             </div>
                             <pre className="max-h-[560px] overflow-auto rounded bg-slate-950 p-2 text-[11px] leading-4 text-slate-200">{c.code}</pre>
-                            <p className="mt-1 text-[10px] text-slate-500">Ghidra's reconstruction. It reads like C but names, types and some logic are guesses; the disassembly is the ground truth.</p>
+                            <p className="mt-1 text-[10px] text-slate-500">{tr("Ghidra's reconstruction. It reads like C but names, types and some logic are guesses; the disassembly is the ground truth.")}</p>
                           </>
-                        ) : c?.error ? <p className="text-xs text-red-300">Ghidra could not decompile this function: {c.error}</p> : (
+                        ) : c?.error ? <p className="text-xs text-red-300">{tr("Ghidra could not decompile this function:") + " "}{c.error}</p> : (
                           <div className="text-xs text-slate-300">
-                            <p>Not decompiled yet.</p>
+                            <p>{tr("Not decompiled yet.")}</p>
                             {tools?.ghidra ? (
                               <div className="mt-2 flex gap-2">
-                                <button className={btn} disabled={ghidra.running} onClick={() => decompile([d.fn.addr])}>Decompile this function</button>
-                                <button className={btn} disabled={ghidra.running} onClick={() => decompile(null)}>Decompile all functions</button>
+                                <button className={btn} disabled={ghidra.running} onClick={() => decompile([d.fn.addr])}>{tr("Decompile this function")}</button>
+                                <button className={btn} disabled={ghidra.running} onClick={() => decompile(null)}>{tr("Decompile all functions")}</button>
                               </div>
-                            ) : <p className="text-slate-400">Ghidra is not installed.{state.overview?.arch !== 'x86' ? ' File Lens\'s own decompiler reads x86 and x86-64 programs; this one is ' + (state.overview?.arch ?? 'another processor') + ', so use the disassembly and flow map.' : engine !== 'builtin' ? ' Choose File Lens\'s own engine in the Engine menu for its built-in decompiler.' : ''}</p>}
-                            <p className="mt-1 text-[10px] text-slate-500">The first Ghidra run on a program imports and analyses it (about a minute for small programs, much longer for large ones). Results are saved, so it is only paid once per file.</p>
+                            ) : <p className="text-slate-400">{tr("Ghidra is not installed.")}{state.overview?.arch !== 'x86' ? ' File Lens\'s own decompiler reads x86 and x86-64 programs; this one is ' + (state.overview?.arch ?? 'another processor') + ', so use the disassembly and flow map.' : engine !== 'builtin' ? " " + tr("Choose File Lens's own engine in the Engine menu for its built-in decompiler.") : ''}</p>}
+                            <p className="mt-1 text-[10px] text-slate-500">{tr("The first Ghidra run on a program imports and analyses it (about a minute for small programs, much longer for large ones). Results are saved, so it is only paid once per file.")}</p>
                             {ghidra.running && <p className="mt-1 text-amber-300">{ghidra.stage}…</p>}
                           </div>
                         )}
@@ -480,7 +480,7 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
                     {pane === 'bytes' && bytes && (
                       <div className="mt-2 max-h-[560px] overflow-auto rounded bg-slate-950 p-2 font-mono text-[11px] leading-4 text-slate-300">
                         {bytes.error && <p className="text-red-300">{bytes.error}</p>}
-                        {!bytes.b && !bytes.error && <p className="text-slate-400">Reading…</p>}
+                        {!bytes.b && !bytes.error && <p className="text-slate-400">{tr("Reading…")}</p>}
                         {bytes.b && Array.from({ length: Math.ceil(bytes.b.length / 16) }, (_, r) => { const row = bytes.b!.slice(r * 16, r * 16 + 16); return <div key={r} className="whitespace-pre"><span className="text-slate-600">{(bytes.addr + r * 16).toString(16).padStart(8, '0')}  </span>{row.map((x) => x.toString(16).padStart(2, '0')).join(' ').padEnd(48)} <span className="text-slate-500">{row.map((x) => (x >= 32 && x < 127 ? String.fromCharCode(x) : '.')).join('')}</span></div>; })}
                       </div>
                     )}
@@ -488,16 +488,16 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
                     {pane === 'calls' && (
                       <div className="mt-2 grid gap-3 text-[11px] md:grid-cols-2">
                         <div>
-                          <p className="font-semibold text-slate-200">Called from ({d.callers.length})</p>
+                          <p className="font-semibold text-slate-200">{tr("Called from (")}{d.callers.length})</p>
                           <ul className="mt-1 max-h-72 overflow-y-auto font-mono">
-                            {d.callers.length === 0 && <li className="text-slate-500">No callers found. It may be the entry point or be reached through a computed pointer.</li>}
+                            {d.callers.length === 0 && <li className="text-slate-500">{tr("No callers found. It may be the entry point or be reached through a computed pointer.")}</li>}
                             {d.callers.map((r, i) => (
-                              <li key={i}>{r.fnAddr !== undefined ? <button className="text-cyan-300 hover:underline" onClick={() => open(r.fnAddr!)}>{r.fn}</button> : <span className="text-slate-400">outside any function</span>}<span className="text-slate-500"> {r.type === 'CALL' ? 'calls it' : r.type === 'DATA' ? 'takes its address' : 'jumps to it'} at {hex(r.from)}</span></li>
+                              <li key={i}>{r.fnAddr !== undefined ? <button className="text-cyan-300 hover:underline" onClick={() => open(r.fnAddr!)}>{r.fn}</button> : <span className="text-slate-400">{tr("outside any function")}</span>}<span className="text-slate-500"> {r.type === 'CALL' ? tr("calls it") : r.type === 'DATA' ? tr("takes its address") : tr("jumps to it")}{" " + tr("at") + " "}{hex(r.from)}</span></li>
                             ))}
                           </ul>
                         </div>
                         <div>
-                          <p className="font-semibold text-slate-200">Call tree (click ▸ to open a level)</p>
+                          <p className="font-semibold text-slate-200">{tr("Call tree (click ▸ to open a level)")}</p>
                           <ul className="mt-1 max-h-72 overflow-y-auto">
                             <CallTreeNode key={d.fn.addr} fn={{ name: d.fn.name, addr: d.fn.addr }} depth={0} open={(a) => open(a)} seen={new Set()} />
                           </ul>

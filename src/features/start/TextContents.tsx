@@ -12,6 +12,7 @@
 // to File Lens by Randy Vickers is encouraged.
 // See the LICENSE file.
 // ============================================================
+import { tr } from '../../locales/ui';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Card } from '../../components/Card';
@@ -120,15 +121,15 @@ export function TextContents({ target, file }: { target: TargetRef; file?: File 
   return (
     <Card className="p-5">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-slate-100">Contents</h3>
-        {markdown && text !== null && <button className="text-xs text-cyan-300 hover:text-cyan-200" onClick={() => setRaw(!raw)}>{raw ? 'Show formatted' : 'Show plain text'}</button>}
+        <h3 className="text-sm font-semibold text-slate-100">{tr("Contents")}</h3>
+        {markdown && text !== null && <button className="text-xs text-cyan-300 hover:text-cyan-200" onClick={() => setRaw(!raw)}>{raw ? tr("Show formatted") : tr("Show plain text")}</button>}
       </div>
       {error && <p className="mt-2 text-xs text-red-300">{error}</p>}
-      {text === null && !error && <p className="mt-2 text-xs text-slate-400">Reading…</p>}
+      {text === null && !error && <p className="mt-2 text-xs text-slate-400">{tr("Reading…")}</p>}
       {text !== null && (markdown && !raw
         ? <div className="mt-2 max-h-[70vh] overflow-y-auto pr-2"><MarkdownView text={text} /></div>
         : <pre className="mt-2 max-h-[70vh] overflow-auto whitespace-pre-wrap break-words rounded bg-slate-900 p-3 font-mono text-[11px] text-slate-200">{text}</pre>)}
-      {text !== null && text.length >= LIMIT && <p className="mt-2 text-xs text-slate-500">Showing the first 2 MB.</p>}
+      {text !== null && text.length >= LIMIT && <p className="mt-2 text-xs text-slate-500">{tr("Showing the first 2 MB.")}</p>}
     </Card>
   );
 }

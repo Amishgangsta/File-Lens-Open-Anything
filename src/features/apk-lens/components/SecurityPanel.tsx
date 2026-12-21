@@ -1,3 +1,18 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
+import { tr } from '../../../locales/ui';
 import { useState } from 'react';
 import { Card } from '../../../components/Card';
 import type { ApkReport, SecurityFinding, SecurityFindingSeverity } from '../types/apkTypes';
@@ -80,7 +95,7 @@ function FindingRow({ f, stringRefs }: { f: SecurityFinding; stringRefs: Record<
           <p className="text-xs leading-relaxed opacity-80">{f.detail}</p>
           {f.locations.length > 0 && (
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Locations</p>
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{tr("Locations")}</p>
               <ul className="mt-0.5 space-y-0.5">
                 {f.locations.map((loc, i) => (
                   <li key={i} className="break-all font-mono text-[11px] opacity-70">{loc}</li>
@@ -95,7 +110,7 @@ function FindingRow({ f, stringRefs }: { f: SecurityFinding; stringRefs: Record<
                 onClick={() => setRefsOpen((o) => !o)}
               >
                 <span>{refsOpen ? '▾' : '▸'}</span>
-                <span>Referenced in {referencingClasses.length} {referencingClasses.length === 1 ? 'class' : 'classes'}</span>
+                <span>{tr("Referenced in") + " "}{referencingClasses.length} {referencingClasses.length === 1 ? tr("class") : tr("classes")}</span>
               </button>
               {refsOpen && (
                 <ul className="mt-0.5 space-y-0.5">
@@ -131,10 +146,8 @@ export function SecurityPanel({ report }: Props) {
 
   return (
     <Card>
-      <h2 className="text-lg font-semibold text-slate-50">Security Analysis</h2>
-      <p className="mt-1 text-sm text-slate-400">
-        Static analysis of DEX bytecode, string literals, permissions, and exported components.
-      </p>
+      <h2 className="text-lg font-semibold text-slate-50">{tr("Security Analysis")}</h2>
+      <p className="mt-1 text-sm text-slate-400">{tr("Static analysis of DEX bytecode, string literals, permissions, and exported components.")}</p>
 
       {/* Risk score */}
       <div className={`mt-4 flex items-center gap-4 rounded border p-4 ${scoreBg(security.riskScore)}`}>
@@ -145,25 +158,25 @@ export function SecurityPanel({ report }: Props) {
           <p className="text-xs text-slate-500">/ 100</p>
         </div>
         <div>
-          <p className="text-sm font-semibold text-slate-200">Risk Score</p>
+          <p className="text-sm font-semibold text-slate-200">{tr("Risk Score")}</p>
           <p className="text-xs text-slate-400">
-            {security.riskScore >= 60 ? 'High risk — significant suspicious patterns detected.'
-              : security.riskScore >= 30 ? 'Moderate risk — some areas warrant review.'
-              : 'Low risk — no major red flags found.'}
+            {security.riskScore >= 60 ? tr("High risk — significant suspicious patterns detected.")
+              : security.riskScore >= 30 ? tr("Moderate risk — some areas warrant review.")
+              : tr("Low risk — no major red flags found.")}
           </p>
           <div className="mt-1 flex flex-wrap gap-2 text-xs">
-            {highCount > 0 && <span className="text-red-400">{highCount} high</span>}
-            {medCount > 0 && <span className="text-amber-400">{medCount} medium</span>}
-            {lowCount > 0 && <span className="text-blue-400">{lowCount} low</span>}
-            {infoCount > 0 && <span className="text-slate-400">{infoCount} info</span>}
-            {sorted.length === 0 && <span className="text-slate-500">No findings</span>}
+            {highCount > 0 && <span className="text-red-400">{highCount}{" " + tr("high")}</span>}
+            {medCount > 0 && <span className="text-amber-400">{medCount}{" " + tr("medium")}</span>}
+            {lowCount > 0 && <span className="text-blue-400">{lowCount}{" " + tr("low")}</span>}
+            {infoCount > 0 && <span className="text-slate-400">{infoCount}{" " + tr("info")}</span>}
+            {sorted.length === 0 && <span className="text-slate-500">{tr("No findings")}</span>}
           </div>
         </div>
       </div>
 
       {/* Obfuscation */}
       <div className="mt-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Obfuscation</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{tr("Obfuscation")}</p>
         <div className="mt-1.5 flex items-center gap-3">
           <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-800">
             <div
@@ -191,11 +204,11 @@ export function SecurityPanel({ report }: Props) {
       {/* Permissions by tier */}
       {(pt.dangerous.length > 0 || pt.signature.length > 0 || pt.normal.length > 0 || pt.unknown.length > 0) && (
         <div className="mt-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Permissions by Tier</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{tr("Permissions by Tier")}</p>
           <div className="mt-2 space-y-2">
             {pt.dangerous.length > 0 && (
               <div>
-                <p className="text-[10px] font-bold uppercase text-red-400">Dangerous ({pt.dangerous.length})</p>
+                <p className="text-[10px] font-bold uppercase text-red-400">{tr("Dangerous (")}{pt.dangerous.length})</p>
                 <ul className="mt-0.5 flex flex-wrap gap-1">
                   {pt.dangerous.map((p) => (
                     <li key={p} className="rounded bg-red-950/50 px-1.5 py-px font-mono text-[10px] text-red-300">{p}</li>
@@ -205,7 +218,7 @@ export function SecurityPanel({ report }: Props) {
             )}
             {pt.signature.length > 0 && (
               <div>
-                <p className="text-[10px] font-bold uppercase text-purple-400">Signature ({pt.signature.length})</p>
+                <p className="text-[10px] font-bold uppercase text-purple-400">{tr("Signature (")}{pt.signature.length})</p>
                 <ul className="mt-0.5 flex flex-wrap gap-1">
                   {pt.signature.map((p) => (
                     <li key={p} className="rounded bg-purple-950/50 px-1.5 py-px font-mono text-[10px] text-purple-300">{p}</li>
@@ -215,7 +228,7 @@ export function SecurityPanel({ report }: Props) {
             )}
             {pt.normal.length > 0 && (
               <div>
-                <p className="text-[10px] font-bold uppercase text-slate-400">Normal ({pt.normal.length})</p>
+                <p className="text-[10px] font-bold uppercase text-slate-400">{tr("Normal (")}{pt.normal.length})</p>
                 <ul className="mt-0.5 flex flex-wrap gap-1">
                   {pt.normal.map((p) => (
                     <li key={p} className="rounded bg-slate-800/60 px-1.5 py-px font-mono text-[10px] text-slate-400">{p}</li>
@@ -225,7 +238,7 @@ export function SecurityPanel({ report }: Props) {
             )}
             {pt.unknown.length > 0 && (
               <div>
-                <p className="text-[10px] font-bold uppercase text-slate-500">Custom / Unknown ({pt.unknown.length})</p>
+                <p className="text-[10px] font-bold uppercase text-slate-500">{tr("Custom / Unknown (")}{pt.unknown.length})</p>
                 <ul className="mt-0.5 flex flex-wrap gap-1">
                   {pt.unknown.map((p) => (
                     <li key={p} className="rounded bg-slate-800/40 px-1.5 py-px font-mono text-[10px] text-slate-500">{p}</li>
@@ -239,11 +252,10 @@ export function SecurityPanel({ report }: Props) {
 
       {/* Findings */}
       <div className="mt-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-          Findings ({sorted.length})
+        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{tr("Findings (")}{sorted.length})
         </p>
         {sorted.length === 0 ? (
-          <p className="mt-2 text-xs text-slate-500">No findings — clean scan.</p>
+          <p className="mt-2 text-xs text-slate-500">{tr("No findings — clean scan.")}</p>
         ) : (
           <div className="mt-2 space-y-2">
             {sorted.map((f) => <FindingRow key={f.id} f={f} stringRefs={combinedStringRefs} />)}
@@ -253,10 +265,8 @@ export function SecurityPanel({ report }: Props) {
 
       {/* Go Deeper */}
       <div className="mt-6 rounded border border-slate-700/60 bg-slate-800/20 p-4">
-        <p className="text-xs font-semibold uppercase tracking-wide text-cyan-500">Go Deeper</p>
-        <p className="mt-1 text-xs text-slate-500">
-          Static DEX analysis has limits. These tools reveal what this scan cannot.
-        </p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-cyan-500">{tr("Go Deeper")}</p>
+        <p className="mt-1 text-xs text-slate-500">{tr("Static DEX analysis has limits. These tools reveal what this scan cannot.")}</p>
         <ul className="mt-3 space-y-2.5">
           {[
             {

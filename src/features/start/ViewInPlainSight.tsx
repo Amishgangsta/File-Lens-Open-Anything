@@ -12,6 +12,7 @@
 // to File Lens by Randy Vickers is encouraged.
 // See the LICENSE file.
 // ============================================================
+import { tr } from '../../locales/ui';
 import { useEffect, useState } from 'react';
 import type { TargetRef } from '../../core/evidence';
 
@@ -36,7 +37,7 @@ export function ViewInPlainSight({ target }: { target: TargetRef }) {
   };
   return (
     <div className="mt-3 flex items-center gap-3">
-      <button className="rounded border border-cyan-700 px-2.5 py-1 text-xs text-cyan-200 hover:bg-cyan-950" title="Explain this file in everyday English, beside the source" onClick={() => void open()}>View in PlainSight</button>
+      <button className="rounded border border-cyan-700 px-2.5 py-1 text-xs text-cyan-200 hover:bg-cyan-950" title={tr("Explain this file in everyday English, beside the source")} onClick={() => void open()}>{tr("View in PlainSight")}</button>
       <span className="text-xs text-slate-400">{note || 'Opens the original file in a separate window.'}</span>
     </div>
   );

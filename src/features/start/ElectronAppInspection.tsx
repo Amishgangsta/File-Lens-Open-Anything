@@ -1,3 +1,18 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
+import { tr } from '../../locales/ui';
 import { useEffect, useState } from 'react';
 import { PlateTabs } from '../../app/Workbench';
 import { Card } from '../../components/Card';
@@ -24,7 +39,7 @@ export function ElectronAppInspection({ target, onEvidence }: { target: TargetRe
     // Inspect once per target.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target.sha256]);
-  if (state.loading) return <Card className="p-5"><p className="text-sm text-slate-400">Reading the Electron app…</p></Card>;
+  if (state.loading) return <Card className="p-5"><p className="text-sm text-slate-400">{tr("Reading the Electron app…")}</p></Card>;
   if (state.error || !state.r) return <Card className="p-5"><p className="text-sm text-red-300">{state.error}</p></Card>;
   const r = state.r;
   const p = r.packageJson;
@@ -33,9 +48,9 @@ export function ElectronAppInspection({ target, onEvidence }: { target: TargetRe
       <h3 className="text-sm font-semibold text-slate-100">{p?.productName ?? p?.name ?? 'Electron app'} {p?.version && <span className="text-xs font-normal text-slate-400">{p.version}</span>}</h3>
       {p?.description && <p className="text-xs text-slate-400">{p.description}</p>}
       <ul className="mt-2 text-xs text-slate-300">
-        <li>Electron {r.electronVersion ?? '?'} · Chromium {r.chromeVersion ?? '?'} · program {r.binary ?? 'not found'}</li>
-        <li>Code: {r.asarPath ?? r.appFolder} · {r.files.toLocaleString()} files ({(r.totalBytes / 1024 / 1024).toFixed(1)} MB) · main {p?.main ?? '?'} · {p?.dependencies.length ?? 0} dependencies · {r.nativeModules.length} native modules</li>
-        <li>Scanned {r.code.scannedFiles.toLocaleString()} of the app's own JavaScript files ({(r.code.scannedBytes / 1024 / 1024).toFixed(1)} MB, node_modules left out)</li>
+        <li>Electron {r.electronVersion ?? '?'}{" " + tr("· Chromium") + " "}{r.chromeVersion ?? '?'}{" " + tr("· program") + " "}{r.binary ?? 'not found'}</li>
+        <li>{tr("Code:") + " "}{r.asarPath ?? r.appFolder} · {r.files.toLocaleString()}{" " + tr("files (")}{(r.totalBytes / 1024 / 1024).toFixed(1)}{" " + tr("MB) · main") + " "}{p?.main ?? '?'} · {p?.dependencies.length ?? 0}{" " + tr("dependencies ·") + " "}{r.nativeModules.length}{" " + tr("native modules")}</li>
+        <li>{tr("Scanned") + " "}{r.code.scannedFiles.toLocaleString()}{" " + tr("of the app's own JavaScript files (")}{(r.code.scannedBytes / 1024 / 1024).toFixed(1)}{" " + tr("MB, node_modules left out)")}</li>
       </ul>
       <PlateTabs plate="case-inspect" active={tab} select={setTab} items={(['findings', 'files', 'ipc', 'fuses'] as const).map((t) => ({ id: t, label: t === 'findings' ? `Findings (${r.findings.length})` : t === 'files' ? 'Contents' : t === 'ipc' ? `IPC channels (${r.code.ipcChannels.length})` : 'Fuses' }))} />
       {tab === 'findings' && (
@@ -47,14 +62,14 @@ export function ElectronAppInspection({ target, onEvidence }: { target: TargetRe
           </li>))}</ul>
       )}
       {tab === 'files' && (
-        <table className="mt-3 w-full text-left text-xs"><thead className="text-slate-400"><tr><th className="py-1">Top folder</th><th>Files</th><th>Size</th></tr></thead>
+        <table className="mt-3 w-full text-left text-xs"><thead className="text-slate-400"><tr><th className="py-1">{tr("Top folder")}</th><th>{tr("Files")}</th><th>{tr("Size")}</th></tr></thead>
           <tbody>{r.topLevel.slice(0, 40).map((t) => <tr key={t.name} className="border-t border-slate-800 text-slate-200"><td className="py-1 font-mono">{t.name}</td><td>{t.files.toLocaleString()}</td><td>{(t.bytes / 1024).toFixed(0)} KB</td></tr>)}</tbody></table>
       )}
       {tab === 'ipc' && (
         <div className="mt-3 text-xs text-slate-300">
-          <p className="text-slate-400">Messages the app's main process answers (ipcMain). Each is a door from the window into the rest of the computer.</p>
+          <p className="text-slate-400">{tr("Messages the app's main process answers (ipcMain). Each is a door from the window into the rest of the computer.")}</p>
           <ul className="mt-1 font-mono text-[11px]">{r.code.ipcChannels.map((c) => <li key={c}>{c}</li>)}</ul>
-          {r.code.remoteUrls.length > 0 && <p className="mt-2">Remote pages loaded: {r.code.remoteUrls.join(', ')}</p>}
+          {r.code.remoteUrls.length > 0 && <p className="mt-2">{tr("Remote pages loaded:") + " "}{r.code.remoteUrls.join(', ')}</p>}
         </div>
       )}
       {tab === 'fuses' && (

@@ -1,3 +1,18 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
+import { tr } from '../../locales/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { Card } from '../../components/Card';
 import { makeEvidence, type Evidence, type TargetRef } from '../../core/evidence';
@@ -97,7 +112,7 @@ export function XrayInspection({ target, onEvidence, onOpenPath }: { target: Tar
     if (which === 'program' && onOpenPath && r.result.written[0]) onOpenPath(r.result.written[0]);
   };
 
-  if (state.loading) return <Card className="p-5"><p className="text-sm text-slate-400">X-ray is reading the disc…</p></Card>;
+  if (state.loading) return <Card className="p-5"><p className="text-sm text-slate-400">{tr("X-ray is reading the disc…")}</p></Card>;
   if (state.error || !state.x) return <Card className="p-5"><p className="text-sm text-red-300">{state.error}</p></Card>;
 
   const btn = 'rounded bg-slate-800 px-3 py-1.5 text-xs text-slate-100 hover:bg-slate-700 disabled:opacity-40';
@@ -110,35 +125,35 @@ export function XrayInspection({ target, onEvidence, onOpenPath }: { target: Tar
   );
   const programTable = (p: DolInfo) => (
     <table className="w-full text-xs">
-      <thead><tr className="text-left text-slate-400"><th className="py-1 pr-3">Section</th><th className="pr-3">Loads at</th><th className="pr-3">Size</th><th>Place in the file</th></tr></thead>
-      <tbody>{p.sections.map((s) => <tr key={`${s.kind}${s.index}`} className="border-t border-slate-800 text-slate-200"><td className="py-1 pr-3">{s.kind === 'text' ? 'code' : 'data'} {s.index}</td><td className="pr-3 font-mono">{hex(s.address)}</td><td className="pr-3">{mb(s.size)}</td><td className="font-mono">{hex(s.fileOffset)}</td></tr>)}</tbody>
+      <thead><tr className="text-left text-slate-400"><th className="py-1 pr-3">{tr("Section")}</th><th className="pr-3">{tr("Loads at")}</th><th className="pr-3">{tr("Size")}</th><th>{tr("Place in the file")}</th></tr></thead>
+      <tbody>{p.sections.map((s) => <tr key={`${s.kind}${s.index}`} className="border-t border-slate-800 text-slate-200"><td className="py-1 pr-3">{s.kind === 'text' ? tr("code") : tr("data")} {s.index}</td><td className="pr-3 font-mono">{hex(s.address)}</td><td className="pr-3">{mb(s.size)}</td><td className="font-mono">{hex(s.fileOffset)}</td></tr>)}</tbody>
     </table>
   );
 
   const rebuildPanel = (
     <Card className="p-5">
-      <h3 className="text-sm font-semibold text-slate-100">X-ray — rebuild the main program from source</h3>
-      <p className="mt-1 text-xs text-slate-400">File Lens turns the game's main program into PowerPC (Gekko) assembly source with a label at every branch target, assembles and links it at the original addresses, and compares the rebuilt program with the original word by word. Needs the PowerPC tools (binutils-powerpc-linux-gnu). The source goes into a folder next to the file.</p>
-      <button className="mt-3 rounded bg-slate-800 px-3 py-1.5 text-xs text-slate-100 hover:bg-slate-700 disabled:opacity-40" disabled={rebuild.busy} onClick={runRebuild}>{rebuild.busy ? 'Rebuilding…' : 'Rebuild the main program from source'}</button>
+      <h3 className="text-sm font-semibold text-slate-100">{tr("X-ray — rebuild the main program from source")}</h3>
+      <p className="mt-1 text-xs text-slate-400">{tr("File Lens turns the game's main program into PowerPC (Gekko) assembly source with a label at every branch target, assembles and links it at the original addresses, and compares the rebuilt program with the original word by word. Needs the PowerPC tools (binutils-powerpc-linux-gnu). The source goes into a folder next to the file.")}</p>
+      <button className="mt-3 rounded bg-slate-800 px-3 py-1.5 text-xs text-slate-100 hover:bg-slate-700 disabled:opacity-40" disabled={rebuild.busy} onClick={runRebuild}>{rebuild.busy ? tr("Rebuilding…") : tr("Rebuild the main program from source")}</button>
       {state.x?.kind === 'disc' && state.x.report.files.some((f) => /\.rel$/i.test(f.path)) && (
-        <button className="ml-2 mt-3 rounded bg-slate-800 px-3 py-1.5 text-xs text-slate-100 hover:bg-slate-700 disabled:opacity-40" disabled={mods.busy || rebuild.busy} onClick={runModules}>{mods.busy ? 'Rebuilding modules…' : `Rebuild the ${state.x.report.files.filter((f) => /\.rel$/i.test(f.path)).length} program modules (.rel) from source`}</button>
+        <button className="ml-2 mt-3 rounded bg-slate-800 px-3 py-1.5 text-xs text-slate-100 hover:bg-slate-700 disabled:opacity-40" disabled={mods.busy || rebuild.busy} onClick={runModules}>{mods.busy ? tr("Rebuilding modules…") : `Rebuild the ${state.x.report.files.filter((f) => /\.rel$/i.test(f.path)).length} program modules (.rel) from source`}</button>
       )}
       {(rebuild.busy || mods.busy) && rebuild.stage && <span className="ml-3 text-xs text-amber-300">{rebuild.stage}</span>}
       {mods.error && <p className="mt-2 text-xs text-red-300">{mods.error}</p>}
       {mods.r && (
         <div className="mt-3 space-y-1 text-xs text-slate-200">
-          <p className={mods.r.identical === mods.r.modules ? 'font-semibold text-emerald-300' : 'font-semibold text-amber-300'}>{mods.r.identical} of {mods.r.modules} program modules rebuilt identical to the original, byte for byte.</p>
-          <p>{mods.r.instructions.toLocaleString()} instructions · {mods.r.rawWords} words kept as raw words · source in <span className="font-mono">{mods.r.dir}</span></p>
+          <p className={mods.r.identical === mods.r.modules ? 'font-semibold text-emerald-300' : 'font-semibold text-amber-300'}>{mods.r.identical}{" " + tr("of") + " "}{mods.r.modules}{" " + tr("program modules rebuilt identical to the original, byte for byte.")}</p>
+          <p>{mods.r.instructions.toLocaleString()}{" " + tr("instructions ·") + " "}{mods.r.rawWords}{" " + tr("words kept as raw words · source in") + " "}<span className="font-mono">{mods.r.dir}</span></p>
           {mods.r.notIdentical.length > 0 && <ul className="text-amber-300">{mods.r.notIdentical.slice(0, 20).map((s) => <li key={s}>{s}</li>)}</ul>}
         </div>
       )}
       {rebuild.error && <p className="mt-2 text-xs text-red-300">{rebuild.error}</p>}
       {rebuild.r && (
         <div className="mt-3 space-y-1 text-xs text-slate-200">
-          <p className={rebuild.r.identical ? 'font-semibold text-emerald-300' : 'font-semibold text-amber-300'}>{rebuild.r.identical ? 'Rebuilt program is identical to the original, byte for byte (same SHA-256).' : rebuild.r.assembled ? `Rebuilt program differs in ${rebuild.r.differingWords} word(s).` : `Not rebuilt. ${rebuild.r.note ?? ''}`}</p>
-          <p>{rebuild.r.instructions.toLocaleString()} instructions · {rebuild.r.labels.toLocaleString()} labels · {rebuild.r.sections} sections · {rebuild.r.rawWords + rebuild.r.rejectedByAssembler} words kept as raw words · {rebuild.r.seconds} s</p>
-          <p className="font-mono text-slate-400">original {rebuild.r.originalSha256}{rebuild.r.rebuiltSha256 ? <><br />rebuilt&nbsp; {rebuild.r.rebuiltSha256}</> : null}</p>
-          <p>Folder: <span className="font-mono">{rebuild.r.dir}</span> (main.s, main.ld, build.sh, rebuilt.dol)</p>
+          <p className={rebuild.r.identical ? 'font-semibold text-emerald-300' : 'font-semibold text-amber-300'}>{rebuild.r.identical ? tr("Rebuilt program is identical to the original, byte for byte (same SHA-256).") : rebuild.r.assembled ? `Rebuilt program differs in ${rebuild.r.differingWords} word(s).` : `Not rebuilt. ${rebuild.r.note ?? ''}`}</p>
+          <p>{rebuild.r.instructions.toLocaleString()}{" " + tr("instructions ·") + " "}{rebuild.r.labels.toLocaleString()}{" " + tr("labels ·") + " "}{rebuild.r.sections}{" " + tr("sections ·") + " "}{rebuild.r.rawWords + rebuild.r.rejectedByAssembler}{" " + tr("words kept as raw words ·") + " "}{rebuild.r.seconds} s</p>
+          <p className="font-mono text-slate-400">{tr("original") + " "}{rebuild.r.originalSha256}{rebuild.r.rebuiltSha256 ? <><br />rebuilt&nbsp; {rebuild.r.rebuiltSha256}</> : null}</p>
+          <p>{tr("Folder:") + " "}<span className="font-mono">{rebuild.r.dir}</span>{" " + tr("(main.s, main.ld, build.sh, rebuilt.dol)")}</p>
         </div>
       )}
     </Card>
@@ -159,24 +174,24 @@ export function XrayInspection({ target, onEvidence, onOpenPath }: { target: Tar
     <div className="space-y-4">
       {section(`X-ray — ${h.title}`, (
         <div className="space-y-2 text-xs text-slate-200">
-          {r.banner && <p><span className="text-slate-400">Banner:</span> <b>{r.banner.fullName || r.banner.gameName}</b> · {r.banner.fullCompany || r.banner.company}<br /><span className="whitespace-pre-line text-slate-300">{r.banner.description}</span></p>}
-          <p>{h.console} disc · game ID <b>{h.gameId}</b> · {h.region} · {h.maker} · disc {h.discNumber}{h.version ? `, version ${h.version}` : ''} · {mb(r.size)}{h.nkit ? ' · NKit image' : ''}</p>
+          {r.banner && <p><span className="text-slate-400">{tr("Banner:")}</span> <b>{r.banner.fullName || r.banner.gameName}</b> · {r.banner.fullCompany || r.banner.company}<br /><span className="whitespace-pre-line text-slate-300">{r.banner.description}</span></p>}
+          <p>{h.console}{" " + tr("disc · game ID") + " "}<b>{h.gameId}</b> · {h.region} · {h.maker}{" " + tr("· disc") + " "}{h.discNumber}{h.version ? `, version ${h.version}` : ''} · {mb(r.size)}{h.nkit ? " " + tr("· NKit image") : ''}</p>
           {r.notes.map((n, i) => <p key={i} className="text-slate-400">{n}</p>)}
           {h.console === 'GameCube' && (
             <div className="flex flex-wrap items-center gap-2 pt-2">
-              <button className={btn} disabled={extract.busy} onClick={() => run('all')}>Extract all files</button>
-              <button className={btn} disabled={extract.busy} onClick={() => run('all', true)}>Extract all files to…</button>
-              {r.program && <button className={btn} disabled={extract.busy} onClick={() => run('program')}>Open the main program in the code view</button>}
+              <button className={btn} disabled={extract.busy} onClick={() => run('all')}>{tr("Extract all files")}</button>
+              <button className={btn} disabled={extract.busy} onClick={() => run('all', true)}>{tr("Extract all files to…")}</button>
+              {r.program && <button className={btn} disabled={extract.busy} onClick={() => run('program')}>{tr("Open the main program in the code view")}</button>}
               {extract.text && <span className={extract.busy ? 'text-amber-300' : 'text-emerald-300'}>{extract.text}</span>}
               {extract.error && <span className="text-red-300">{extract.error}</span>}
             </div>
           )}
           {h.console === 'GameCube' && (
             <div className="flex flex-wrap items-center gap-2">
-              <button className={btn} disabled={convert.busy || extract.busy} onClick={runConvert} title="After extracting: sound (.dsp) to WAV, videos (.thp) to MP4, into a separate folder">Convert to easier formats (sound → WAV, video → MP4)</button>
+              <button className={btn} disabled={convert.busy || extract.busy} onClick={runConvert} title={tr("After extracting: sound (.dsp) to WAV, videos (.thp) to MP4, into a separate folder")}>{tr("Convert to easier formats (sound → WAV, video → MP4)")}</button>
               {convert.text && <span className={convert.busy ? 'text-amber-300' : 'text-emerald-300'}>{convert.text}</span>}
               {convert.error && <span className="text-red-300">{convert.error}</span>}
-              {!!convert.skipped?.length && <details className="w-full text-slate-400"><summary>{convert.skipped.length} file(s) not converted</summary><ul>{convert.skipped.slice(0, 50).map((s) => <li key={s}>{s}</li>)}</ul></details>}
+              {!!convert.skipped?.length && <details className="w-full text-slate-400"><summary>{convert.skipped.length}{" " + tr("file(s) not converted")}</summary><ul>{convert.skipped.slice(0, 50).map((s) => <li key={s}>{s}</li>)}</ul></details>}
             </div>
           )}
         </div>
@@ -184,7 +199,7 @@ export function XrayInspection({ target, onEvidence, onOpenPath }: { target: Tar
 
       {r.kinds.length > 0 && section(`What the game is made of — ${r.files.length} files`, (
         <table className="w-full text-xs">
-          <thead><tr className="text-left text-slate-400"><th className="py-1 pr-3">Type</th><th className="pr-3">Files</th><th className="pr-3">Size</th><th>What it is</th></tr></thead>
+          <thead><tr className="text-left text-slate-400"><th className="py-1 pr-3">{tr("Type")}</th><th className="pr-3">{tr("Files")}</th><th className="pr-3">{tr("Size")}</th><th>{tr("What it is")}</th></tr></thead>
           <tbody>{r.kinds.map((k) => <tr key={k.ext} className="border-t border-slate-800 text-slate-200"><td className="py-1 pr-3 font-mono">.{k.ext}</td><td className="pr-3">{k.count}</td><td className="pr-3">{mb(k.bytes)}</td><td className="text-slate-300">{k.what || (k.ext === 'dol' ? 'the main program (PowerPC)' : '')}</td></tr>)}</tbody>
         </table>
       ))}
@@ -192,11 +207,11 @@ export function XrayInspection({ target, onEvidence, onOpenPath }: { target: Tar
       {totals.size > 0 && section(`Inside the game's data packages — ${r.paks!.length} packages, ${[...totals.values()].reduce((s, g) => s + g.count, 0).toLocaleString()} resources`, (
         <>
           <table className="w-full text-xs">
-            <thead><tr className="text-left text-slate-400"><th className="py-1 pr-3">Resource</th><th className="pr-3">Count</th><th>What it is</th></tr></thead>
+            <thead><tr className="text-left text-slate-400"><th className="py-1 pr-3">{tr("Resource")}</th><th className="pr-3">{tr("Count")}</th><th>{tr("What it is")}</th></tr></thead>
             <tbody>{[...totals.entries()].sort((a, b) => b[1].count - a[1].count).map(([type, g]) => <tr key={type} className="border-t border-slate-800 text-slate-200"><td className="py-1 pr-3 font-mono">{type}</td><td className="pr-3">{g.count.toLocaleString()}</td><td className="text-slate-300">{g.what}</td></tr>)}</tbody>
           </table>
-          <details className="mt-3 text-xs text-slate-300"><summary className="cursor-pointer text-slate-400">Per package</summary>
-            <ul className="mt-2 space-y-1">{r.paks!.map((p) => <li key={p.path}><span className="font-mono">{p.path}</span> — {mb(p.size)}, {p.contents.resources.toLocaleString()} resources{p.contents.named.length ? ` · named: ${p.contents.named.slice(0, 4).map((n) => n.name).join(', ')}${p.contents.named.length > 4 ? '…' : ''}` : ''}</li>)}</ul>
+          <details className="mt-3 text-xs text-slate-300"><summary className="cursor-pointer text-slate-400">{tr("Per package")}</summary>
+            <ul className="mt-2 space-y-1">{r.paks!.map((p) => <li key={p.path}><span className="font-mono">{p.path}</span> — {mb(p.size)}, {p.contents.resources.toLocaleString()}{" " + tr("resources")}{p.contents.named.length ? ` · named: ${p.contents.named.slice(0, 4).map((n) => n.name).join(', ')}${p.contents.named.length > 4 ? '…' : ''}` : ''}</li>)}</ul>
           </details>
         </>
       ), 'From each package\'s index (Retro Studios package format, Metroid Prime 1–2).')}
@@ -207,12 +222,12 @@ export function XrayInspection({ target, onEvidence, onOpenPath }: { target: Tar
       {r.files.length > 0 && section('Every file on the disc', (
         <>
           <div className="flex items-center gap-2">
-            <button className={btn} onClick={() => setShowFiles((v) => !v)}>{showFiles ? 'Hide the list' : `Show all ${r.files.length} files`}</button>
-            {showFiles && <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter by name" className="rounded border border-slate-600 bg-slate-900 px-2 py-1 text-xs text-slate-100" />}
+            <button className={btn} onClick={() => setShowFiles((v) => !v)}>{showFiles ? tr("Hide the list") : `Show all ${r.files.length} files`}</button>
+            {showFiles && <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={tr("Filter by name")} className="rounded border border-slate-600 bg-slate-900 px-2 py-1 text-xs text-slate-100" />}
           </div>
           {showFiles && (
             <table className="mt-3 w-full text-xs">
-              <thead><tr className="text-left text-slate-400"><th className="py-1 pr-3">Path</th><th className="pr-3">Size</th><th>Place on the disc</th></tr></thead>
+              <thead><tr className="text-left text-slate-400"><th className="py-1 pr-3">{tr("Path")}</th><th className="pr-3">{tr("Size")}</th><th>{tr("Place on the disc")}</th></tr></thead>
               <tbody>{files.slice(0, 2000).map((f) => <tr key={f.path} className="border-t border-slate-800 text-slate-200"><td className="py-1 pr-3 font-mono">{f.path}</td><td className="pr-3">{mb(f.size)}</td><td className="font-mono">{hex(f.offset)}</td></tr>)}</tbody>
             </table>
           )}
@@ -235,8 +250,8 @@ function PspXray({ disc: d, size, btn, section }: { disc: PspDisc; size: number;
     <div className="space-y-4">
       {section(`X-ray — ${d.title}`, (
         <div className="space-y-1 text-xs text-slate-200">
-          <p>PSP disc · {d.discId && <>disc ID <b>{d.discId}</b> · </>}{d.version && <>version {d.version} · </>}{d.params.firmware && <>needs system software {String(d.params.firmware)} · </>}{mb(size)} · {d.files.length} files</p>
-          <p>Main program: {d.boot.plain ? <>an unencrypted copy is on the disc (<span className="font-mono">{d.boot.plain}</span>, MIPS code), so its code can be read.</> : d.boot.encrypted ? 'encrypted (EBOOT.BIN); no unencrypted copy on the disc.' : 'not found.'}</p>
+          <p>{tr("PSP disc ·") + " "}{d.discId && <>{tr("disc ID") + " "}<b>{d.discId}</b> · </>}{d.version && <>{tr("version") + " "}{d.version} · </>}{d.params.firmware && <>{tr("needs system software") + " "}{String(d.params.firmware)} · </>}{mb(size)} · {d.files.length}{" " + tr("files")}</p>
+          <p>{tr("Main program:") + " "}{d.boot.plain ? <>{tr("an unencrypted copy is on the disc (")}<span className="font-mono">{d.boot.plain}</span>{tr(", MIPS code), so its code can be read.")}</> : d.boot.encrypted ? tr("encrypted (EBOOT.BIN); no unencrypted copy on the disc.") : tr("not found.")}</p>
         </div>
       ), 'Read from the disc in small pieces (settings file and file table); the disc is never loaded whole.')}
 
@@ -244,13 +259,13 @@ function PspXray({ disc: d, size, btn, section }: { disc: PspDisc; size: number;
         <div className="space-y-4">
           {music.map(([folder, tracks]) => (
             <div key={folder}>
-              <p className="text-xs font-semibold text-slate-300"><span className="font-mono">{folder}/</span> — {tracks.length} tracks, {mmss(tracks.reduce((t, a) => t + a.seconds, 0))}</p>
+              <p className="text-xs font-semibold text-slate-300"><span className="font-mono">{folder}/</span> — {tracks.length}{" " + tr("tracks,") + " "}{mmss(tracks.reduce((t, a) => t + a.seconds, 0))}</p>
               <table className="mt-1 w-full text-xs">
-                <thead><tr className="text-left text-slate-400"><th className="py-1 pr-3">Track (file)</th><th className="pr-3">Format</th><th className="pr-3">Length</th><th className="pr-3">Size</th><th title="How long a replacement can be at the same bit rate without moving other files on the disc">Longest replacement</th></tr></thead>
+                <thead><tr className="text-left text-slate-400"><th className="py-1 pr-3">{tr("Track (file)")}</th><th className="pr-3">{tr("Format")}</th><th className="pr-3">{tr("Length")}</th><th className="pr-3">{tr("Size")}</th><th title={tr("How long a replacement can be at the same bit rate without moving other files on the disc")}>{tr("Longest replacement")}</th></tr></thead>
                 <tbody>{tracks.map((a) => (
                   <tr key={a.path} className="border-t border-slate-800 text-slate-200">
                     <td className="py-1 pr-3 font-mono">{a.path.split('/').pop()}</td>
-                    <td className="pr-3">{a.codec}, {a.kbps} kbps, {a.channels === 2 ? 'stereo' : a.channels === 1 ? 'mono' : `${a.channels} ch`}, {(a.sampleRate / 1000).toFixed(1)} kHz</td>
+                    <td className="pr-3">{a.codec}, {a.kbps}{" " + tr("kbps,") + " "}{a.channels === 2 ? tr("stereo") : a.channels === 1 ? tr("mono") : `${a.channels} ch`}, {(a.sampleRate / 1000).toFixed(1)}{" " + tr("kHz")}</td>
                     <td className="pr-3">{mmss(a.seconds)}</td><td className="pr-3">{mb(a.size)}</td>
                     <td>{mmss(a.roomSeconds)}</td>
                   </tr>
@@ -259,12 +274,12 @@ function PspXray({ disc: d, size, btn, section }: { disc: PspDisc; size: number;
             </div>
           ))}
           <div className="rounded border border-slate-700 p-3 text-xs text-slate-200">
-            <p className="font-semibold text-slate-100">How to put your own track in place of one of these</p>
+            <p className="font-semibold text-slate-100">{tr("How to put your own track in place of one of these")}</p>
             <ol className="mt-1 list-decimal space-y-1 pl-5">
-              <li>Make your edit or remix and save it as a WAV file: {[...new Set(d.audio.map((a) => `${(a.sampleRate / 1000).toFixed(1)} kHz`))].join(' / ')}, {d.audio.every((a) => a.channels === 2) ? 'stereo' : 'the same channels as the track it replaces'}.</li>
-              <li>Keep it no longer than the track's <b>Longest replacement</b> time above. Longer tracks need the disc rebuilt with more room (not available yet).</li>
-              <li>Convert it to the game's format ({codecs.join(', ')}). {codecs.includes('ATRAC3plus') ? <>ATRAC3plus is made with Sony's PSP sound tool (at3tool), which is not freely available. The free encoder atracdenc makes ATRAC3, a related format; whether this game plays ATRAC3 in an ATRAC3plus slot has not been tested yet.</> : null}</li>
-              <li>Put it into a copy of the disc, then play the copy in the PSP emulator (PPSSPP). The original disc image is never changed. <span className="text-amber-300">Putting a track into a disc copy from this screen is not available yet; it comes next.</span></li>
+              <li>{tr("Make your edit or remix and save it as a WAV file:") + " "}{[...new Set(d.audio.map((a) => `${(a.sampleRate / 1000).toFixed(1)} kHz`))].join(' / ')}, {d.audio.every((a) => a.channels === 2) ? tr("stereo") : tr("the same channels as the track it replaces")}.</li>
+              <li>{tr("Keep it no longer than the track's") + " "}<b>{tr("Longest replacement")}</b>{" " + tr("time above. Longer tracks need the disc rebuilt with more room (not available yet).")}</li>
+              <li>{tr("Convert it to the game's format (")}{codecs.join(', ')}). {codecs.includes('ATRAC3plus') ? <>{tr("ATRAC3plus is made with Sony's PSP sound tool (at3tool), which is not freely available. The free encoder atracdenc makes ATRAC3, a related format; whether this game plays ATRAC3 in an ATRAC3plus slot has not been tested yet.")}</> : null}</li>
+              <li>{tr("Put it into a copy of the disc, then play the copy in the PSP emulator (PPSSPP). The original disc image is never changed.") + " "}<span className="text-amber-300">{tr("Putting a track into a disc copy from this screen is not available yet; it comes next.")}</span></li>
             </ol>
           </div>
         </div>
@@ -272,7 +287,7 @@ function PspXray({ disc: d, size, btn, section }: { disc: PspDisc; size: number;
 
       {section(`What the game is made of — ${d.files.length} files`, (
         <table className="w-full text-xs">
-          <thead><tr className="text-left text-slate-400"><th className="py-1 pr-3">Type</th><th className="pr-3">Files</th><th className="pr-3">Size</th><th>What it is</th></tr></thead>
+          <thead><tr className="text-left text-slate-400"><th className="py-1 pr-3">{tr("Type")}</th><th className="pr-3">{tr("Files")}</th><th className="pr-3">{tr("Size")}</th><th>{tr("What it is")}</th></tr></thead>
           <tbody>{d.kinds.map((k) => <tr key={k.ext} className="border-t border-slate-800 text-slate-200"><td className="py-1 pr-3 font-mono">.{k.ext}</td><td className="pr-3">{k.count}</td><td className="pr-3">{mb(k.bytes)}</td><td className="text-slate-300">{k.what}</td></tr>)}</tbody>
         </table>
       ))}
@@ -280,12 +295,12 @@ function PspXray({ disc: d, size, btn, section }: { disc: PspDisc; size: number;
       {section('Every file on the disc', (
         <>
           <div className="flex items-center gap-2">
-            <button className={btn} onClick={() => setShowFiles((v) => !v)}>{showFiles ? 'Hide the list' : `Show all ${d.files.length} files`}</button>
-            {showFiles && <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter by name" className="rounded border border-slate-600 bg-slate-900 px-2 py-1 text-xs text-slate-100" />}
+            <button className={btn} onClick={() => setShowFiles((v) => !v)}>{showFiles ? tr("Hide the list") : `Show all ${d.files.length} files`}</button>
+            {showFiles && <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder={tr("Filter by name")} className="rounded border border-slate-600 bg-slate-900 px-2 py-1 text-xs text-slate-100" />}
           </div>
           {showFiles && (
             <table className="mt-3 w-full text-xs">
-              <thead><tr className="text-left text-slate-400"><th className="py-1 pr-3">Path</th><th className="pr-3">Size</th><th>Place on the disc</th></tr></thead>
+              <thead><tr className="text-left text-slate-400"><th className="py-1 pr-3">{tr("Path")}</th><th className="pr-3">{tr("Size")}</th><th>{tr("Place on the disc")}</th></tr></thead>
               <tbody>{files.slice(0, 2000).map((f) => <tr key={f.path} className="border-t border-slate-800 text-slate-200"><td className="py-1 pr-3 font-mono">{f.path}</td><td className="pr-3">{mb(f.size)}</td><td className="font-mono">{hex(f.offset)}</td></tr>)}</tbody>
             </table>
           )}
@@ -308,24 +323,21 @@ export function RomReassemble({ target, consoleName }: { target: TargetRef; cons
   const r = s.r;
   return (
     <Card className="p-5">
-      <h3 className="text-sm font-semibold text-slate-100">X-ray — rebuild the game as source code</h3>
-      <p className="mt-1 text-xs text-slate-400">
-        File Lens follows the {consoleName} program from where it starts, separates code from data, writes assembly source (ca65) for the whole cartridge,
-        assembles it and compares the result with the original byte for byte. The source goes into a folder next to the cartridge.
-      </p>
+      <h3 className="text-sm font-semibold text-slate-100">{tr("X-ray — rebuild the game as source code")}</h3>
+      <p className="mt-1 text-xs text-slate-400">{tr("File Lens follows the") + " "}{consoleName}{" " + tr("program from where it starts, separates code from data, writes assembly source (ca65) for the whole cartridge, assembles it and compares the result with the original byte for byte. The source goes into a folder next to the cartridge.")}</p>
       {consoleName === 'Atari 5200'
-        ? <button className="mt-3 rounded bg-slate-800 px-3 py-1.5 text-xs text-slate-100 hover:bg-slate-700 disabled:opacity-40" disabled={s.busy} onClick={go}>{s.busy ? 'Reassembling…' : 'Reassemble into source code'}</button>
-        : <p className="mt-3 text-xs text-amber-300">Reassembling is available for Atari 5200 cartridges so far; {consoleName} comes next.</p>}
+        ? <button className="mt-3 rounded bg-slate-800 px-3 py-1.5 text-xs text-slate-100 hover:bg-slate-700 disabled:opacity-40" disabled={s.busy} onClick={go}>{s.busy ? tr("Reassembling…") : tr("Reassemble into source code")}</button>
+        : <p className="mt-3 text-xs text-amber-300">{tr("Reassembling is available for Atari 5200 cartridges so far;") + " "}{consoleName}{" " + tr("comes next.")}</p>}
       {s.error && <p className="mt-2 text-xs text-red-300">{s.error}</p>}
       {r && (
         <div className="mt-3 space-y-1 text-xs text-slate-200">
           <p className={r.identical ? 'font-semibold text-emerald-300' : 'font-semibold text-amber-300'}>
-            {r.identical ? 'Rebuilt cartridge is identical to the original, byte for byte (same SHA-256).' : r.assembled ? `Rebuilt cartridge differs in ${r.differingBytes} byte(s).` : `Source written; not assembled. ${r.note ?? ''}`}
+            {r.identical ? tr("Rebuilt cartridge is identical to the original, byte for byte (same SHA-256).") : r.assembled ? `Rebuilt cartridge differs in ${r.differingBytes} byte(s).` : `Source written; not assembled. ${r.note ?? ''}`}
           </p>
-          <p>{r.instructions.toLocaleString()} instructions in {r.functions} routines · {r.codeBytes.toLocaleString()} bytes of code, {r.dataBytes.toLocaleString()} bytes of data (graphics, tables, text) · memory layout: {r.layout}</p>
-          <p className="font-mono text-slate-400">original {r.originalSha256}{r.rebuiltSha256 ? <><br />rebuilt&nbsp; {r.rebuiltSha256}</> : null}</p>
-          <p>Folder: <span className="font-mono">{r.dir}</span> ({r.assembled ? 'game.s, game.cfg, build.sh, rebuilt.a52' : 'game.s, game.cfg, build.sh'})</p>
-          {!r.assembled && r.olderRebuilt && <p className="text-amber-300">The rebuilt.a52 in this folder is from an earlier run, not from this one.</p>}
+          <p>{r.instructions.toLocaleString()}{" " + tr("instructions in") + " "}{r.functions}{" " + tr("routines ·") + " "}{r.codeBytes.toLocaleString()}{" " + tr("bytes of code,") + " "}{r.dataBytes.toLocaleString()}{" " + tr("bytes of data (graphics, tables, text) · memory layout:") + " "}{r.layout}</p>
+          <p className="font-mono text-slate-400">{tr("original") + " "}{r.originalSha256}{r.rebuiltSha256 ? <><br />rebuilt&nbsp; {r.rebuiltSha256}</> : null}</p>
+          <p>{tr("Folder:") + " "}<span className="font-mono">{r.dir}</span> ({r.assembled ? tr("game.s, game.cfg, build.sh, rebuilt.a52") : tr("game.s, game.cfg, build.sh")})</p>
+          {!r.assembled && r.olderRebuilt && <p className="text-amber-300">{tr("The rebuilt.a52 in this folder is from an earlier run, not from this one.")}</p>}
         </div>
       )}
     </Card>
@@ -354,19 +366,19 @@ export function DreamcastXray({ target, kind, facts, onOpenPath }: { target: Tar
   const fact = (l: string) => facts.find((f) => f.label === l)?.value;
   return (
     <Card className="p-5">
-      <h3 className="text-sm font-semibold text-slate-100">{kind === 'dc-gdi' ? 'X-ray — Sega Dreamcast disc (track list)' : `X-ray — ${fact('Game') || 'Sega Dreamcast disc track'}`}</h3>
+      <h3 className="text-sm font-semibold text-slate-100">{kind === 'dc-gdi' ? tr("X-ray — Sega Dreamcast disc (track list)") : `X-ray — ${fact('Game') || 'Sega Dreamcast disc track'}`}</h3>
       {kind === 'dc-gdi' && (
         <>
-          <p className="mt-1 text-xs text-slate-400">Every track of the disc, each in its own file beside this list. The game is on the data tracks; open the one that starts at sector 45000 (usually Track 03) to see the game's boot header.</p>
-          {tracks === undefined && <p className="mt-2 text-xs text-slate-400">Reading the track list…</p>}
-          {tracks === null && <p className="mt-2 text-xs text-red-300">The track list could not be read.</p>}
+          <p className="mt-1 text-xs text-slate-400">{tr("Every track of the disc, each in its own file beside this list. The game is on the data tracks; open the one that starts at sector 45000 (usually Track 03) to see the game's boot header.")}</p>
+          {tracks === undefined && <p className="mt-2 text-xs text-slate-400">{tr("Reading the track list…")}</p>}
+          {tracks === null && <p className="mt-2 text-xs text-red-300">{tr("The track list could not be read.")}</p>}
           {tracks && (
             <table className="mt-3 w-full text-xs">
-              <thead><tr className="text-left text-slate-400"><th className="py-1 pr-3">Track</th><th className="pr-3">Type</th><th className="pr-3">Starts at sector</th><th className="pr-3">File</th><th /></tr></thead>
+              <thead><tr className="text-left text-slate-400"><th className="py-1 pr-3">{tr("Track")}</th><th className="pr-3">{tr("Type")}</th><th className="pr-3">{tr("Starts at sector")}</th><th className="pr-3">{tr("File")}</th><th /></tr></thead>
               <tbody>{tracks.map((t) => (
                 <tr key={t.number} className="border-t border-slate-800 text-slate-200">
-                  <td className="py-1 pr-3">{t.number}</td><td className="pr-3">{t.type === 'data' ? 'data' : 'audio'}</td><td className="pr-3 font-mono">{t.startSector}</td><td className="pr-3 font-mono">{t.file}</td>
-                  <td>{t.type === 'data' && onOpenPath && folder && <button className={btn} onClick={() => onOpenPath(`${folder}${sep}${t.file}`)}>Open this track</button>}</td>
+                  <td className="py-1 pr-3">{t.number}</td><td className="pr-3">{t.type === 'data' ? tr("data") : tr("audio")}</td><td className="pr-3 font-mono">{t.startSector}</td><td className="pr-3 font-mono">{t.file}</td>
+                  <td>{t.type === 'data' && onOpenPath && folder && <button className={btn} onClick={() => onOpenPath(`${folder}${sep}${t.file}`)}>{tr("Open this track")}</button>}</td>
                 </tr>
               ))}</tbody>
             </table>
@@ -376,10 +388,10 @@ export function DreamcastXray({ target, kind, facts, onOpenPath }: { target: Tar
       {kind === 'dc-track' && (
         <p className="mt-1 text-xs text-slate-200">
           {[fact('Publisher'), fact('Product number') && `product ${fact('Product number')}`, fact('Version') && `version ${fact('Version')}`, fact('Release date'), fact('Regions')].filter(Boolean).join(' · ')}
-          {fact('Main program') ? <><br />Main program on the disc: <span className="font-mono">{fact('Main program')}</span> (Hitachi SH-4 code)</> : null}
+          {fact('Main program') ? <><br />{tr("Main program on the disc:") + " "}<span className="font-mono">{fact('Main program')}</span>{" " + tr("(Hitachi SH-4 code)")}</> : null}
         </p>
       )}
-      <p className="mt-3 text-xs text-amber-300">Reading the files on a Dreamcast disc (and opening its main program in the code view) is not available yet; Sega Dreamcast comes next.</p>
+      <p className="mt-3 text-xs text-amber-300">{tr("Reading the files on a Dreamcast disc (and opening its main program in the code view) is not available yet; Sega Dreamcast comes next.")}</p>
     </Card>
   );
 }

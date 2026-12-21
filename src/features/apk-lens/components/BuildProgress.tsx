@@ -1,3 +1,18 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
+import { tr } from '../../../locales/ui';
 import { useEffect, useRef, useState } from 'react';
 
 export type PlanStep = { text: string; state: 'todo' | 'doing' | 'done' };
@@ -76,9 +91,9 @@ export function BuildProgress({ folder, running, startedAt, steps, original, sav
   return (
     <div className="mt-3 rounded border border-slate-700 p-3 text-xs text-slate-300">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <p className="font-semibold text-slate-100">Build progress</p>
-        {startedAt && <span className="text-slate-400">Time: {clock((running ? now : now) - startedAt)}</span>}
-        {steps.length > 0 && <span className="text-slate-400">Step {Math.min(done + (doing ? 1 : 0), steps.length)} of {steps.length}{doing ? `: ${doing.text}` : done === steps.length ? ' — all done' : ''}</span>}
+        <p className="font-semibold text-slate-100">{tr("Build progress")}</p>
+        {startedAt && <span className="text-slate-400">{tr("Time:") + " "}{clock((running ? now : now) - startedAt)}</span>}
+        {steps.length > 0 && <span className="text-slate-400">{tr("Step") + " "}{Math.min(done + (doing ? 1 : 0), steps.length)}{" " + tr("of") + " "}{steps.length}{doing ? `: ${doing.text}` : done === steps.length ? " " + tr("— all done") : ''}</span>}
       </div>
       {steps.length > 0 && (
         <>
@@ -94,30 +109,29 @@ export function BuildProgress({ folder, running, startedAt, steps, original, sav
       )}
       <div className={`mt-3 grid gap-3 ${wide ? '' : 'md:grid-cols-2'}`}>
         <div className={wide ? 'hidden' : ''}>
-          <p className="mb-1 text-slate-400">Original (1366 wide)</p>
+          <p className="mb-1 text-slate-400">{tr("Original (1366 wide)")}</p>
           <Scaled>{(scale) => original
-            ? <img src={original} alt="Original page" style={{ width: W * scale, display: 'block' }} />
-            : <p className="p-3 text-slate-500">No original screenshot.</p>}</Scaled>
+            ? <img src={original} alt={tr("Original page")} style={{ width: W * scale, display: 'block' }} />
+            : <p className="p-3 text-slate-500">{tr("No original screenshot.")}</p>}</Scaled>
         </div>
         <div>
           <p className="mb-1 flex items-center gap-2 text-slate-400">
-            <span>Copy, live (1366 wide)</span>
-            {preview.url && <button className="rounded border border-slate-600 px-1.5 text-[10px] text-slate-200 hover:bg-slate-800" onClick={() => setReloadKey((k) => k + 1)}>Reload</button>}
-            <button className="rounded border border-slate-600 px-1.5 text-[10px] text-slate-200 hover:bg-slate-800" onClick={() => setWide((x) => !x)}>{wide ? 'Side by side' : 'Wide view'}</button>
+            <span>{tr("Copy, live (1366 wide)")}</span>
+            {preview.url && <button className="rounded border border-slate-600 px-1.5 text-[10px] text-slate-200 hover:bg-slate-800" onClick={() => setReloadKey((k) => k + 1)}>{tr("Reload")}</button>}
+            <button className="rounded border border-slate-600 px-1.5 text-[10px] text-slate-200 hover:bg-slate-800" onClick={() => setWide((x) => !x)}>{wide ? tr("Side by side") : tr("Wide view")}</button>
           </p>
           {preview.url && original && (
-            <div className="mb-1 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-300" aria-label="Original over the copy">
-              <span className="text-slate-400">Original on top:</span>
+            <div className="mb-1 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-300" aria-label={tr("Original over the copy")}>
+              <span className="text-slate-400">{tr("Original on top:")}</span>
               {(['off', 'overlay', 'difference'] as const).map((m) => (
                 <button key={m} aria-pressed={mode === m} onClick={() => setMode(m)}
                   title={m === 'overlay' ? 'The original laid over the copy at the same size; slide to see through it' : m === 'difference' ? 'Parts that match turn black; differences stand out' : 'Copy only'}
                   className={`rounded border px-1.5 ${mode === m ? 'border-cyan-500 bg-cyan-900/50 text-cyan-100' : 'border-slate-600 hover:bg-slate-800'}`}>
-                  {m === 'off' ? 'Off' : m === 'overlay' ? 'Overlay' : 'Difference'}
+                  {m === 'off' ? tr("Off") : m === 'overlay' ? tr("Overlay") : tr("Difference")}
                 </button>
               ))}
               {mode === 'overlay' && (
-                <label className="flex items-center gap-1">see-through
-                  <input type="range" min={0} max={100} value={opacity} onChange={(e) => setOpacity(Number(e.target.value))} aria-label="Original transparency" />
+                <label className="flex items-center gap-1">{tr("see-through")}<input type="range" min={0} max={100} value={opacity} onChange={(e) => setOpacity(Number(e.target.value))} aria-label={tr("Original transparency")} />
                   <span className="w-8 tabular-nums">{opacity}%</span>
                 </label>
               )}
@@ -125,9 +139,9 @@ export function BuildProgress({ folder, running, startedAt, steps, original, sav
             </div>
           )}
           <Scaled>{(scale) => preview.url
-            ? <iframe key={reloadKey} title="Copy, live" src={preview.url} style={{ width: W, height: H, border: 0, transform: `scale(${scale})`, transformOrigin: '0 0', position: 'absolute', left: 0, top: 0 }} />
+            ? <iframe key={reloadKey} title={tr("Copy, live")} src={preview.url} style={{ width: W, height: H, border: 0, transform: `scale(${scale})`, transformOrigin: '0 0', position: 'absolute', left: 0, top: 0 }} />
             : <p className="p-3 text-slate-600">{preview.note}</p>}</Scaled>
-          {preview.url && <p className="mt-1 text-[10px] text-slate-500">{preview.note} Scroll inside it to see the whole page.</p>}
+          {preview.url && <p className="mt-1 text-[10px] text-slate-500">{preview.note}{" " + tr("Scroll inside it to see the whole page.")}</p>}
         </div>
       </div>
     </div>

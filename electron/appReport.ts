@@ -83,7 +83,7 @@ function thumb(file?: string): string | undefined {
   try { const img = nativeImage.createFromPath(file); if (img.isEmpty()) return undefined; const s = img.getSize(); const w = Math.min(420, s.width); const r = img.resize({ width: w, height: Math.min(Math.round(s.height * (w / s.width)), 900), quality: 'good' }); return `data:image/jpeg;base64,${r.toJPEG(70).toString('base64')}`; } catch { return undefined; }
 }
 
-export async function makeAppReport(outRoot: string, captureFolder: string | null, files: string[]): Promise<{ report: AppReport; folder: string; markdown: string; previews: Record<string, string> }> {
+export async function makeAppReport(outRoot: string, captureFolder: string | null, files: string[], language: import('../src/locales/language').Language = 'en'): Promise<{ report: AppReport; folder: string; markdown: string; previews: Record<string, string> }> {
   const input: AppInput = { name: '', requests: [], steps: [], shots: [], html: [], css: [], pages: [], notes: [] };
   if (captureFolder) fromCapture(captureFolder, input);
   for (const f of files) {
@@ -92,7 +92,7 @@ export async function makeAppReport(outRoot: string, captureFolder: string | nul
   }
   if (!input.name) { const first = [...input.html.map((h) => h.url), ...input.requests.map((r) => r.url), ...input.steps.map((s) => s.url)].find(Boolean); try { input.name = first ? new URL(first).host : 'application'; } catch { input.name = 'application'; } }
   const report = buildAppReport(input);
-  const markdown = appReportMarkdown(report);
+  const markdown = appReportMarkdown(report, language);
   const folder = join(outRoot, `${input.name.replace(/^https?:\/\//, '').replace(/[^\w.-]+/g, '-').slice(0, 60)}-${new Date().toISOString().replace(/[:.]/g, '-')}`);
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, 'REPORT.md'), markdown);

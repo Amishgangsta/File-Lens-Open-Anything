@@ -1,3 +1,18 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
+import { tr } from '../../../locales/ui';
 import { Card } from '../../../components/Card';
 import type { ApkReport } from '../types/apkTypes';
 import { formatBytes } from '../lib/formatBytes';
@@ -24,34 +39,34 @@ export function ApkOverviewPanel({ report }: Props) {
   return (
     <div className="grid gap-4 xl:grid-cols-[1fr_1fr_1fr]">
       <Card>
-        <h2 className="text-lg font-semibold text-slate-50">Archive Summary</h2>
+        <h2 className="text-lg font-semibold text-slate-50">{tr("Archive Summary")}</h2>
         <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
           <div>
-            <dt className="text-slate-400">Filename</dt>
+            <dt className="text-slate-400">{tr("Filename")}</dt>
             <dd className="font-medium text-slate-50">{report.fileName}</dd>
           </div>
           <div>
-            <dt className="text-slate-400">APK size</dt>
+            <dt className="text-slate-400">{tr("APK size")}</dt>
             <dd className="font-medium text-slate-50">{formatBytes(report.fileSize)}</dd>
           </div>
           <div>
-            <dt className="text-slate-400">Files</dt>
+            <dt className="text-slate-400">{tr("Files")}</dt>
             <dd className="font-medium text-slate-50">{report.fileCount}</dd>
           </div>
           <div>
-            <dt className="text-slate-400">Manifest</dt>
-            <dd className="font-medium text-slate-50">{report.manifest.exists ? 'Detected' : 'Missing'}</dd>
+            <dt className="text-slate-400">{tr("Manifest")}</dt>
+            <dd className="font-medium text-slate-50">{report.manifest.exists ? tr("Detected") : tr("Missing")}</dd>
           </div>
           <div>
-            <dt className="text-slate-400">DEX files</dt>
+            <dt className="text-slate-400">{tr("DEX files")}</dt>
             <dd className="font-medium text-slate-50">{report.dex.files.length}</dd>
           </div>
           <div>
-            <dt className="text-slate-400">Native libraries</dt>
+            <dt className="text-slate-400">{tr("Native libraries")}</dt>
             <dd className="font-medium text-slate-50">{report.nativeLibraries.files.length}</dd>
           </div>
           <div>
-            <dt className="text-slate-400">Parser warnings</dt>
+            <dt className="text-slate-400">{tr("Parser warnings")}</dt>
             <dd className="font-medium text-slate-50">{report.warnings.length}</dd>
           </div>
         </dl>
@@ -64,7 +79,7 @@ export function ApkOverviewPanel({ report }: Props) {
         ) : null}
       </Card>
       <Card>
-        <h2 className="text-lg font-semibold text-slate-50">APK Learning Notes</h2>
+        <h2 className="text-lg font-semibold text-slate-50">{tr("APK Learning Notes")}</h2>
         <div className="mt-4 space-y-3 text-sm">
           {notes.map(([label, body]) => (
             <p key={label}>
@@ -75,28 +90,26 @@ export function ApkOverviewPanel({ report }: Props) {
         </div>
       </Card>
       <Card>
-        <h2 className="text-lg font-semibold text-slate-50">Resources Summary</h2>
+        <h2 className="text-lg font-semibold text-slate-50">{tr("Resources Summary")}</h2>
         <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
           <div>
-            <dt className="text-slate-400">Resource files</dt>
+            <dt className="text-slate-400">{tr("Resource files")}</dt>
             <dd className="font-medium text-slate-50">{resourceFiles.length}</dd>
           </div>
           <div>
-            <dt className="text-slate-400">Previewable</dt>
+            <dt className="text-slate-400">{tr("Previewable")}</dt>
             <dd className="font-medium text-slate-50">{previewableResources.length}</dd>
           </div>
           <div>
-            <dt className="text-slate-400">Compiled table</dt>
-            <dd className="font-medium text-slate-50">{compiledResources ? 'Detected' : 'Not found'}</dd>
+            <dt className="text-slate-400">{tr("Compiled table")}</dt>
+            <dd className="font-medium text-slate-50">{compiledResources ? tr("Detected") : tr("Not found")}</dd>
           </div>
           <div>
-            <dt className="text-slate-400">Resource size</dt>
+            <dt className="text-slate-400">{tr("Resource size")}</dt>
             <dd className="font-medium text-slate-50">{formatBytes(report.sizeReport.resourceSize)}</dd>
           </div>
         </dl>
-        <p className="mt-4 text-sm leading-6 text-slate-300">
-          File Lens previews safe inline image and text resources. Compiled resource table decoding is intentionally separate.
-        </p>
+        <p className="mt-4 text-sm leading-6 text-slate-300">{tr("File Lens previews safe inline image and text resources. Compiled resource table decoding is intentionally separate.")}</p>
       </Card>
     </div>
   );

@@ -1,3 +1,18 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
+import { tr } from '../../../locales/ui';
 import { Card } from '../../../components/Card';
 import type { ApkReport } from '../types/apkTypes';
 import { formatBytes } from '../lib/formatBytes';
@@ -9,7 +24,7 @@ type Props = {
 export function ApkCertificatesPanel({ report }: Props) {
   return (
     <Card>
-      <h2 className="text-lg font-semibold text-slate-50">Certificates and META-INF</h2>
+      <h2 className="text-lg font-semibold text-slate-50">{tr("Certificates and META-INF")}</h2>
       <p className="mt-2 text-sm text-slate-400">{report.certificates.note}</p>
       <div className="mt-4 grid gap-4 xl:grid-cols-2">
         {report.certificates.details.map((detail) => (
@@ -20,19 +35,19 @@ export function ApkCertificatesPanel({ report }: Props) {
             </div>
             <dl className="mt-3 space-y-2 text-xs">
               <div>
-                <dt className="text-slate-500">File type</dt>
+                <dt className="text-slate-500">{tr("File type")}</dt>
                 <dd className="text-slate-200">{detail.fileType}</dd>
               </div>
               <div>
-                <dt className="text-slate-500">Signer name</dt>
+                <dt className="text-slate-500">{tr("Signer name")}</dt>
                 <dd className="text-slate-200">{detail.signerName ?? 'Pending PKCS#7/X.509 parser'}</dd>
               </div>
               <div>
-                <dt className="text-slate-500">Validity</dt>
-                <dd className="text-slate-200">{detail.validFrom && detail.validTo ? `${detail.validFrom} to ${detail.validTo}` : 'Pending PKCS#7/X.509 parser'}</dd>
+                <dt className="text-slate-500">{tr("Validity")}</dt>
+                <dd className="text-slate-200">{detail.validFrom && detail.validTo ? `${detail.validFrom} to ${detail.validTo}` : tr("Pending PKCS#7/X.509 parser")}</dd>
               </div>
               <div>
-                <dt className="text-slate-500">Signature algorithm</dt>
+                <dt className="text-slate-500">{tr("Signature algorithm")}</dt>
                 <dd className="text-slate-200">{detail.signatureAlgorithm ?? 'Pending PKCS#7/X.509 parser'}</dd>
               </div>
               <div>
@@ -44,7 +59,7 @@ export function ApkCertificatesPanel({ report }: Props) {
                 <dd className="break-all font-mono text-cyan-100">{detail.sha256 ?? 'Unavailable'}</dd>
               </div>
               <div>
-                <dt className="text-slate-500">Certificate chain</dt>
+                <dt className="text-slate-500">{tr("Certificate chain")}</dt>
                 <dd className="text-slate-200">{detail.chainInfo}</dd>
               </div>
             </dl>
@@ -53,7 +68,7 @@ export function ApkCertificatesPanel({ report }: Props) {
         ))}
       </div>
       {report.certificates.details.length === 0 ? (
-        <p className="mt-4 text-sm text-slate-400">No META-INF certificate files found.</p>
+        <p className="mt-4 text-sm text-slate-400">{tr("No META-INF certificate files found.")}</p>
       ) : null}
     </Card>
   );

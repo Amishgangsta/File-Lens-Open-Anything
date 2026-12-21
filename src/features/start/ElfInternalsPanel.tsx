@@ -12,6 +12,7 @@
 // to File Lens by Randy Vickers is encouraged.
 // See the LICENSE file.
 // ============================================================
+import { tr } from '../../locales/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { Card } from '../../components/Card';
 import type { Evidence, TargetRef } from '../../core/evidence';
@@ -31,7 +32,7 @@ export function ElfInternalsPanel({ r }: { r: ElfInternals }) {
   return (
     <div className="mt-3 space-y-3 text-xs text-slate-300">
       <div className="rounded border border-slate-700/60 p-3">
-        <p className="font-semibold text-slate-200">Notes ({r.notes.length})</p>
+        <p className="font-semibold text-slate-200">{tr("Notes (")}{r.notes.length})</p>
         <table className="mt-1 w-full text-[11px]"><tbody>{r.notes.map((n) => (
           <tr key={n.offset} className="border-t border-slate-800 align-top"><td className="w-24 py-0.5 pr-3 font-mono text-slate-400">{n.owner}</td><td className="w-56 pr-3 text-slate-300">{n.typeName}</td>
             <td className="break-all font-mono text-slate-100">{n.fields && n.typeName !== 'SystemTap probe' ? n.fields.map(([k, v]) => <div key={k}><span className="text-slate-500">{k}:</span> {v}</div>) : n.text}</td>
@@ -40,17 +41,16 @@ export function ElfInternalsPanel({ r }: { r: ElfInternals }) {
       {u && (
         <div className="rounded border border-slate-700/60 p-3">
           <div className="flex items-center gap-2">
-            <p className="font-semibold text-slate-200">Unwind ranges ({u.fdes.length.toLocaleString()} functions)</p>
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by name or address…" className="ml-auto w-56 rounded bg-slate-900 px-2 py-1" />
+            <p className="font-semibold text-slate-200">{tr("Unwind ranges (")}{u.fdes.length.toLocaleString()}{" " + tr("functions)")}</p>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Filter by name or address…")} className="ml-auto w-56 rounded bg-slate-900 px-2 py-1" />
           </div>
-          <p className="mt-1 text-slate-400">Each range is a function the program can unwind through (for C++ exceptions, crash stack traces and debuggers). Ranges help find functions in stripped programs.
-            {u.hdr && <> Search table (.eh_frame_hdr) v{u.hdr.version}: {u.hdr.entries.toLocaleString()} entries, {u.hdr.matches.toLocaleString()} match, {u.hdr.sorted ? 'sorted' : <span className="text-amber-300">not sorted</span>}.</>}
-            {u.covered.functions > 0 && <> {u.covered.withUnwind.toLocaleString()} of {u.covered.functions.toLocaleString()} named functions are covered.</>}</p>
-          {u.cies.map((c) => <p key={c.offset} className="font-mono text-[11px] text-slate-500">CIE @{c.offset}: v{c.version} "{c.augmentation}" code align {c.codeAlign}, data align {c.dataAlign}, return register {c.returnRegister}{c.personality ? `, personality ${hx(c.personality)}` : ''}</p>)}
-          <table className="mt-2 w-full font-mono text-[11px]"><thead className="text-slate-500"><tr><th className="text-left">Start</th><th className="text-left">End</th><th className="text-right">Bytes</th><th className="text-left">Function</th><th className="text-left">Exception table</th></tr></thead>
-            <tbody>{fdes.slice(0, 3000).map((f) => <tr key={f.offset} className="border-t border-slate-800 text-slate-200"><td>{hx(f.start)}</td><td>{hx(f.end)}</td><td className="pr-3 text-right">{(f.end - f.start).toLocaleString()}</td><td className="break-all">{f.name ?? <span className="text-slate-500">(no symbol)</span>}</td><td>{hx(f.lsda)}</td></tr>)}</tbody></table>
-          {fdes.length > 3000 && <p className="text-slate-500">Showing 3,000 of {fdes.length.toLocaleString()}; filter to see others.</p>}
-          {u.covered.missing.length > 0 && <p className="mt-2 text-amber-300">Named functions without unwind information: {u.covered.missing.slice(0, 40).join(', ')}{u.covered.missing.length > 40 ? ' …' : ''}</p>}
+          <p className="mt-1 text-slate-400">{tr("Each range is a function the program can unwind through (for C++ exceptions, crash stack traces and debuggers). Ranges help find functions in stripped programs.")}{u.hdr && <>{" " + tr("Search table (.eh_frame_hdr) v")}{u.hdr.version}: {u.hdr.entries.toLocaleString()}{" " + tr("entries,") + " "}{u.hdr.matches.toLocaleString()}{" " + tr("match,") + " "}{u.hdr.sorted ? 'sorted' : <span className="text-amber-300">{tr("not sorted")}</span>}.</>}
+            {u.covered.functions > 0 && <> {u.covered.withUnwind.toLocaleString()}{" " + tr("of") + " "}{u.covered.functions.toLocaleString()}{" " + tr("named functions are covered.")}</>}</p>
+          {u.cies.map((c) => <p key={c.offset} className="font-mono text-[11px] text-slate-500">{tr("CIE @")}{c.offset}: v{c.version} "{c.augmentation}{tr("\" code align") + " "}{c.codeAlign}{tr(", data align") + " "}{c.dataAlign}{tr(", return register") + " "}{c.returnRegister}{c.personality ? `, personality ${hx(c.personality)}` : ''}</p>)}
+          <table className="mt-2 w-full font-mono text-[11px]"><thead className="text-slate-500"><tr><th className="text-left">{tr("Start")}</th><th className="text-left">{tr("End")}</th><th className="text-right">{tr("Bytes")}</th><th className="text-left">{tr("Function")}</th><th className="text-left">{tr("Exception table")}</th></tr></thead>
+            <tbody>{fdes.slice(0, 3000).map((f) => <tr key={f.offset} className="border-t border-slate-800 text-slate-200"><td>{hx(f.start)}</td><td>{hx(f.end)}</td><td className="pr-3 text-right">{(f.end - f.start).toLocaleString()}</td><td className="break-all">{f.name ?? <span className="text-slate-500">{tr("(no symbol)")}</span>}</td><td>{hx(f.lsda)}</td></tr>)}</tbody></table>
+          {fdes.length > 3000 && <p className="text-slate-500">{tr("Showing 3,000 of") + " "}{fdes.length.toLocaleString()}{tr("; filter to see others.")}</p>}
+          {u.covered.missing.length > 0 && <p className="mt-2 text-amber-300">{tr("Named functions without unwind information:") + " "}{u.covered.missing.slice(0, 40).join(', ')}{u.covered.missing.length > 40 ? ' …' : ''}</p>}
           {u.notes.map((n) => <p key={n} className="text-amber-300">{n}</p>)}
         </div>
       )}
@@ -83,14 +83,14 @@ export function ElfCoreInspection({ target, file, onEvidence }: { target: Target
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target.sha256]);
-  if (state.loading) return <Card className="p-5"><p className="text-sm text-slate-400">Reading the core dump…</p></Card>;
+  if (state.loading) return <Card className="p-5"><p className="text-sm text-slate-400">{tr("Reading the core dump…")}</p></Card>;
   if (state.error || !state.r) return <Card className="p-5"><p className="text-sm text-red-300">{state.error}</p></Card>;
   const info = state.r.notes.find((n) => n.typeName === 'process info');
   return (
     <Card className="p-5">
-      <h3 className="mb-2 text-sm font-semibold text-slate-100">Crash dump{info ? ` of ${info.fields?.[0][1]}` : ''}</h3>
-      {state.c ? <CrashDumpPanel c={state.c} /> : <p className="text-xs text-amber-300">The call chains could not be worked out{state.cErr ? `: ${state.cErr}` : ''}.</p>}
-      <button className="mt-4 text-xs text-slate-400 underline" onClick={() => setShowNotes(!showNotes)}>{showNotes ? 'Hide' : 'Show'} the dump's notes ({state.r.notes.length})</button>
+      <h3 className="mb-2 text-sm font-semibold text-slate-100">{tr("Crash dump")}{info ? ` of ${info.fields?.[0][1]}` : ''}</h3>
+      {state.c ? <CrashDumpPanel c={state.c} /> : <p className="text-xs text-amber-300">{tr("The call chains could not be worked out")}{state.cErr ? `: ${state.cErr}` : ''}.</p>}
+      <button className="mt-4 text-xs text-slate-400 underline" onClick={() => setShowNotes(!showNotes)}>{showNotes ? tr("Hide") : tr("Show")}{" " + tr("the dump's notes (")}{state.r.notes.length})</button>
       {showNotes && <ElfInternalsPanel r={state.r} />}
     </Card>
   );

@@ -35,6 +35,13 @@ Copy this list into the release record. Record the version, commit, tag, date, r
 - [ ] Read the actual test logs even when CI is green. The macOS workflow can continue after test failures. Separate missing tools and OS assumptions from unexplained failures. Fix release blockers or withhold the affected build. Clearly label any experimental package and disclose unresolved results.
 - [ ] Exercise changed workflows with representative inputs. Check HAR fidelity, redirects, report generation, error handling, external viewer behavior with and without the viewer, and AI provider selection and disagreement handling. Keep original evidence unchanged.
 
+### Language verification
+
+- [ ] Run the catalog coverage test. Review new labels in English, German and Spanish, including narrow windows, light and dark modes, keyboard access and missing translations. Get native-speaker review before removing the preview label.
+- [ ] Verify automatic selection, regional variants, English fallback, manual overrides and persistence after restart. Switch languages with a study open.
+- [ ] Generate an Application report in another language. Compare raw data, URLs, step targets and evidence IDs. Verify all Joint Analysis prompts request the chosen language and respect the approval protocol. Record whether the models were simulated.
+- [ ] Check localized guides, installation instructions and the published version against each package.
+
 ## 3. Build and inspect each download
 
 - [ ] Build from the exact release commit using fresh output directories. Verify the remote tag resolves to the tested commit. Rebuild and repeat affected checks if the source changes.

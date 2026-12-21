@@ -15,6 +15,8 @@ See the LICENSE file.
 ============================================================
 -->
 
+English · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md)
+
 <p align="center">
   <img src="build/icons/256x256.png" alt="File Lens application icon" width="128">
 </p>
@@ -52,6 +54,12 @@ See the LICENSE file.
   <a href="#deep-lens--forensics-built-in">Deep Lens</a> ·
   <a href="#download-and-install">Download</a>
 </p>
+
+## What's new in 0.2.5
+
+Open the globe menu to choose English, German or Spanish. File Lens starts in the system language when available and otherwise uses English. You can choose different languages for the interface, new Application and investigation reports, and AI replies, including Joint Analysis. Existing reports, original recordings and identifiers stay unchanged.
+
+The interface and standard Application reports use local language packs. The German and Spanish translations are preliminary and include machine translations. Some specialist text, command names and the full manual remain in English. AI responses depend on the selected providers. Select the globe in the top bar to switch languages without closing a study.
 
 ## What's New in 0.2.4
 
@@ -553,7 +561,7 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 
 | Component | Current Documented State |
 |:--|:--|
-| File Lens desktop | 0.2.4 |
+| File Lens desktop | 0.2.5 with German and Spanish previews |
 | Linux x86-64 | AppImage and Debian builds. See the release notes for checks on each build. |
 | Windows and macOS | Check the release page for platform availability. This Linux review does not verify those builds. |
 | Deep Lens | Built into File Lens: Deep Lens tab, `filelens deep` command line, MCP tools, and 22 forensic plug-ins |
@@ -567,12 +575,12 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 
 **New to File Lens? Start with the [Getting Started Guide](docs/USER-GUIDE.md).** It covers installation, configuring AI provider integration (Claude, Codex, Grok, Gemini, OpenCode, or OpenRouter), target selection, analysis, and software reconstruction.
 
-Use the [Releases page](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases) and check the version beside each download. Features described above require 0.2.4. If a package is unavailable for your platform, build from the matching source or wait for a release for your system.
+Use the [Releases page](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases) and check the version beside each download. The language selector requires 0.2.5 or later. If a package is unavailable for your platform, build from the matching source or wait for a release for your system.
 
 For Linux x86-64, download the package and the matching SHA256SUMS.txt to the same directory. Run `sha256sum --ignore-missing -c SHA256SUMS.txt` and confirm your filename shows OK before continuing.
 
-- AppImage — run `chmod +x FileLens-0.2.4-x86_64.AppImage`, then `./FileLens-0.2.4-x86_64.AppImage`.
-- Debian or Ubuntu — run `sudo apt install ./filelens_0.2.4_amd64.deb`.
+- AppImage — run `chmod +x FileLens-0.2.5-x86_64.AppImage`, then `./FileLens-0.2.5-x86_64.AppImage`.
+- Debian or Ubuntu — run `sudo apt install ./filelens_0.2.5_amd64.deb`.
 
 JADX and the Ghidra script are bundled. The command-line agent ships with every installation in `resources/agent/` and runs on File Lens's built-in Node.js, so a separate Node.js installation is not needed. Run `resources/agent/filelens-agent help` (Linux) or `resources\agent\filelens-agent.cmd help` (Windows); `... mcp` starts the MCP server. Optional helpers are installed separately and accessible through the system PATH: rizin (code view), Ghidra (C-like decompilation), ILSpy `ilspycmd` (.NET source), Java and Vineflower (Java source), and bubblewrap and strace (Linux sandbox).
 
@@ -584,12 +592,12 @@ Feedback and platform-specific compatibility reports are encouraged, especially 
 
 Maintainers can follow the [public release checklist](docs/RELEASE-CHECKLIST.md) when preparing a new version.
 
-**Prerequisites:** Node.js 20.19+ or 22.12+, npm
+**Prerequisites:** Node.js 24 or 26 and npm. The source tests use built-in WebSocket and Zstandard support.
 
 ```bash
 npm ci
-npm run dist:linux     # release/File Lens-0.2.4.AppImage and filelens_0.2.4_amd64.deb
-npm run dist:win       # release/File Lens Setup 0.2.4.exe (works on Linux too)
+npm run dist:linux     # release/File Lens-0.2.5.AppImage and filelens_0.2.5_amd64.deb
+npm run dist:win       # release/File Lens Setup 0.2.5.exe (works on Linux too)
 ```
 
 JADX is downloaded automatically by the pre-build script if it is not already present in `vendor/jadx/`. `npm run electron:build` builds the app and the agent without packaging them.

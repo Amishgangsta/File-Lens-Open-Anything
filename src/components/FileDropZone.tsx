@@ -1,3 +1,18 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
+import { tr } from '../locales/ui';
 import { useRef, useState } from 'react';
 import { Button } from './Button';
 
@@ -54,15 +69,11 @@ export function FileDropZone({ onFileSelected }: FileDropZoneProps) {
           onChange={(event) => handleFiles(event.target.files)}
         />
       )}
-      <h2 className="text-lg font-semibold text-slate-50">Open an APK file</h2>
-      <p className="mt-2 text-sm text-slate-400">
-        Select a local APK or drag it here. File Lens reads it as an archive only.
-      </p>
-      <Button className="mt-4" onClick={handleOpenClick}>
-        Open APK
-      </Button>
+      <h2 className="text-lg font-semibold text-slate-50">{tr("Open an APK file")}</h2>
+      <p className="mt-2 text-sm text-slate-400">{tr("Select a local APK or drag it here. File Lens reads it as an archive only.")}</p>
+      <Button className="mt-4" onClick={handleOpenClick}>{tr("Open APK")}</Button>
       {isElectron && (
-        <p className="mt-2 text-xs text-slate-600">Running as desktop app — native file dialog active</p>
+        <p className="mt-2 text-xs text-slate-600">{tr("Running as desktop app — native file dialog active")}</p>
       )}
     </div>
   );

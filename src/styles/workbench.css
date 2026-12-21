@@ -1,3 +1,19 @@
+/*
+============================================================
+ORIGINAL SOFTWARE
+
+Creator: Randy Vickers
+Software Architect: Randy Vickers
+Copyright (c) 2026 Randy Vickers
+
+License: MIT
+File Lens is distributed under the MIT License, permitting use,
+modification, redistribution, and commercial application, subject to
+preservation of the original copyright and license notices; attribution
+to File Lens by Randy Vickers is encouraged.
+See the LICENSE file.
+============================================================
+*/
 /* File Lens workbench shell — the "light-table" layout from New UI/index.html:
    case strip (top), rail (left), plate (centre), ledger (right), command line (bottom). */
 
@@ -96,3 +112,29 @@
 
 @media (max-width: 1180px) { .wb { grid-template-columns: 200px minmax(0, 1fr); grid-template-areas: "case case" "rail plate" "cmd cmd"; } .wb-ledger { display: none; } .wb-brand { width: 200px; } }
 @media (max-width: 760px) { .wb { grid-template-columns: 1fr; grid-template-areas: "case" "plate" "cmd"; } .wb-rail { display: none; } .wb-kv { display: none; } }
+
+.wb-modes > button { padding-inline: clamp(6px, .85vw, 15px); letter-spacing: .08em; }
+.wb-modes { flex-shrink: 0; }
+.wb-case .empty { font-size: clamp(14px, 1.3vw, 21px); }
+.wb-ltabs button { min-width: 0; overflow-wrap: anywhere; letter-spacing: .06em; }
+.fl-languages { margin: auto; width: min(410px, 94vw); padding: 24px; background: var(--bg); color: var(--ink); border: 1px solid var(--line2); border-radius: 10px; }
+.fl-languages::backdrop { background: rgba(0,0,0,.58); }
+.fl-languages h2 { font: 30px/1.2 var(--serif); margin-bottom: 16px; }
+.fl-languages label { display: grid; gap: 4px; margin: 14px 0; }
+.fl-languages select { font: inherit; padding: 9px; background: var(--bg2); color: var(--ink); border: 1px solid var(--line2); border-radius: 4px; }
+.fl-languages p { color: var(--dim); margin-top: 8px; }
+.fl-languages footer { display: flex; justify-content: flex-end; gap: 12px; margin-top: 20px; }
+.fl-languages footer button { padding: 12px 15px; border: 1px solid var(--line2); border-radius: 4px; }
+.fl-languages button[type=submit] { background: var(--amber); color: var(--amber-ink); }
+@media (max-width: 1090px) {
+  .wb-case { flex-wrap: wrap; }
+  .wb-modes { flex-wrap: wrap; min-height: 40px; max-width: 100%; }
+  .wb-specimen { min-width: 200px; }
+}
+
+@media (min-width: 761px) and (max-width: 1180px) {
+  .wb { grid-template-columns: 192px minmax(0, 1fr); }
+  .wb-plate { padding-inline: 16px; }
+  .wb-case .wb-brand { width: 192px; padding-inline: 8px; }
+  .wb-rail button span { overflow-wrap: anywhere; }
+}

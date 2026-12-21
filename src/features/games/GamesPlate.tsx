@@ -18,6 +18,7 @@
  * Enter = play enhanced, O = original) and a game controller (stick or d-pad, Cross/A = play enhanced,
  * Square/X = original). During a game the PS button closes it and File Lens comes back.
  */
+import { tr } from '../../locales/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Card } from '../../components/Card';
 
@@ -104,43 +105,43 @@ export function GamesPlate() {
     if (r.ok) load(); else setError(r.error);
   };
 
-  if (!report) return error ? <Card className="p-6 text-sm text-red-300">{error}</Card> : <p className="text-xs text-slate-500">Looking for your games…</p>;
+  if (!report) return error ? <Card className="p-6 text-sm text-red-300">{error}</Card> : <p className="text-xs text-slate-500">{tr("Looking for your games…")}</p>;
   const systems = [...new Set(games.map((g) => g.system))];
   return (
     <div ref={root} className="space-y-4">
       <Card className="flex flex-wrap items-center gap-x-6 gap-y-2 p-4 text-xs text-slate-300">
-        <span>🎮 {report.controllers.length ? report.controllers.map((c) => c.label).join(', ') : 'No controller connected: the keyboard plays (pair a PS4/PS5 or Xbox controller by Bluetooth, or plug it in).'}</span>
-        <span className={report.emulators.dolphin ? '' : 'text-amber-300'}>Dolphin {report.emulators.dolphin ? '✓' : 'missing (flatpak install flathub org.DolphinEmu.dolphin-emu)'}</span>
-        <span className={report.emulators.retroarch ? '' : 'text-amber-300'}>RetroArch {report.emulators.retroarch ? '✓' : 'missing (flatpak install flathub org.libretro.RetroArch)'}</span>
-        {!report.keySender && <span className="text-amber-300">Save/load buttons in Dolphin need xautomation (sudo apt install xautomation).</span>}
-        <button type="button" className={btn} onClick={load}>Look again</button>
+        <span>🎮 {report.controllers.length ? report.controllers.map((c) => c.label).join(', ') : tr("No controller connected: the keyboard plays (pair a PS4/PS5 or Xbox controller by Bluetooth, or plug it in).")}</span>
+        <span className={report.emulators.dolphin ? '' : 'text-amber-300'}>{tr("Dolphin") + " "}{report.emulators.dolphin ? '✓' : tr("missing (flatpak install flathub org.DolphinEmu.dolphin-emu)")}</span>
+        <span className={report.emulators.retroarch ? '' : 'text-amber-300'}>{tr("RetroArch") + " "}{report.emulators.retroarch ? '✓' : tr("missing (flatpak install flathub org.libretro.RetroArch)")}</span>
+        {!report.keySender && <span className="text-amber-300">{tr("Save/load buttons in Dolphin need xautomation (sudo apt install xautomation).")}</span>}
+        <button type="button" className={btn} onClick={load}>{tr("Look again")}</button>
       </Card>
       {playing && (
         <Card className="flex items-center justify-between gap-4 border-cyan-600 p-4 text-sm">
-          <span>▶ Playing <b>{playing.title}</b> · {playing.picture} · {playing.controller}</span>
-          <button type="button" className={btn} onClick={() => void api!.gamesStop()}>Close game</button>
+          <span>{tr("▶ Playing") + " "}<b>{playing.title}</b> · {playing.picture} · {playing.controller}</span>
+          <button type="button" className={btn} onClick={() => void api!.gamesStop()}>{tr("Close game")}</button>
         </Card>
       )}
-      {last && !playing && <p className="text-xs text-slate-400">Back from {last.title}.{last.jobs.length ? ` Additional controller inputs used: ${last.jobs.map((j) => j.job).join(', ')}.` : ''}</p>}
+      {last && !playing && <p className="text-xs text-slate-400">{tr("Back from") + " "}{last.title}.{last.jobs.length ? ` Additional controller inputs used: ${last.jobs.map((j) => j.job).join(', ')}.` : ''}</p>}
       {error && <Card className="p-3 text-xs text-red-300">{error}</Card>}
-      {!games.length && <Card className="p-6 text-sm text-slate-300">No games set up yet. They are listed in {report.catalogFile}; game files go in {report.gamesDir}.</Card>}
+      {!games.length && <Card className="p-6 text-sm text-slate-300">{tr("No games set up yet. They are listed in") + " "}{report.catalogFile}{tr("; game files go in") + " "}{report.gamesDir}.</Card>}
       <div data-grid className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-4">
         {games.map((g, i) => (
           <div key={g.id} onMouseEnter={() => setSel(i)} className={`overflow-hidden rounded-lg border bg-slate-900 ${i === sel ? 'border-cyan-400 ring-2 ring-cyan-400/60' : 'border-slate-700'}`}>
             {g.picture ? <img src={g.picture} alt="" className="aspect-video w-full object-cover" /> : <div className="flex aspect-video items-center justify-center bg-slate-800 text-3xl">🎮</div>}
             <div className="space-y-2 p-3">
               <div className="text-sm font-semibold text-slate-100">{g.title}</div>
-              <div className="text-[11px] text-slate-400">{g.systemName}{g.present ? '' : ' · game file not found'}</div>
+              <div className="text-[11px] text-slate-400">{g.systemName}{g.present ? '' : " " + tr("· game file not found")}</div>
               <div className="flex gap-2">
-                <button type="button" className={primary} disabled={!!playing || !g.present} onClick={() => void play(g.id, 'enhanced')}>Play enhanced</button>
-                <button type="button" className={btn} disabled={!!playing || !g.present} onClick={() => void play(g.id, 'original')}>Original</button>
+                <button type="button" className={primary} disabled={!!playing || !g.present} onClick={() => void play(g.id, 'enhanced')}>{tr("Play enhanced")}</button>
+                <button type="button" className={btn} disabled={!!playing || !g.present} onClick={() => void play(g.id, 'original')}>{tr("Original")}</button>
               </div>
             </div>
           </div>
         ))}
       </div>
       <Card className="space-y-2 p-4 text-xs text-slate-300">
-        <div className="font-semibold text-slate-200">Rendering quality settings on this computer</div>
+        <div className="font-semibold text-slate-200">{tr("Rendering quality settings on this computer")}</div>
         <div className="flex flex-wrap gap-4">
           {systems.map((s) => (
             <label key={s} className="flex items-center gap-2">{LEVELS[s]?.label ?? s}
@@ -150,7 +151,7 @@ export function GamesPlate() {
             </label>
           ))}
         </div>
-        <p className="text-slate-500">Higher levels need a stronger graphics chip. Enhanced also turns on 8x texture filtering (GameCube/Wii). Saves are shared with the plain emulators; the game files are never changed.</p>
+        <p className="text-slate-500">{tr("Higher levels need a stronger graphics chip. Enhanced also turns on 8x texture filtering (GameCube/Wii). Saves are shared with the plain emulators; the game files are never changed.")}</p>
         <p className="text-slate-500">{SHOT}</p>
       </Card>
     </div>

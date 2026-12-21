@@ -12,6 +12,7 @@
 // to File Lens by Randy Vickers is encouraged.
 // See the LICENSE file.
 // ============================================================
+import { tr } from '../../locales/ui';
 import { useState } from 'react';
 import { hex64, type CoreDump, type CoreThread } from '../../core/coreDump';
 
@@ -26,8 +27,8 @@ export function CrashDumpPanel({ c }: { c: CoreDump }) {
   const thread = (t: CoreThread, i: number) => (
     <div key={t.tid} className="mt-3 rounded border border-slate-800 p-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-slate-100">Thread {t.tid}{i === 0 ? <span className="ml-2 text-red-300">(got the signal)</span> : ''}</span>
-        <button className="text-slate-400 underline" onClick={() => setRegsOf(regsOf === t.tid ? null : t.tid)}>{regsOf === t.tid ? 'Hide registers' : `Registers (${t.registers.length})`}</button>
+        <span className="text-slate-100">{tr("Thread") + " "}{t.tid}{i === 0 ? <span className="ml-2 text-red-300">{tr("(got the signal)")}</span> : ''}</span>
+        <button className="text-slate-400 underline" onClick={() => setRegsOf(regsOf === t.tid ? null : t.tid)}>{regsOf === t.tid ? tr("Hide registers") : `Registers (${t.registers.length})`}</button>
       </div>
       <table className="mt-2 w-full font-mono text-[11px]"><tbody>
         {t.frames.map((f, k) => (
@@ -39,7 +40,7 @@ export function CrashDumpPanel({ c }: { c: CoreDump }) {
             <td className="text-slate-500">{f.how}</td>
           </tr>))}
       </tbody></table>
-      {t.stopReason && <p className="mt-1 text-[11px] text-slate-500">Chain ends: {t.stopReason}</p>}
+      {t.stopReason && <p className="mt-1 text-[11px] text-slate-500">{tr("Chain ends:") + " "}{t.stopReason}</p>}
       {regsOf === t.tid && <div className="mt-2 grid grid-cols-2 gap-x-6 font-mono text-[11px] md:grid-cols-3">{t.registers.map(([n, v]) => <div key={n}><span className="inline-block w-16 text-slate-500">{n}</span>{hex64(v, c.bits)}</div>)}</div>}
     </div>
   );
@@ -51,11 +52,11 @@ export function CrashDumpPanel({ c }: { c: CoreDump }) {
       </div>
       <div className="mt-4">{tabBtn('threads', `Threads and call chains (${c.threads.length})`)}{tabBtn('modules', `Program and libraries (${c.modules.length})`)}{tabBtn('memory', `Memory (${c.segments.length})`)}{tabBtn('aux', 'Start-up values')}</div>
       {tab === 'threads' && <>{crashed && thread(crashed, 0)}{c.threads.slice(1).map((t, i) => thread(t, i + 1))}</>}
-      {tab === 'modules' && <table className="mt-2 w-full text-[11px]"><thead className="text-slate-500"><tr><th className="text-left">Loaded at</th><th className="text-left">File</th><th className="text-left">Build id</th><th className="text-left">Names from</th></tr></thead><tbody>
-        {c.modules.map((m) => <tr key={m.path} className="border-t border-slate-800/60 align-top"><td className="pr-3 font-mono">{hex64(m.start, c.bits)}</td><td className="break-all pr-3">{m.path}</td><td className="pr-3 font-mono text-slate-400">{m.buildId?.slice(0, 16) ?? ''}</td><td className="text-slate-400">{m.symbolsFrom ? 'debug file' : 'the file itself'}{m.unwindTables ? '' : ', no unwind tables'}</td></tr>)}
+      {tab === 'modules' && <table className="mt-2 w-full text-[11px]"><thead className="text-slate-500"><tr><th className="text-left">{tr("Loaded at")}</th><th className="text-left">{tr("File")}</th><th className="text-left">{tr("Build id")}</th><th className="text-left">{tr("Names from")}</th></tr></thead><tbody>
+        {c.modules.map((m) => <tr key={m.path} className="border-t border-slate-800/60 align-top"><td className="pr-3 font-mono">{hex64(m.start, c.bits)}</td><td className="break-all pr-3">{m.path}</td><td className="pr-3 font-mono text-slate-400">{m.buildId?.slice(0, 16) ?? ''}</td><td className="text-slate-400">{m.symbolsFrom ? tr("debug file") : tr("the file itself")}{m.unwindTables ? '' : tr(", no unwind tables")}</td></tr>)}
       </tbody></table>}
-      {tab === 'memory' && <table className="mt-2 w-full font-mono text-[11px]"><thead className="text-slate-500"><tr><th className="text-left">Start</th><th className="text-right">Size</th><th className="text-right">Saved</th><th className="pl-3 text-left">Access</th><th className="text-left">File</th></tr></thead><tbody>
-        {c.segments.map((s) => { const m = c.mappings.find((x) => s.start >= x.start && s.start < x.end); return <tr key={s.start} className="border-t border-slate-800/60"><td>{hex64(s.start, c.bits)}</td><td className="text-right">{s.size.toLocaleString()}</td><td className="text-right">{s.saved.toLocaleString()}</td><td className="pl-3">{s.flags}</td><td className="break-all text-slate-400">{m ? short(m.path) : s.start <= c.threads[0]?.sp && c.threads[0]?.sp < s.start + s.size ? '(stack of the crashed thread)' : ''}</td></tr>; })}
+      {tab === 'memory' && <table className="mt-2 w-full font-mono text-[11px]"><thead className="text-slate-500"><tr><th className="text-left">{tr("Start")}</th><th className="text-right">{tr("Size")}</th><th className="text-right">{tr("Saved")}</th><th className="pl-3 text-left">{tr("Access")}</th><th className="text-left">{tr("File")}</th></tr></thead><tbody>
+        {c.segments.map((s) => { const m = c.mappings.find((x) => s.start >= x.start && s.start < x.end); return <tr key={s.start} className="border-t border-slate-800/60"><td>{hex64(s.start, c.bits)}</td><td className="text-right">{s.size.toLocaleString()}</td><td className="text-right">{s.saved.toLocaleString()}</td><td className="pl-3">{s.flags}</td><td className="break-all text-slate-400">{m ? short(m.path) : s.start <= c.threads[0]?.sp && c.threads[0]?.sp < s.start + s.size ? tr("(stack of the crashed thread)") : ''}</td></tr>; })}
       </tbody></table>}
       {tab === 'aux' && <div className="mt-2 font-mono text-[11px]">{c.auxv.map(([k, v]) => <div key={k}><span className="inline-block w-56 text-slate-500">{k}</span>{v}</div>)}</div>}
       {c.notes.map((n) => <p key={n} className="mt-2 text-amber-300">{n}</p>)}

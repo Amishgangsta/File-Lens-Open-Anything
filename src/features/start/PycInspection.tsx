@@ -12,6 +12,7 @@
 // to File Lens by Randy Vickers is encouraged.
 // See the LICENSE file.
 // ============================================================
+import { tr } from '../../locales/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { Card } from '../../components/Card';
 import type { Evidence, TargetRef } from '../../core/evidence';
@@ -37,12 +38,12 @@ function CodeRow({ c, depth, q, open, setOpen }: { c: PyCode; depth: number; q: 
     <>
       <li style={{ paddingLeft: depth * 14 }}>
         <button onClick={() => setOpen(c)} className={`text-left hover:underline ${open === c ? 'bg-slate-800' : ''}`}>
-          <span className="text-slate-500">{c.kind === 'module' ? 'module' : c.kind} </span>
+          <span className="text-slate-500">{c.kind === 'module' ? tr("module") : c.kind} </span>
           <span className={KIND_COLOR[c.kind]}>{c.name}</span>
           {(c.kind === 'function' || c.kind === 'lambda') && <span className="text-slate-400">({args.join(', ')})</span>}
-          <span className="text-slate-600"> line {c.firstLine}</span>
-          {c.flags.includes('coroutine (async def)') && <span className="text-violet-300"> async</span>}
-          {c.flags.includes('generator') && <span className="text-violet-300"> generator</span>}
+          <span className="text-slate-600">{" " + tr("line") + " "}{c.firstLine}</span>
+          {c.flags.includes('coroutine (async def)') && <span className="text-violet-300">{" " + tr("async")}</span>}
+          {c.flags.includes('generator') && <span className="text-violet-300">{" " + tr("generator")}</span>}
         </button>
       </li>
       {c.children.filter((k) => k.kind !== 'comprehension').map((k, i) => <CodeRow key={i} c={k} depth={depth + 1} q={q} open={open} setOpen={setOpen} />)}
@@ -74,32 +75,32 @@ export function PycInspection({ target, file, onEvidence }: { target: TargetRef;
     if (state.r?.module) walk(state.r.module);
     return n;
   }, [state.r]);
-  if (state.loading) return <Card className="p-5"><p className="text-sm text-slate-400">Reading the compiled Python…</p></Card>;
+  if (state.loading) return <Card className="p-5"><p className="text-sm text-slate-400">{tr("Reading the compiled Python…")}</p></Card>;
   if (state.error || !state.r) return <Card className="p-5"><p className="text-sm text-red-300">{state.error}</p></Card>;
   const r = state.r, sel = (open ?? r.module) as PyCode;
   return (
     <Card className="space-y-3 p-5 text-xs text-slate-300">
-      <h3 className="text-sm font-semibold text-slate-100">Compiled Python file</h3>
-      <p>Python <span className="font-mono text-slate-100">{r.version ?? '?'}</span> (magic number {r.magic})
-        {r.filename && <> · compiled from <span className="font-mono text-cyan-200">{r.filename}</span></>}
-        {r.source?.kind === 'hash' && <> · tied to its source by hash <span className="font-mono">{r.source.hash}</span>{r.source.checked ? ' (Python checks it)' : ' (Python does not check it)'}</>}
-        {r.source?.kind === 'time-and-size' && <> · source last changed {r.source.modified.replace('T', ' ').replace('.000Z', ' UTC')}{r.source.size !== undefined && `, ${r.source.size.toLocaleString()} bytes`}</>}
+      <h3 className="text-sm font-semibold text-slate-100">{tr("Compiled Python file")}</h3>
+      <p>Python <span className="font-mono text-slate-100">{r.version ?? '?'}</span>{" " + tr("(magic number") + " "}{r.magic})
+        {r.filename && <>{" " + tr("· compiled from") + " "}<span className="font-mono text-cyan-200">{r.filename}</span></>}
+        {r.source?.kind === 'hash' && <>{" " + tr("· tied to its source by hash") + " "}<span className="font-mono">{r.source.hash}</span>{r.source.checked ? ' (Python checks it)' : ' (Python does not check it)'}</>}
+        {r.source?.kind === 'time-and-size' && <>{" " + tr("· source last changed") + " "}{r.source.modified.replace('T', ' ').replace('.000Z', ' UTC')}{r.source.size !== undefined && `, ${r.source.size.toLocaleString()} bytes`}</>}
       </p>
       {r.error && <p className="text-red-300">{r.error}</p>}
-      {r.module && <p className="text-slate-400">{r.codeObjects} code objects: {plural(counts.class, 'class', 'classes')}, {plural(counts.function, 'function', 'functions')}, {plural(counts.lambda, 'lambda', 'lambdas')}, {plural(counts.comprehension, 'comprehension', 'comprehensions')}. Nothing was run.</p>}
+      {r.module && <p className="text-slate-400">{r.codeObjects}{" " + tr("code objects:") + " "}{plural(counts.class, 'class', 'classes')}, {plural(counts.function, 'function', 'functions')}, {plural(counts.lambda, 'lambda', 'lambdas')}, {plural(counts.comprehension, 'comprehension', 'comprehensions')}{tr(". Nothing was run.")}</p>}
       <div className="rounded border border-slate-700/60 p-3">
-        <p className="font-semibold text-slate-200">Imports ({r.imports.length})</p>
+        <p className="font-semibold text-slate-200">{tr("Imports (")}{r.imports.length})</p>
         <ul className="mt-1 max-h-40 overflow-y-auto font-mono text-[11px]">{r.imports.map((x, i) => <li key={i}>{x}</li>)}</ul>
       </div>
       {r.module && (
         <div className="grid gap-3 md:grid-cols-2">
           <div className="rounded border border-slate-700/60 p-3">
-            <div className="flex items-center gap-2"><p className="font-semibold text-slate-200">Classes and functions</p>
-              <input value={q} onChange={(e) => setQ(e.target.value.toLowerCase())} placeholder="Search names" className="ml-auto w-48 rounded bg-slate-900 px-2 py-1 text-slate-100" /></div>
+            <div className="flex items-center gap-2"><p className="font-semibold text-slate-200">{tr("Classes and functions")}</p>
+              <input value={q} onChange={(e) => setQ(e.target.value.toLowerCase())} placeholder={tr("Search names")} className="ml-auto w-48 rounded bg-slate-900 px-2 py-1 text-slate-100" /></div>
             <ul className="mt-2 max-h-[28rem] overflow-y-auto whitespace-nowrap font-mono text-[11px]"><CodeRow c={r.module} depth={0} q={q} open={sel} setOpen={setOpen} /></ul>
           </div>
           <div className="rounded border border-slate-700/60 p-3">
-            <p className="font-semibold text-slate-200">{sel.qualname ?? sel.name} <span className="font-normal text-slate-500">({sel.kind}, line {sel.firstLine}, {sel.bytecodeBytes} bytes of bytecode)</span></p>
+            <p className="font-semibold text-slate-200">{sel.qualname ?? sel.name} <span className="font-normal text-slate-500">({sel.kind}{tr(", line") + " "}{sel.firstLine}, {sel.bytecodeBytes}{" " + tr("bytes of bytecode)")}</span></p>
             {sel.docstring && <pre className="mt-2 max-h-32 overflow-y-auto whitespace-pre-wrap rounded bg-slate-900 p-2 text-[11px] text-slate-300">{sel.docstring}</pre>}
             {[['Arguments and local names', sel.locals], ['Names it uses (globals, attributes)', sel.names], ['Taken from the enclosing function', sel.freevars], ['Shared with inner functions', sel.cellvars], ['Imports', sel.imports], ['Text constants', sel.strings.slice(0, 300)]].filter(([, a]) => (a as string[]).length).map(([t, a]) => (
               <div key={t as string} className="mt-2"><p className="text-slate-400">{t as string} ({(a as string[]).length})</p>

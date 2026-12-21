@@ -1,3 +1,18 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
+import { tr } from '../../../locales/ui';
 import { useState } from 'react';
 import { Card } from '../../../components/Card';
 import type { ApkReport, ElfFileSummary } from '../types/apkTypes';
@@ -16,15 +31,14 @@ function ElfDetail({ elf }: { elf: ElfFileSummary }) {
             {elf.status === 'decoded' ? (
               <>
                 <span className="rounded bg-slate-700 px-1.5 py-px text-[10px] text-slate-300">{elf.arch}</span>
-                <span className="rounded bg-slate-700 px-1.5 py-px text-[10px] text-slate-300">{elf.bits}-bit</span>
+                <span className="rounded bg-slate-700 px-1.5 py-px text-[10px] text-slate-300">{elf.bits}{tr("-bit")}</span>
                 {elf.dangerousImports.length > 0 && (
                   <span className="rounded bg-red-900/70 px-1.5 py-px text-[10px] font-bold text-red-300">
-                    {elf.dangerousImports.length} dangerous import{elf.dangerousImports.length > 1 ? 's' : ''}
+                    {elf.dangerousImports.length}{" " + tr("dangerous import")}{elf.dangerousImports.length > 1 ? 's' : ''}
                   </span>
                 )}
                 <span className="rounded bg-slate-700/60 px-1.5 py-px text-[10px] text-slate-400">
-                  {elf.importedSymbols.length} imports · {elf.exportedSymbols.length} exports
-                </span>
+                  {elf.importedSymbols.length}{" " + tr("imports ·") + " "}{elf.exportedSymbols.length}{" " + tr("exports")}</span>
               </>
             ) : (
               <span className="text-[10px] text-slate-500">{elf.arch}</span>
@@ -37,7 +51,7 @@ function ElfDetail({ elf }: { elf: ElfFileSummary }) {
         <div className="mt-3 space-y-3">
           {elf.dangerousImports.length > 0 && (
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-wide text-red-400">Dangerous Imports</p>
+              <p className="text-[10px] font-bold uppercase tracking-wide text-red-400">{tr("Dangerous Imports")}</p>
               <div className="mt-1 flex flex-wrap gap-1">
                 {elf.dangerousImports.map(s => (
                   <span key={s} className="rounded bg-red-950/60 px-1.5 py-px font-mono text-[10px] text-red-300">{s}</span>
@@ -47,7 +61,7 @@ function ElfDetail({ elf }: { elf: ElfFileSummary }) {
           )}
           {elf.exportedSymbols.length > 0 && (
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Exported Symbols ({elf.exportedSymbols.length})</p>
+              <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{tr("Exported Symbols (")}{elf.exportedSymbols.length})</p>
               <div className="mt-1 flex flex-wrap gap-1 max-h-24 overflow-y-auto">
                 {elf.exportedSymbols.map(s => (
                   <span key={s} className="rounded bg-slate-800 px-1.5 py-px font-mono text-[10px] text-slate-300">{s}</span>
@@ -57,7 +71,7 @@ function ElfDetail({ elf }: { elf: ElfFileSummary }) {
           )}
           {elf.rodataStrings.length > 0 && (
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Strings from .rodata ({elf.rodataStrings.length})</p>
+              <p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{tr("Strings from .rodata (")}{elf.rodataStrings.length})</p>
               <div className="mt-1 max-h-32 overflow-y-auto rounded bg-slate-950 p-2">
                 {elf.rodataStrings.slice(0, 100).map((s, i) => (
                   <p key={i} className="font-mono text-[10px] text-slate-400 leading-relaxed break-all">{s}</p>
@@ -75,17 +89,14 @@ export function ApkNativeLibsPanel({ report }: Props) {
   const { nativeLibraries } = report;
   return (
     <Card>
-      <h2 className="text-lg font-semibold text-slate-50">Native Libraries</h2>
-      <p className="mt-1 text-sm text-slate-400">
-        Compiled .so files for specific CPU architectures. Symbols and strings are extracted from ELF section headers.
-      </p>
+      <h2 className="text-lg font-semibold text-slate-50">{tr("Native Libraries")}</h2>
+      <p className="mt-1 text-sm text-slate-400">{tr("Compiled .so files for specific CPU architectures. Symbols and strings are extracted from ELF section headers.")}</p>
       {nativeLibraries.architectures.length > 0 && (
-        <p className="mt-2 text-sm text-slate-300">
-          ABIs: {nativeLibraries.architectures.join(', ')}
+        <p className="mt-2 text-sm text-slate-300">{tr("ABIs:") + " "}{nativeLibraries.architectures.join(', ')}
         </p>
       )}
       {nativeLibraries.files.length === 0 ? (
-        <p className="mt-4 text-sm text-slate-400">No native libraries found.</p>
+        <p className="mt-4 text-sm text-slate-400">{tr("No native libraries found.")}</p>
       ) : (
         <div className="mt-4 space-y-3">
           {nativeLibraries.elfFiles.length > 0

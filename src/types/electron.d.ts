@@ -145,7 +145,7 @@ interface ElectronApi {
   firefoxClose: () => Promise<IpcResult<{ open: boolean }>>;
   websiteCaptures: () => Promise<IpcResult<Array<{ name: string; startUrl: string; startedAt: string; pages: number; folder: string }>>>;
   appReportPick: () => Promise<string[]>;
-  appReportBuild: (captureFolder: string | null, files: string[]) => Promise<IpcResult<{ report: import('../core/appReport').AppReport; folder: string; markdown: string; previews: Record<string, string> }>>;
+  appReportBuild: (captureFolder: string | null, files: string[], language?: import('../locales/language').Language) => Promise<IpcResult<{ report: import('../core/appReport').AppReport; folder: string; markdown: string; previews: Record<string, string> }>>;
   appReportShow: (folder: string) => Promise<void>;
   websiteCompare: (a: string, b: string, tolerance?: number) => Promise<IpcResult<import('../core/captureCompare').CaptureCompare & { folder: string; notes: string[]; screenshots: Array<{ page: string; view: string; kind: string; report: import('../core/pictureCompare').PictureCompare; diffFile: string }>; pictures: Array<{ page: string; view: string; kind: string; dataUrl: string }> }>>;
   ledgerForCapture: (folder: string) => Promise<IpcResult<ReturnType<typeof import('../../agent/ledger').ledgerShow> | null>>;
@@ -262,9 +262,9 @@ interface ElectronApi {
   aiStatus: () => Promise<IpcResult<AiStatus>>;
   aiSet: (role: 'inspect' | 'build', harness: AiHarnessId, model: string | null) => Promise<IpcResult<AiStatus>>;
   aiExtra: (patch: { name?: string | null; address?: string | null; model?: string | null; key?: string | null }) => Promise<IpcResult<AiStatus>>;
-  aiAsk: (target: string, question: string, harness?: AiHarnessId, model?: string) => Promise<IpcResult<AiAskEntry>>;
+  aiAsk: (target: string, question: string, harness?: AiHarnessId, model?: string, language?: import('../locales/language').Language) => Promise<IpcResult<AiAskEntry>>;
   aiAskHistory: () => Promise<AiAskEntry[]>;
-  aiJoint: (target: string, question: string, picks: Array<{ harness: AiHarnessId; model?: string }>) => Promise<IpcResult<AiJointEntry>>;
+  aiJoint: (target: string, question: string, picks: Array<{ harness: AiHarnessId; model?: string }>, language?: import('../locales/language').Language) => Promise<IpcResult<AiJointEntry>>;
   aiJointHistory: () => Promise<Array<Pick<AiJointEntry, 'id' | 'target' | 'question' | 'at' | 'ais' | 'approved' | 'folder'>>>;
   onAiJointStep: (listener: (event: AiJointStep) => void) => () => void;
   onAiEvent: (listener: (event: AiEvent) => void) => () => void;

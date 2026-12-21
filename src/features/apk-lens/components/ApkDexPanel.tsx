@@ -1,3 +1,18 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
+import { tr } from '../../../locales/ui';
 import { createContext, useContext, useMemo, useState } from 'react';
 import { smaliFor } from '../lib/smaliOnDemand';
 import { Card } from '../../../components/Card';
@@ -34,10 +49,10 @@ function MethodRow({ m }: { m: DexClass['directMethods'][0] }) {
             className="ml-1 rounded bg-slate-700 px-1.5 py-px text-[10px] text-slate-300 hover:bg-slate-600"
             onClick={toggle}
           >
-            {smali.open ? 'hide smali' : 'smali'}
+            {smali.open ? tr("hide smali") : tr("smali")}
           </button>
         ) : (
-          <span className="text-[10px] italic text-slate-600">no code (abstract or native)</span>
+          <span className="text-[10px] italic text-slate-600">{tr("no code (abstract or native)")}</span>
         )}
       </div>
       {smali.open && (
@@ -109,7 +124,7 @@ function ClassRow({ cls, filter, jadxOutputDir }: ClassRowProps) {
             </span>
           )}
           <span className="shrink-0 text-xs text-slate-500">
-            {methodCount} method{methodCount !== 1 ? 's' : ''}
+            {methodCount}{" " + tr("method")}{methodCount !== 1 ? 's' : ''}
           </span>
         </button>
 
@@ -125,7 +140,7 @@ function ClassRow({ cls, filter, jadxOutputDir }: ClassRowProps) {
                 : 'bg-amber-900/60 text-amber-300 hover:bg-amber-800'
             }`}
           >
-            {javaStatus === 'loading' ? '…' : javaStatus === 'missing' ? 'no java' : showJava ? 'hide java' : 'java'}
+            {javaStatus === 'loading' ? '…' : javaStatus === 'missing' ? tr("no java") : showJava ? tr("hide java") : tr("java")}
           </button>
         )}
       </div>
@@ -139,13 +154,11 @@ function ClassRow({ cls, filter, jadxOutputDir }: ClassRowProps) {
       {open && !showJava && (
         <div className="mb-3 ml-4 rounded border border-slate-700/50 bg-slate-900/60 p-3">
           {cls.superclass && cls.superclass !== 'java.lang.Object' && (
-            <p className="text-xs text-slate-400">
-              extends <span className="font-mono text-cyan-200">{cls.superclass}</span>
+            <p className="text-xs text-slate-400">{tr("extends") + " "}<span className="font-mono text-cyan-200">{cls.superclass}</span>
             </p>
           )}
           {cls.interfaces.length > 0 && (
-            <p className="text-xs text-slate-400">
-              implements{' '}
+            <p className="text-xs text-slate-400">{tr("implements")}{' '}
               {cls.interfaces.map((iface, i) => (
                 <span key={i} className="font-mono text-cyan-200">
                   {iface}{i < cls.interfaces.length - 1 ? ', ' : ''}
@@ -153,10 +166,10 @@ function ClassRow({ cls, filter, jadxOutputDir }: ClassRowProps) {
               ))}
             </p>
           )}
-          {cls.sourceFile && <p className="text-xs text-slate-500">source: {cls.sourceFile}</p>}
-          <MethodList methods={cls.directMethods} label="Direct / Constructor" />
-          <MethodList methods={cls.virtualMethods} label="Virtual / Override" />
-          {methodCount === 0 && <p className="text-xs text-slate-500">No methods.</p>}
+          {cls.sourceFile && <p className="text-xs text-slate-500">{tr("source:") + " "}{cls.sourceFile}</p>}
+          <MethodList methods={cls.directMethods} label={tr("Direct / Constructor")} />
+          <MethodList methods={cls.virtualMethods} label={tr("Virtual / Override")} />
+          {methodCount === 0 && <p className="text-xs text-slate-500">{tr("No methods.")}</p>}
         </div>
       )}
     </div>
@@ -195,10 +208,10 @@ function DexFileSection({ dex, jadxOutputDir }: DexSectionProps) {
       <div className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
         <span>DEX {dex.version}</span>
         <span>{formatBytes(dex.fileSize)}</span>
-        <span>{dex.classCount} classes</span>
-        <span>{dex.methodCount} methods</span>
-        <span>{dex.stringCount} strings</span>
-        <span>{dex.typeCount} types</span>
+        <span>{dex.classCount}{" " + tr("classes")}</span>
+        <span>{dex.methodCount}{" " + tr("methods")}</span>
+        <span>{dex.stringCount}{" " + tr("strings")}</span>
+        <span>{dex.typeCount}{" " + tr("types")}</span>
       </div>
 
       {dex.status !== 'decoded' && (
@@ -216,30 +229,25 @@ function DexFileSection({ dex, jadxOutputDir }: DexSectionProps) {
             type="text"
             value={filter}
             onChange={(e) => { setFilter(e.target.value); setVisibleCount(CLASS_PAGE_SIZE); }}
-            placeholder="Filter classes or methods…"
+            placeholder={tr("Filter classes or methods…")}
             className="mb-3 w-full rounded border border-slate-600 bg-slate-900 px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
           />
 
-          <p className="mb-1 text-[11px] text-slate-500">
-            Showing {shownClasses.length.toLocaleString()} of {matchingClasses.length.toLocaleString()}
-            {filter ? ' matching' : ''} classes ({dex.classes.length.toLocaleString()} decoded of {dex.classCount.toLocaleString()} declared)
-          </p>
+          <p className="mb-1 text-[11px] text-slate-500">{tr("Showing") + " "}{shownClasses.length.toLocaleString()}{" " + tr("of") + " "}{matchingClasses.length.toLocaleString()}
+            {filter ? " " + tr("matching") : ''}{" " + tr("classes (")}{dex.classes.length.toLocaleString()}{" " + tr("decoded of") + " "}{dex.classCount.toLocaleString()}{" " + tr("declared)")}</p>
           <div className="rounded border border-slate-700 bg-slate-950/40">
             {shownClasses.map((cls) => (
               <ClassRow key={cls.descriptor} cls={cls} filter={filter} jadxOutputDir={jadxOutputDir} />
             ))}
             {matchingClasses.length === 0 && (
-              <p className="p-3 text-xs text-slate-500">{dex.classes.length === 0 ? 'No classes found.' : 'No classes match the filter.'}</p>
+              <p className="p-3 text-xs text-slate-500">{dex.classes.length === 0 ? tr("No classes found.") : tr("No classes match the filter.")}</p>
             )}
           </div>
           {matchingClasses.length > shownClasses.length && (
             <button
               className="mt-2 rounded bg-slate-700 px-3 py-1 text-xs text-slate-200 hover:bg-slate-600"
               onClick={() => setVisibleCount((n) => n + CLASS_PAGE_SIZE)}
-            >
-              Show {Math.min(CLASS_PAGE_SIZE, matchingClasses.length - shownClasses.length).toLocaleString()} more
-              ({(matchingClasses.length - shownClasses.length).toLocaleString()} left)
-            </button>
+            >{tr("Show") + " "}{Math.min(CLASS_PAGE_SIZE, matchingClasses.length - shownClasses.length).toLocaleString()}{" " + tr("more (")}{(matchingClasses.length - shownClasses.length).toLocaleString()}{" " + tr("left)")}</button>
           )}
 
           <div className="mt-4">
@@ -248,12 +256,12 @@ function DexFileSection({ dex, jadxOutputDir }: DexSectionProps) {
               onClick={() => setShowStrings((s) => !s)}
             >
               <span>{showStrings ? '▾' : '▸'}</span>
-              <span>String literals ({visibleStrings.length}{filter ? ' matching' : ''})</span>
+              <span>{tr("String literals (")}{visibleStrings.length}{filter ? " " + tr("matching") : ''})</span>
             </button>
             {showStrings && (
               <div className="mt-2 max-h-64 overflow-y-auto rounded border border-slate-700 bg-slate-950/40 p-2">
                 {visibleStrings.length === 0 ? (
-                  <p className="text-xs text-slate-500">No matching string literals.</p>
+                  <p className="text-xs text-slate-500">{tr("No matching string literals.")}</p>
                 ) : (
                   <ul className="space-y-0.5">
                     {visibleStrings.map((s, i) => (
@@ -302,9 +310,9 @@ function JadxBar({ apkPath, onOutputDir }: { apkPath: string | null; onOutputDir
     <div className="mb-4 rounded border border-slate-700/60 bg-slate-900/60 p-3">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex-1">
-          <p className="text-xs font-semibold text-slate-200">JADX — Java decompiler</p>
+          <p className="text-xs font-semibold text-slate-200">{tr("JADX — Java decompiler")}</p>
           <p className="text-xs text-slate-500">
-            {status === 'ok' ? 'Decompiled. Click "java" on any class to view source.' : 'Decompile this APK to Java source using your local JADX installation.'}
+            {status === 'ok' ? tr("Decompiled. Click \"java\" on any class to view source.") : tr("Decompile this APK to Java source using your local JADX installation.")}
           </p>
         </div>
         <button
@@ -318,7 +326,7 @@ function JadxBar({ apkPath, onOutputDir }: { apkPath: string | null; onOutputDir
               : 'bg-amber-700 text-white hover:bg-amber-600'
           }`}
         >
-          {status === 'running' ? 'Decompiling…' : status === 'ok' ? '✓ Decompiled' : 'Decompile with JADX'}
+          {status === 'running' ? tr("Decompiling…") : status === 'ok' ? tr("✓ Decompiled") : tr("Decompile with JADX")}
         </button>
       </div>
       {msg && (
@@ -341,13 +349,11 @@ export function ApkDexPanel({ report, apkPath }: Props) {
 
   return (
     <Card>
-      <h2 className="text-lg font-semibold text-slate-50">DEX Files</h2>
-      <p className="mt-1 text-sm text-slate-400">
-        Compiled Android bytecode — classes, methods, Smali, and (with JADX) Java source.
-        Total DEX size: {formatBytes(dex.totalSize)}.
+      <h2 className="text-lg font-semibold text-slate-50">{tr("DEX Files")}</h2>
+      <p className="mt-1 text-sm text-slate-400">{tr("Compiled Android bytecode — classes, methods, Smali, and (with JADX) Java source. Total DEX size:") + " "}{formatBytes(dex.totalSize)}.
       </p>
 
-      {dex.files.length === 0 && <p className="mt-4 text-sm text-slate-400">No DEX files found.</p>}
+      {dex.files.length === 0 && <p className="mt-4 text-sm text-slate-400">{tr("No DEX files found.")}</p>}
 
       {dex.files.length > 0 && dex.decodedFiles.length === 0 && (
         <ul className="mt-4 divide-y divide-slate-700 text-sm">

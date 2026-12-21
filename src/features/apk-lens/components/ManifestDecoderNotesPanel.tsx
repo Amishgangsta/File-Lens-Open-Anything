@@ -1,3 +1,18 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
+import { tr } from '../../../locales/ui';
 import { Card } from '../../../components/Card';
 import type { ApkReport } from '../types/apkTypes';
 
@@ -18,10 +33,8 @@ export function ManifestDecoderNotesPanel({ report }: Props) {
 
   return (
     <Card className="border-cyan-400/20 bg-cyan-950/20">
-      <h2 className="text-lg font-semibold text-slate-50">Manifest Decoder Notes</h2>
-      <p className="mt-2 text-sm text-slate-300">
-        A beginner-friendly map of how File Lens turns inert AndroidManifest.xml bytes into readable metadata.
-      </p>
+      <h2 className="text-lg font-semibold text-slate-50">{tr("Manifest Decoder Notes")}</h2>
+      <p className="mt-2 text-sm text-slate-300">{tr("A beginner-friendly map of how File Lens turns inert AndroidManifest.xml bytes into readable metadata.")}</p>
       <div className="mt-4 grid gap-3 lg:grid-cols-2">
         {notes.map(([title, body]) => (
           <div key={title} className="rounded-md border border-slate-700/80 bg-slate-950/50 p-3">
@@ -31,14 +44,11 @@ export function ManifestDecoderNotesPanel({ report }: Props) {
         ))}
       </div>
       <div className="mt-4 rounded-md border border-slate-700 bg-slate-950/60 p-3">
-        <h3 className="text-sm font-semibold text-slate-100">Current decoder limits</h3>
-        <p className="mt-1 text-sm leading-6 text-slate-300">
-          File Lens extracts package/version/SDK fields and uses-permission names. It does not decode app components,
-          icons, labels, DEX code, signatures, certificates, malware indicators, or resource table references.
-        </p>
+        <h3 className="text-sm font-semibold text-slate-100">{tr("Current decoder limits")}</h3>
+        <p className="mt-1 text-sm leading-6 text-slate-300">{tr("File Lens extracts package/version/SDK fields and uses-permission names. It does not decode app components, icons, labels, DEX code, signatures, certificates, malware indicators, or resource table references.")}</p>
       </div>
       <div className="mt-4 rounded-md border border-amber-400/30 bg-amber-950/20 p-3">
-        <h3 className="text-sm font-semibold text-amber-200">Active warnings from this APK</h3>
+        <h3 className="text-sm font-semibold text-amber-200">{tr("Active warnings from this APK")}</h3>
         {warnings.length > 0 ? (
           <ul className="mt-2 space-y-1 text-sm text-amber-100">
             {warnings.map((warning) => (
@@ -46,7 +56,7 @@ export function ManifestDecoderNotesPanel({ report }: Props) {
             ))}
           </ul>
         ) : (
-          <p className="mt-1 text-sm text-slate-300">No manifest decode warnings for the currently loaded APK.</p>
+          <p className="mt-1 text-sm text-slate-300">{tr("No manifest decode warnings for the currently loaded APK.")}</p>
         )}
       </div>
     </Card>

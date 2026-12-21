@@ -1,6 +1,6 @@
 {
   "name": "filelens",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "private": true,
   "type": "module",
   "main": "dist-electron/main.js",
@@ -129,12 +129,14 @@
     "@fontsource/ibm-plex-sans-condensed": "^5.3.0",
     "@fontsource/instrument-serif": "^5.3.0",
     "acorn": "^8.16.0",
+    "i18next": "^27.2.16",
     "iced-x86": "^1.22.0",
     "jszip": "^3.10.1",
     "pako": "^1.0.11",
     "puppeteer-core": "^26.3.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "react-i18next": "^18.0.4"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",

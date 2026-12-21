@@ -18,7 +18,7 @@ contextBridge.exposeInMainWorld('electron', {
   isElectron: true as const,
 
   // File dialog
-  openApkFile: () => ipcRenderer.invoke('dialog:openApk'),
+  openApkFile: () => ipcRenderer.invoke('dialog:openApk', document.documentElement.lang),
 
   // Settings
   getSettings: () => ipcRenderer.invoke('settings:get'),
@@ -38,8 +38,8 @@ contextBridge.exposeInMainWorld('electron', {
     ipcRenderer.invoke('jadx:readSource', outputDir, className),
 
   // Targets
-  targetPickFile: () => ipcRenderer.invoke('target:pickFile'),
-  targetPickFolder: () => ipcRenderer.invoke('target:pickFolder'),
+  targetPickFile: () => ipcRenderer.invoke('target:pickFile', document.documentElement.lang),
+  targetPickFolder: () => ipcRenderer.invoke('target:pickFolder', document.documentElement.lang),
   toolsList: () => ipcRenderer.invoke('tools:list'),
   toolsRun: (runId: string, name: string, args: Record<string, unknown>) => ipcRenderer.invoke('tools:run', runId, name, args),
   onToolsProgress: (cb: (runId: string, text: string) => void) => { const f = (_e: unknown, id: string, text: string) => cb(id, text); ipcRenderer.on('tools:progress', f); return () => { ipcRenderer.removeListener('tools:progress', f); }; },
@@ -91,8 +91,8 @@ contextBridge.exposeInMainWorld('electron', {
   surveyLoad: (folder: string) => ipcRenderer.invoke('survey:load', folder),
   onSurveyProgress: (cb: (p: { stage: string; done: number; total: number }) => void) => { const h = (_e: unknown, p: { stage: string; done: number; total: number }) => cb(p); ipcRenderer.on('survey:progress', h); return () => { ipcRenderer.removeListener('survey:progress', h); }; },
   websiteCaptures: () => ipcRenderer.invoke('website:captures'),
-  appReportPick: () => ipcRenderer.invoke('appreport:pick'),
-  appReportBuild: (captureFolder: string | null, files: string[]) => ipcRenderer.invoke('appreport:build', captureFolder, files),
+  appReportPick: () => ipcRenderer.invoke('appreport:pick', document.documentElement.lang),
+  appReportBuild: (captureFolder: string | null, files: string[], language?: import('../src/locales/language').Language) => ipcRenderer.invoke('appreport:build', captureFolder, files, language),
   appReportShow: (folder: string) => ipcRenderer.invoke('appreport:show', folder),
   websiteCompare: (a: string, b: string, tolerance?: number) => ipcRenderer.invoke('website:compare', a, b, tolerance),
   ledgerForCapture: (folder: string) => ipcRenderer.invoke('ledger:forCapture', folder),
@@ -254,9 +254,9 @@ contextBridge.exposeInMainWorld('electron', {
   aiStatus: () => ipcRenderer.invoke('ai:status'),
   aiSet: (role: string, harness: string, model: string | null) => ipcRenderer.invoke('ai:set', role, harness, model),
   aiExtra: (patch: unknown) => ipcRenderer.invoke('ai:extra', patch),
-  aiAsk: (target: string, question: string, harness?: string, model?: string) => ipcRenderer.invoke('ai:ask', target, question, harness, model),
+  aiAsk: (target: string, question: string, harness?: string, model?: string, language?: import('../src/locales/language').Language) => ipcRenderer.invoke('ai:ask', target, question, harness, model, language),
   aiAskHistory: () => ipcRenderer.invoke('ai:askHistory'),
-  aiJoint: (target: string, question: string, picks: Array<{ harness: string; model?: string }>) => ipcRenderer.invoke('ai:joint', target, question, picks),
+  aiJoint: (target: string, question: string, picks: Array<{ harness: string; model?: string }>, language?: import('../src/locales/language').Language) => ipcRenderer.invoke('ai:joint', target, question, picks, language),
   aiJointHistory: () => ipcRenderer.invoke('ai:jointHistory'),
   onAiJointStep: (listener: (event: unknown) => void) => {
     const handler = (_e: unknown, ev: unknown) => listener(ev);

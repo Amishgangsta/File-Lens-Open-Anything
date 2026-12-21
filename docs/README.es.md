@@ -17,7 +17,7 @@ See the LICENSE file.
 
 # File Lens en español
 
-File Lens examina archivos, programas y sitios web y muestra las evidencias que respaldan sus conclusiones. La interfaz en español es una versión preliminar a partir de la versión 0.2.5. La versión 0.2.4 aún no incluye el selector de idioma.
+File Lens examina archivos, programas y sitios web y muestra las evidencias que respaldan sus conclusiones. La interfaz en español es una versión preliminar. A partir de la versión 0.2.6 se puede elegir entre los diez idiomas.
 
 ## Instalación
 

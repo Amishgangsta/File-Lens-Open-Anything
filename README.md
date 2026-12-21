@@ -57,9 +57,15 @@ English · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md) · [Por
 
 ## What's new in 0.2.6
 
-Open the globe menu to choose English, German, Spanish, Brazilian Portuguese, French, Italian, Polish, Simplified Chinese, Japanese or Russian. File Lens starts in the system language when available and otherwise uses English. You can choose different languages for the interface, new Application and investigation reports, and AI replies, including Joint Analysis. Existing reports, original recordings and identifiers stay unchanged.
+File Lens now offers **10 languages**. Brazilian Portuguese, French, Italian, Polish, Simplified Chinese, Japanese and Russian join English, German and Spanish.
 
-The interface and standard Application reports use local language packs. The nine non-English translations are preliminary and include machine translations. Some specialist text, command names and the full manual remain in English. AI responses depend on the selected providers. Select the globe in the top bar to switch languages without closing a study.
+1. Open the **globe** in the top bar. File Lens follows your system language when available and otherwise uses English.
+2. Choose the interface language, the language for new reports and the requested language for AI replies. For example, you can work in Spanish and export an investigation report in English.
+3. Select **Apply** to save your choices without closing the study. Open **Manual** for a quick guide in the selected language.
+
+The interface and standard report labels work offline. Existing reports, original recordings and evidence IDs stay unchanged. Ask and Joint Analysis request the chosen reply language from your AI provider.
+
+The nine translations are machine-assisted previews. Some technical text, native menus and the full manual remain in English. To [report a translation issue](https://github.com/Amishgangsta/File-Lens-Open-Anything/issues), include the language, screen name and suggested wording. Leave out private data.
 
 ## What's New in 0.2.4
 
@@ -562,8 +568,9 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 | Component | Current Documented State |
 |:--|:--|
 | File Lens desktop | 0.2.6 with English and nine language previews |
-| Linux x86-64 | AppImage and Debian builds. See the release notes for checks on each build. |
-| Windows and macOS | Check the release page for platform availability. This Linux review does not verify those builds. |
+| Linux x86-64 | All ten language selections tested in the extracted AppImage and Debian apps. Installation hooks and default FUSE mounting remain untested. |
+| Windows x64 | Unsigned installer. Package contents verified on Linux. Native launch untested. |
+| macOS (experimental) | Unsigned and unnotarized. The bundled agent ran on Apple silicon. Desktop launch untested. See the [release notes](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/tag/v0.2.6) for failures in the broader Mac test suite. |
 | Deep Lens | Built into File Lens: Deep Lens tab, `filelens deep` command line, MCP tools, and 22 forensic plug-ins |
 | Game Enhancement | Built into File Lens: Games tab, start-menu entry, 5 CLI/MCP tools; rendering enhancements working; experimental native recompilation; broader remastering under development |
 | Commercial case study | Lock Witness publicly listed on Google Play |
@@ -575,9 +582,15 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 
 **New to File Lens? Start with the [Getting Started Guide](docs/USER-GUIDE.md).** It covers installation, configuring AI provider integration (Claude, Codex, Grok, Gemini, OpenCode, or OpenRouter), target selection, analysis, and software reconstruction.
 
-Use the [Releases page](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases) and check the version beside each download. The ten-language selector requires 0.2.6 or later. If a package is unavailable for your platform, build from the matching source or wait for a release for your system.
+[File Lens 0.2.6](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/tag/v0.2.6) is the first release with all ten language choices. Choose the package for your system.
 
-For Linux x86-64, download the package and the matching SHA256SUMS.txt to the same directory. Run `sha256sum --ignore-missing -c SHA256SUMS.txt` and confirm your filename shows OK before continuing.
+| System | Download |
+|---|---|
+| Linux x86-64 | [AppImage](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.2.6/FileLens-0.2.6-x86_64.AppImage) or [Debian / Ubuntu](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.2.6/filelens_0.2.6_amd64.deb) |
+| Windows x64 | [Setup EXE](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.2.6/FileLens-Setup-0.2.6.exe) |
+| macOS (experimental) | [Apple silicon ZIP](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.2.6/FileLens-0.2.6-mac-arm64.zip) or [Intel ZIP](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.2.6/FileLens-0.2.6-mac-x64.zip) |
+
+Download [SHA256SUMS.txt](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.2.6/SHA256SUMS.txt) alongside your package. On Linux, run `sha256sum --ignore-missing -c SHA256SUMS.txt` and confirm your filename shows OK before continuing.
 
 - AppImage — run `chmod +x FileLens-0.2.6-x86_64.AppImage`, then `./FileLens-0.2.6-x86_64.AppImage`.
 - Debian or Ubuntu — run `sudo apt install ./filelens_0.2.6_amd64.deb`.

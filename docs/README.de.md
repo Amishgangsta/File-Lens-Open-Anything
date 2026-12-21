@@ -17,7 +17,7 @@ See the LICENSE file.
 
 # File Lens auf Deutsch
 
-File Lens untersucht Dateien, Programme und Websites und zeigt, worauf seine Ergebnisse beruhen. Die deutsche Oberfläche ist eine Vorschau ab Version 0.2.5. Version 0.2.4 hat noch keine Sprachauswahl.
+File Lens untersucht Dateien, Programme und Websites und zeigt, worauf seine Ergebnisse beruhen. Die deutsche Oberfläche ist eine Vorschau. Ab Version 0.2.6 stehen alle zehn Sprachen zur Auswahl.
 
 ## Installation
 

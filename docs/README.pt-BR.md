@@ -17,6 +17,10 @@ See the LICENSE file.
 
 # File Lens 0.2.6 · Português (Brasil)
 
+## Plain-Sight
+
+[Plain-Sight](https://github.com/Amishgangsta/Plain-Sight) é um aplicativo complementar ao File Lens para Linux, instalado separadamente. Leia as explicações ao lado do código e, a partir da versão 1.2, pesquise texto nas respostas decodificadas de gravações HAR. A página do projeto mostra um exemplo e ainda não oferece um instalador.
+
 ## Primeiros passos
 
 1. No menu do globo, escolha Português (Brasil) e clique em **Aplicar**.

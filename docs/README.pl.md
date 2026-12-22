@@ -17,6 +17,10 @@ See the LICENSE file.
 
 # File Lens 0.2.6 · Polski
 
+## Plain-Sight
+
+[Plain-Sight](https://github.com/Amishgangsta/Plain-Sight) to osobna aplikacja dla Linuksa, która uzupełnia File Lens. Po jej zainstalowaniu możesz czytać objaśnienia obok kodu, a od wersji 1.2 także przeszukiwać zdekodowane odpowiedzi w zapisach HAR. Strona projektu zawiera przykład, ale instalator nie jest jeszcze dostępny.
+
 ## Pierwsze kroki
 
 1. W menu z globusem wybierz Polski i kliknij **Zastosuj**.

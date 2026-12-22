@@ -17,6 +17,10 @@ See the LICENSE file.
 
 # File Lens 0.2.6 · 简体中文
 
+## Plain-Sight
+
+[Plain-Sight](https://github.com/Amishgangsta/Plain-Sight) 是 File Lens 在 Linux 上的配套应用，需要单独安装。您可以对照源代码阅读讲解。从 1.2 版开始，还可以搜索 HAR 记录中已解码的响应内容。项目页面提供了使用示例，暂未提供安装程序。
+
 ## 快速入门
 
 1. 点击地球图标，选择简体中文，然后点击**应用**。

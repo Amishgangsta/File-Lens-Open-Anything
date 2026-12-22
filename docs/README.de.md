@@ -19,6 +19,10 @@ See the LICENSE file.
 
 File Lens untersucht Dateien, Programme und Websites und zeigt, worauf seine Ergebnisse beruhen. Die deutsche Oberfläche ist eine Vorschau. Ab Version 0.2.6 stehen alle zehn Sprachen zur Auswahl.
 
+## Plain-Sight
+
+[Plain-Sight](https://github.com/Amishgangsta/Plain-Sight) ergänzt File Lens unter Linux. Die separat installierte Anwendung erklärt Quellcode Zeile für Zeile und durchsucht ab Version 1.2 dekodierte Antworten in HAR-Aufzeichnungen. Die Projektseite zeigt ein Beispiel. Ein Installationspaket ist dort noch nicht verfügbar.
+
 ## Installation
 
 Öffnen Sie die [Downloads](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases) und prüfen Sie die Versionsnummer. Die Vorschau ist nur in Builds mit Sprachauswahl verfügbar. Vergleichen Sie die SHA-256-Prüfsumme mit der Datei `SHA256SUMS.txt` derselben Version.

@@ -50,10 +50,20 @@ English · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md) · [Por
   <a href="#commercial-development-case-study-lock-witness">Commercial Development Case Study</a> ·
   <a href="#head-to-head-benchmark">Benchmarks</a> ·
   <a href="#the-workbench">Workbench</a> ·
+  <a href="#plain-sight-companion-for-linux">Plain-Sight</a> ·
   <a href="#capabilities">Capabilities</a> ·
   <a href="#deep-lens--forensics-built-in">Deep Lens</a> ·
   <a href="#download-and-install">Download</a>
 </p>
+
+## Plain-Sight companion for Linux
+
+[Plain-Sight](https://github.com/Amishgangsta/Plain-Sight) helps you understand what File Lens finds. Select **View in PlainSight** to open a supported file in a separate window and read an explanation alongside the original.
+
+- **Follow a decision in code.** Open a C++ or JavaScript file and select a step in the explanation to highlight the source line behind it.
+- **Find an answer inside a recording.** Open a HAR recording in PlainSight 1.2 and search for a word you saw on the page. PlainSight searches decoded response text so you can see which server returned it and inspect the JSON it sent.
+
+PlainSight works offline for these tasks and requires a separate installation. The [project page](https://github.com/Amishgangsta/Plain-Sight#availability) includes a screenshot and availability details. No installer is posted there yet.
 
 ## What's new in 0.2.6
 
@@ -72,7 +82,7 @@ The nine translations are machine-assisted previews. Some technical text, native
 | Feature | How to use it |
 |:--|:--|
 | **Joint Analysis** | Open **AI** and choose two different supported AI programs. Each answers independently and reviews the other’s answer. One drafts a joint report and the other reviews it. The report keeps unresolved objections. |
-| **View in PlainSight** | On Linux, this optional feature requires a separate PlainSight installation. PlainSight is not bundled with File Lens. Open a supported C++ source file or header, a .js file, a .json file or a .har recording. Select **View in PlainSight** to open the original file in a separate window. HAR requires a reader with HAR support, such as PlainSight 1.2. |
+| **View in PlainSight** | On Linux, open C++ source files and headers, JavaScript, JSON and HAR recordings in the separately installed [Plain-Sight companion](#plain-sight-companion-for-linux). HAR support requires PlainSight 1.2 or later. |
 | **Firefox setup** | On Linux, **Use my Firefox** can offer to set up your personal launcher after a connection failure. See [Firefox setup](#firefox-setup). |
 | **Website capture** | The summary reports browser requests and saved HAR entries separately. When the browser reports a redirect, the recorder attaches its response to the original request and avoids creating an empty duplicate. |
 | **Command line** | Browse guides and tool groups with `guide`, `guide-search`, `toolsets` and `toolset-enable`. New evidence, CLI and MCP version labels follow the application version. |

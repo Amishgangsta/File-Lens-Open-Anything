@@ -17,6 +17,10 @@ See the LICENSE file.
 
 # File Lens 0.2.6 · Italiano
 
+## Plain-Sight
+
+[Plain-Sight](https://github.com/Amishgangsta/Plain-Sight) affianca File Lens su Linux e si installa separatamente. Puoi leggere le spiegazioni accanto al codice e, dalla versione 1.2, cercare testo nelle risposte decodificate delle registrazioni HAR. La pagina del progetto mostra un esempio e non offre ancora un programma di installazione.
+
 ## Primi passi
 
 1. Nel menu del globo scegli Italiano e premi **Applica**.

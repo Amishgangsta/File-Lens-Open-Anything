@@ -672,11 +672,11 @@ The core APK, DEX, binary XML, and resource-table parsers and the native code en
 <h3 align="center">Tools I Used</h3>
 
 <p align="center">
-  Claude · GPT · Codex · Grok · a keyboard · a monitor · an internet connection · a wire · a switch
+  Claude · GPT · Codex · Grok
 </p>
 
 <p align="center">
-  They are all tools, just the same.<br>
+  They are tools.<br>
   Neither Claude, Codex, ChatGPT nor Grok, nor Anthropic, OpenAI or xAI, helped design what I have here.<br>
   They barely put in the code I kept asking for.<br>
   The only thing Claude, Codex and Grok continuously contributed was going off on their own and doing things I had to tell them to undo.<br>

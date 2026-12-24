@@ -21,7 +21,7 @@ File Lens untersucht Dateien, Programme und Websites und zeigt, worauf seine Erg
 
 ## Plain-Sight
 
-[Plain-Sight](https://github.com/Amishgangsta/Plain-Sight) ergänzt File Lens unter Linux. Die separat installierte Anwendung erklärt Quellcode Zeile für Zeile und durchsucht ab Version 1.2 dekodierte Antworten in HAR-Aufzeichnungen. Die Projektseite zeigt ein Beispiel. Ein Installationspaket ist dort noch nicht verfügbar.
+[Plain-Sight](https://github.com/Amishgangsta/Plain-Sight) ergänzt File Lens unter Linux. Die separat installierte Anwendung erklärt Quellcode Zeile für Zeile und durchsucht ab Version 1.2 dekodierte Antworten in HAR-Aufzeichnungen. Die Projektseite zeigt Beispiele und bietet Installationspakete für Linux, Windows und Mac.
 
 ## Installation
 

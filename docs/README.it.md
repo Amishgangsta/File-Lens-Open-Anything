@@ -19,7 +19,7 @@ See the LICENSE file.
 
 ## Plain-Sight
 
-[Plain-Sight](https://github.com/Amishgangsta/Plain-Sight) affianca File Lens su Linux e si installa separatamente. Puoi leggere le spiegazioni accanto al codice e, dalla versione 1.2, cercare testo nelle risposte decodificate delle registrazioni HAR. La pagina del progetto mostra un esempio e non offre ancora un programma di installazione.
+[Plain-Sight](https://github.com/Amishgangsta/Plain-Sight) affianca File Lens su Linux e si installa separatamente. Puoi leggere le spiegazioni accanto al codice e, dalla versione 1.2, cercare testo nelle risposte decodificate delle registrazioni HAR. La pagina del progetto mostra alcuni esempi e offre i programmi di installazione per Linux, Windows e Mac.
 
 ## Primi passi
 

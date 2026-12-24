@@ -42,7 +42,7 @@ English · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md) · [Por
   <a href="https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest"><img alt="Download" src="https://img.shields.io/badge/download-releases-2d81ff?style=flat-square"></a>
 </p>
 
-<p align="center"><strong><a href="docs/USER-GUIDE.md">Getting Started Guide</a></strong> · <a href="#download-and-install">Download</a> · <a href="docs/MANUAL.md">Full Manual</a></p>
+<p align="center"><strong><a href="docs/USER-GUIDE.md">Getting Started Guide</a></strong> · <a href="#download-and-install">Download</a> · <a href="docs/MANUAL.md">Full Manual</a> · <a href="https://amishgangsta.github.io/File-Lens-Open-Anything/">Website</a> · <a href="https://www.youtube.com/@FileLensOpenAnything">YouTube</a></p>
 
 <p align="center">
   <a href="#websites-the-most-in-depth-knowledge-base-currently-available">Websites</a> ·
@@ -63,7 +63,7 @@ English · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md) · [Por
 - **Follow a decision in code.** Open a C++ or JavaScript file and select a step in the explanation to highlight the source line behind it.
 - **Find an answer inside a recording.** Open a HAR recording in PlainSight 1.2 and search for a word you saw on the page. PlainSight searches decoded response text so you can see which server returned it and inspect the JSON it sent.
 
-PlainSight works offline for these tasks and requires a separate installation. The [project page](https://github.com/Amishgangsta/Plain-Sight#availability) includes a screenshot and availability details. No installer is posted there yet.
+PlainSight works offline for these tasks and requires a separate installation. The [project page](https://github.com/Amishgangsta/Plain-Sight#download-and-install) has screenshots and installers for Linux, Windows and Mac. **View in PlainSight** in File Lens 0.2.6 works with a source copy of PlainSight and does not find an installed package yet.
 
 ## What's new in 0.2.6
 

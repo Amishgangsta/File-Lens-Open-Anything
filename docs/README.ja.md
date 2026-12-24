@@ -19,7 +19,7 @@ See the LICENSE file.
 
 ## Plain-Sight
 
-[Plain-Sight](https://github.com/Amishgangsta/Plain-Sight) は Linux 版 File Lens と組み合わせて使うアプリで、別途インストールが必要です。コードと解説を並べて読めます。バージョン 1.2 からは HAR 記録内のデコード済みレスポンスも検索できます。プロジェクトページには使用例がありますが、インストーラーはまだ公開されていません。
+[Plain-Sight](https://github.com/Amishgangsta/Plain-Sight) は Linux 版 File Lens と組み合わせて使うアプリで、別途インストールが必要です。コードと解説を並べて読めます。バージョン 1.2 からは HAR 記録内のデコード済みレスポンスも検索できます。プロジェクトページには使用例と、Linux、Windows、Mac 用のインストーラーがあります。
 
 ## はじめに
 

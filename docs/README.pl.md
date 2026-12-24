@@ -19,7 +19,7 @@ See the LICENSE file.
 
 ## Plain-Sight
 
-[Plain-Sight](https://github.com/Amishgangsta/Plain-Sight) to osobna aplikacja dla Linuksa, która uzupełnia File Lens. Po jej zainstalowaniu możesz czytać objaśnienia obok kodu, a od wersji 1.2 także przeszukiwać zdekodowane odpowiedzi w zapisach HAR. Strona projektu zawiera przykład, ale instalator nie jest jeszcze dostępny.
+[Plain-Sight](https://github.com/Amishgangsta/Plain-Sight) to osobna aplikacja dla Linuksa, która uzupełnia File Lens. Po jej zainstalowaniu możesz czytać objaśnienia obok kodu, a od wersji 1.2 także przeszukiwać zdekodowane odpowiedzi w zapisach HAR. Strona projektu zawiera przykłady oraz instalatory dla systemów Linux, Windows i Mac.
 
 ## Pierwsze kroki
 

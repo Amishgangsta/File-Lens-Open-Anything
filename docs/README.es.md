@@ -21,7 +21,7 @@ File Lens examina archivos, programas y sitios web y muestra las evidencias que 
 
 ## Plain-Sight
 
-[Plain-Sight](https://github.com/Amishgangsta/Plain-Sight) complementa File Lens en Linux. Se instala por separado y permite consultar las explicaciones junto al código y buscar texto en las respuestas decodificadas de capturas HAR desde la versión 1.2. La página del proyecto muestra un ejemplo y aún no ofrece un instalador.
+[Plain-Sight](https://github.com/Amishgangsta/Plain-Sight) complementa File Lens en Linux. Se instala por separado y permite consultar las explicaciones junto al código y buscar texto en las respuestas decodificadas de capturas HAR desde la versión 1.2. La página del proyecto muestra ejemplos y ofrece instaladores para Linux, Windows y Mac.
 
 ## Instalación
 

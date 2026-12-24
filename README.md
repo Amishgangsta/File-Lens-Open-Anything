@@ -45,7 +45,7 @@ English · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md) · [Por
 <p align="center"><strong><a href="docs/USER-GUIDE.md">Getting Started Guide</a></strong> · <a href="#download-and-install">Download</a> · <a href="docs/MANUAL.md">Full Manual</a> · <a href="https://amishgangsta.github.io/File-Lens-Open-Anything/">Website</a> · <a href="https://www.youtube.com/@FileLensOpenAnything">YouTube</a></p>
 
 <p align="center">
-  <a href="#websites-the-most-in-depth-knowledge-base-currently-available">Websites</a> ·
+  <a href="#website-inspection">Websites</a> ·
   <a href="#flagship-metroid-prime-2-echoes--remastered-not-just-upscaled">Metroid Prime 2</a> ·
   <a href="#commercial-development-case-study-lock-witness">Commercial Development Case Study</a> ·
   <a href="#head-to-head-benchmark">Benchmarks</a> ·
@@ -61,9 +61,9 @@ English · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md) · [Por
 [Plain-Sight](https://github.com/Amishgangsta/Plain-Sight) helps you understand what File Lens finds. Select **View in PlainSight** to open a supported file in a separate window and read an explanation alongside the original.
 
 - **Follow a decision in code.** Open a C++ or JavaScript file and select a step in the explanation to highlight the source line behind it.
-- **Find an answer inside a recording.** Open a HAR recording in PlainSight 1.2 and search for a word you saw on the page. PlainSight searches decoded response text so you can see which server returned it and inspect the JSON it sent.
+- **Find an answer inside a recording.** Open a HAR recording in PlainSight 1.2 or later and search for a word you saw on the page. PlainSight searches decoded response text so you can see which server returned it and inspect the JSON it sent.
 
-PlainSight works offline for these tasks and requires a separate installation. The [project page](https://github.com/Amishgangsta/Plain-Sight#download-and-install) has screenshots and installers for Linux, Windows and Mac. **View in PlainSight** in File Lens 0.2.6 works with a source copy of PlainSight and does not find an installed package yet.
+PlainSight works offline for these tasks and requires a separate installation. The [project page](https://github.com/Amishgangsta/Plain-Sight#download-and-install) has screenshots and installers for Linux, Windows and Mac. In 0.2.6, **View in PlainSight** opens a source copy of PlainSight and does not find an installed package, so the installers on the project page cannot make this menu item work.
 
 ## What's new in 0.2.6
 
@@ -82,7 +82,7 @@ The nine translations are machine-assisted previews. Some technical text, native
 | Feature | How to use it |
 |:--|:--|
 | **Joint Analysis** | Open **AI** and choose two different supported AI programs. Each answers independently and reviews the other’s answer. One drafts a joint report and the other reviews it. The report keeps unresolved objections. |
-| **View in PlainSight** | On Linux, open C++ source files and headers, JavaScript, JSON and HAR recordings in the separately installed [Plain-Sight companion](#plain-sight-companion-for-linux). HAR support requires PlainSight 1.2 or later. |
+| **View in PlainSight** | On Linux, open C++ source files and headers, JavaScript, JSON and HAR recordings in the [Plain-Sight companion](#plain-sight-companion-for-linux). File Lens 0.2.6 opens a source copy of PlainSight and does not find an installed package yet. HAR support requires PlainSight 1.2 or later. |
 | **Firefox setup** | On Linux, **Use my Firefox** can offer to set up your personal launcher after a connection failure. See [Firefox setup](#firefox-setup). |
 | **Website capture** | The summary reports browser requests and saved HAR entries separately. When the browser reports a redirect, the recorder attaches its response to the original request and avoids creating an empty duplicate. |
 | **Command line** | Browse guides and tool groups with `guide`, `guide-search`, `toolsets` and `toolset-enable`. New evidence, CLI and MCP version labels follow the application version. |
@@ -136,7 +136,7 @@ Joint Analysis requires two installed, signed-in AI programs. The extra API slot
     <td align="center">Desktop Layout Accuracy</td>
     <td align="center">Mobile Layout Accuracy</td>
     <td align="center">Metroid main-program instructions rebuilt byte-for-byte</td>
-    <td align="center">Game modules rebuilt byte-for-byte</td>
+    <td align="center">Metroid Prime 2 game modules rebuilt byte-for-byte</td>
     <td align="center">Tools listed by MCP</td>
   </tr>
 </table>
@@ -160,7 +160,7 @@ Select the desired depth of analysis, and File Lens catalogs all discoverable we
 | **3. Deep** | Everything in Standard, plus the back-end architecture derived from accessible website scripts: API calls; AI providers, models, routes, and costs; and plans, prices, and coin packs | A few minutes |
 | **4. Everything** | Everything in Deep, plus structural design validation that compares two pages from each group, and a count of every page's buttons, tabs, and switches | About 5 minutes |
 
-Each row of the results table represents a distinct website section. It shows the number of pages, whether they share a design, whether sign-in is required, languages, external services, size, API calls, structural design validation, and the pages the full inspection will visit. Translations are grouped with the pages they translate rather than counted as new pages. A summary shows the total number of pages, the languages, and the time and disk space a full inspection of the selected rows will need. Select the rows you want and click **Scan these**. Surveys are saved and can be reopened at any time.
+Each row of the results table represents a distinct website section. It shows the number of pages, whether they share a design, whether sign-in is required, languages, external services, size, API calls, structural design validation, and the pages the full inspection will visit. Translated pages are grouped into the row of the pages they translate and are left out of that row's page count. A section that exists only in translation has its own row. A summary shows the total number of pages including every translation, the languages, and the time and disk space a full inspection of the selected rows will need. Select the rows you want and click **Scan these**. Surveys are saved and can be reopened at any time.
 
 ### 2. Inspect selected pages
 
@@ -174,7 +174,7 @@ Use the built-in browser or connect to your own Firefox session. Firefox can use
 
 Choose **Firefox** and **Use my Firefox**. If File Lens cannot connect and finds a supported Linux launcher, it offers to add `--remote-debugging-port 9222` to your personal launcher. This change persists. It lets programs on this computer control Firefox while the switch is active. You can cancel and use the built-in browser.
 
-After accepting, fully quit Firefox, reopen it from the menu, select **Use my Firefox** again and check the VPN address. To undo setup, remove the switch from the launcher shown in the prompt and restart Firefox.
+After accepting, fully quit Firefox, reopen it from the menu and select **Use my Firefox** again. Then select **Check VPN address**, which is required before a Firefox scan. File Lens shows the address Firefox uses beside your computer's own address and warns you when they match, a sign that the VPN is off. You can still scan without a VPN. To undo setup, remove `--remote-debugging-port 9222` from the launcher shown in the prompt and restart Firefox.
 
 **Resume a scan.** Select **Skip pages already scanned** to reuse earlier scan history for that site. The number of new pages depends on what remains accessible.
 
@@ -299,9 +299,9 @@ The native feasibility prototype translates **440,154 MIPS instructions** across
 
 <p align="center"><img src="docs/images/games-tab.png" alt="The File Lens Games tab: Metroid Prime 2: Echoes, Top Gear and Gran Turismo 2 as cards with Play enhanced and Original buttons, the controller and emulator status, and the rendering quality settings per system" width="100%"><br><sub><b>The Games tab inside File Lens.</b> Captured December 8, 2026.</sub></p>
 
-Game Enhancement is part of File Lens itself: open the **Games** tab (or the *Game Enhancement* start-menu entry, which opens File Lens directly to it). Each game is presented through a dedicated visual interface with two buttons, **Play enhanced** and **Original**; rendering quality is configured per system according to the host system's capabilities. The tab works with the mouse, the keyboard (arrow keys, Enter, and O), or a game controller (stick or D-pad; Cross to play, Square for the original visual presentation). PS4, PS5, and Xbox controllers are detected automatically over Bluetooth or USB connectivity.
+Game Enhancement is part of File Lens itself: open the **Games** tab (or the *Game Enhancement* start-menu entry, which opens File Lens directly to it). Each game is presented through a dedicated visual interface with two buttons, **Play enhanced** and **Original**; rendering quality is configured per system according to the host system's capabilities. The tab works with the mouse, the keyboard (arrow keys, Enter, and O), or a game controller (stick or D-pad; Cross to play and Square for the original visual presentation on PlayStation, A and X on Xbox). PS4, PS5, and Xbox controllers are detected automatically over Bluetooth or USB connectivity. The Xbox button layout has not been tested on a real controller yet.
 
-While a game runs, additional controller inputs provide direct access to enhancement and session controls: **PS** closes the game and returns control to File Lens, the **touchpad** switches between the original and enhanced visual presentation, **Share** quick-saves, and **L3 + R3** quick-loads. Saves are shared with the standalone emulators (Dolphin and RetroArch), and the game files are never changed.
+While a game runs, additional PlayStation controller inputs provide direct access to enhancement and session controls: **PS** closes the game and returns control to File Lens, the **touchpad** switches between the original and enhanced visual presentation, **Share** quick-saves, and **L3 + R3** quick-loads. Saves are shared with the standalone emulators (Dolphin and RetroArch), and the game files are never changed.
 
 The same functions are available to agents and on the command line: `filelens games`, `game-level`, `game-plan` (pre-execution analysis of file modifications and runtime commands), `game-play` (requires `--confirmed true`), and `game-stop`. Native recompilation research is documented in [research/game-native](research/game-native/README.md). Original game assets are not distributed.
 
@@ -519,7 +519,7 @@ Deep Lens has 23 documented passing tests, and its recovery has been verified on
   <sub><b>Deep Lens tab inside File Lens:</b> a documented forensic investigation, with a cryptographically verified target and every action recorded in the custody log.</sub>
 </p>
 
-[Deep Lens Forensic Validation Results](docs/DEEPLENS-PROOF.md) · [Original Deep Lens Repository and Status](https://github.com/Amishgangsta/DeepLens/blob/main/docs/STATUS.md)
+[Deep Lens Forensic Validation Results](docs/DEEPLENS-PROOF.md)
 
 ---
 
@@ -535,15 +535,25 @@ File Lens combines a visual desktop workbench with a command-line interface and 
 | AI Agent Integration | File Lens provides independent AI agent selection for software analysis and reconstruction, supporting existing subscriptions and compatible API providers. File Lens imposes no spending limits; usage and expenditure are governed by user-configured limits and applicable provider subscription or billing arrangements. |
 | Evidence notebook | Stable evidence identifiers, target hashes, findings, and Markdown export |
 
-From the application directory, use `resources/agent/filelens-agent` on Linux. The AppImage contains that directory inside the image. Use `guide` to list topics, `guide start` for a walkthrough, `guide-search website` to find relevant guides and `toolsets` to list tool groups. `toolset-enable all --enabled false` previews the essentials-only list. Append `--serve` to start an MCP server with that selection for this session.
+The agent is inside the File Lens installation folder. The Debian package installs it at `/opt/File Lens/resources/agent/filelens-agent`. For the AppImage, extract the image once and use the copy in the extracted folder. On Windows, use `resources\agent\filelens-agent.cmd` in the folder you chose during setup. The commands are shown below. Use `guide` to list topics, `guide start` for a walkthrough, `guide-search website` to find relevant guides and `toolsets` to list tool groups. `toolset-enable all --enabled false` previews the essentials-only list. Append `--serve` to start an MCP server with that selection for this session.
 
 An MCP-capable agent can be configured to call the available inspection tools. Claude Code, Codex, and Grok Build were tested on the development laptop; Gemini CLI and OpenCode follow their published command lines. Desktop-only functionality is not necessarily exposed through MCP.
 
 ```bash
 # From the source: npm install && npm run agent:build, then node dist-agent/filelens.mjs help
-# From an installed copy (Linux; on Windows use filelens-agent.cmd)
-resources/agent/filelens-agent help
-resources/agent/filelens-agent mcp
+
+# Debian or Ubuntu package
+"/opt/File Lens/resources/agent/filelens-agent" help
+"/opt/File Lens/resources/agent/filelens-agent" mcp
+
+# AppImage: extract it once, then run the agent from the extracted folder
+./FileLens-0.2.6-x86_64.AppImage --appimage-extract
+./squashfs-root/resources/agent/filelens-agent help
+./squashfs-root/resources/agent/filelens-agent mcp
+
+# Windows: from the folder you chose during setup
+resources\agent\filelens-agent.cmd help
+resources\agent\filelens-agent.cmd mcp
 ```
 
 [Agent Tool Inventory](agent/tools.ts) · [Full Capability List](docs/CAPABILITIES.md) · [Manual](docs/MANUAL.md)
@@ -578,7 +588,7 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 | Component | Current Documented State |
 |:--|:--|
 | File Lens desktop | 0.2.6 with English and nine language previews |
-| Linux x86-64 | All ten language selections tested in the extracted AppImage and Debian apps. Installation hooks and default FUSE mounting remain untested. |
+| Linux x86-64 | All ten language selections tested in the extracted AppImage and Debian apps. The AppImage also starts directly, using its default FUSE mount, on Linux Mint 22.3. Installation hooks remain untested. |
 | Windows x64 | Unsigned installer. Package contents verified on Linux. Native launch untested. |
 | macOS (experimental) | Unsigned and unnotarized. The bundled agent ran on Apple silicon. Desktop launch untested. See the [release notes](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/tag/v0.2.6) for failures in the broader Mac test suite. |
 | Deep Lens | Built into File Lens: Deep Lens tab, `filelens deep` command line, MCP tools, and 22 forensic plug-ins |
@@ -605,7 +615,7 @@ Download [SHA256SUMS.txt](https://github.com/Amishgangsta/File-Lens-Open-Anythin
 - AppImage — run `chmod +x FileLens-0.2.6-x86_64.AppImage`, then `./FileLens-0.2.6-x86_64.AppImage`.
 - Debian or Ubuntu — run `sudo apt install ./filelens_0.2.6_amd64.deb`.
 
-JADX and the Ghidra script are bundled. The command-line agent ships with every installation in `resources/agent/` and runs on File Lens's built-in Node.js, so a separate Node.js installation is not needed. Run `resources/agent/filelens-agent help` (Linux) or `resources\agent\filelens-agent.cmd help` (Windows); `... mcp` starts the MCP server. Optional helpers are installed separately and accessible through the system PATH: rizin (code view), Ghidra (C-like decompilation), ILSpy `ilspycmd` (.NET source), Java and Vineflower (Java source), and bubblewrap and strace (Linux sandbox).
+JADX and the Ghidra script are bundled. The command-line agent ships with every installation in `resources/agent/` and runs on File Lens's built-in Node.js, so a separate Node.js installation is not needed. The exact commands for Linux and Windows are under [Built for Analysts and AI Agents](#built-for-analysts-and-ai-agents); `mcp` starts the MCP server. Optional helpers are installed separately and accessible through the system PATH: rizin (code view), Ghidra (C-like decompilation), ILSpy `ilspycmd` (.NET source), Java, and bubblewrap and strace (Linux sandbox). For Java source, File Lens looks for a JAR named `vineflower*.jar` in `~/tools`, `~/.local/share`, or `/opt/re-tools`.
 
 Feedback and platform-specific compatibility reports are encouraged, especially from Windows and Mac users. Please [open an issue](https://github.com/Amishgangsta/File-Lens-Open-Anything/issues).
 
@@ -659,11 +669,11 @@ npm run lint           # ESLint
 | DEX decoding | Custom TypeScript (MUTF-8 strings, type/proto/field/method pools, class definitions, smali disassembler) |
 | Manifest decoding | Custom TypeScript (Android binary XML, UTF-8/UTF-16 string pools, typed values) |
 | Resource decoding | Custom TypeScript (`resources.arsc` table format) |
-| Java decompilation | JADX (bundled) |
+| Java decompilation | Vineflower for JAR and class files (installed separately); JADX for Android apps (bundled) |
 | Native code engine | File Lens's integrated native analysis engine: its own program loader, analysis, and decompiler, with the iced-x86 and Capstone decoders compiled in (WebAssembly) |
 | Tests | Vitest |
 
-The core APK, DEX, binary XML, and resource-table parsers and the native code engine and decompiler are implemented in TypeScript. Java decompilation is provided by JADX; other optional engines are listed above.
+The core APK, DEX, binary XML, and resource-table parsers and the native code engine and decompiler are implemented in TypeScript. JAR and class files are decompiled with Vineflower and Android apps with JADX; other optional engines are listed above.
 
 ---
 

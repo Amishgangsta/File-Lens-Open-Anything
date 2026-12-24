@@ -1,0 +1,252 @@
+<!doctype html>
+<!--
+============================================================
+ORIGINAL SOFTWARE
+
+Creator: Randy Vickers
+Software Architect: Randy Vickers
+Copyright (c) 2026 Randy Vickers
+
+License: MIT
+File Lens is distributed under the MIT License, permitting use,
+modification, redistribution, and commercial application, subject to
+preservation of the original copyright and license notices; attribution
+to File Lens by Randy Vickers is encouraged.
+See the LICENSE file.
+============================================================
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>File Lens: Open Anything. Understand Everything.</title>
+<meta name="description" content="File Lens: open anything, understand everything. An AI-powered reverse engineering, digital forensics and software reconstruction platform for Windows, Mac and Linux.">
+<link rel="canonical" href="https://amishgangsta.github.io/File-Lens-Open-Anything/">
+<link rel="icon" type="image/png" sizes="32x32" href="images/icon-32.png">
+<link rel="apple-touch-icon" href="images/icon-256.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="File Lens">
+<meta property="og:title" content="File Lens: Open Anything. Understand Everything.">
+<meta property="og:description" content="An AI-powered reverse engineering, digital forensics and software reconstruction platform for Windows, Mac and Linux.">
+<meta property="og:url" content="https://amishgangsta.github.io/File-Lens-Open-Anything/">
+<meta property="og:image" content="https://amishgangsta.github.io/File-Lens-Open-Anything/images/code-view.png">
+<meta property="og:image:width" content="1600">
+<meta property="og:image:height" content="972">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "File Lens",
+  "alternateName": "File Lens: Open Anything",
+  "description": "An AI-powered reverse engineering, digital forensics and software reconstruction platform for Windows, Mac and Linux.",
+  "url": "https://amishgangsta.github.io/File-Lens-Open-Anything/",
+  "image": "https://amishgangsta.github.io/File-Lens-Open-Anything/images/icon-256.png",
+  "screenshot": "https://amishgangsta.github.io/File-Lens-Open-Anything/images/code-view.png",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Linux, Windows, macOS",
+  "downloadUrl": "https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest",
+  "sameAs": ["https://github.com/Amishgangsta/File-Lens-Open-Anything", "https://www.youtube.com/@FileLensOpenAnything"],
+  "license": "https://github.com/Amishgangsta/File-Lens-Open-Anything/blob/main/LICENSE",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "author": { "@type": "Person", "name": "Randy Vickers", "url": "https://github.com/Amishgangsta" }
+}
+</script>
+<style>
+@font-face { font-family: "Instrument Serif"; src: url(fonts/instrument-serif-latin-400-normal.woff2) format("woff2"); font-display: swap }
+@font-face { font-family: "Instrument Serif"; font-style: italic; src: url(fonts/instrument-serif-latin-400-italic.woff2) format("woff2"); font-display: swap }
+@font-face { font-family: "Plex Condensed"; src: url(fonts/ibm-plex-sans-condensed-latin-400-normal.woff2) format("woff2"); font-display: swap }
+@font-face { font-family: "Plex Condensed"; font-weight: 600; src: url(fonts/ibm-plex-sans-condensed-latin-600-normal.woff2) format("woff2"); font-display: swap }
+@font-face { font-family: "Plex Mono"; src: url(fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2"); font-display: swap }
+@font-face { font-family: "Plex Mono"; font-weight: 600; src: url(fonts/ibm-plex-mono-latin-600-normal.woff2) format("woff2"); font-display: swap }
+:root { color-scheme: dark; --bg: #0e110f; --bg2: #131714; --line: #29302a; --line2: #3a423b; --ink: #ebe6d6; --dim: #a3a08e; --amber: #f2a516; --amber-ink: #1a1405 }
+* { box-sizing: border-box }
+html { scroll-behavior: smooth; scroll-padding-top: 1.5rem }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 1.125rem/1.6 "Plex Condensed", "Arial Narrow", sans-serif }
+a { color: var(--amber); text-underline-offset: .2em }
+a:focus-visible, summary:focus-visible { outline: 2px solid var(--amber); outline-offset: 4px }
+.wrap { width: min(1120px, 100% - 2.5rem); margin-inline: auto }
+header { border-bottom: 1px solid var(--line) }
+header .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 2rem; padding-block: 1rem }
+.name { display: flex; align-items: center; gap: .75rem; color: var(--ink); text-decoration: none; font: 600 .95rem "Plex Mono", monospace; letter-spacing: .2em; text-transform: uppercase }
+nav { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem }
+nav a { color: var(--dim); text-decoration: none; padding-block: .3rem }
+nav a:hover { color: var(--ink) }
+.hero { padding-block: clamp(3rem, 8vw, 6rem) 3rem }
+h1, h2 { font-family: "Instrument Serif", Georgia, serif; font-weight: 400; line-height: 1.05; margin: 0; text-wrap: balance }
+h1 { font-size: clamp(3.5rem, 11vw, 7rem); letter-spacing: -.02em }
+h2 { font-size: clamp(2.1rem, 5vw, 3.1rem) }
+.tag { font: italic 400 clamp(1.6rem, 4vw, 2.4rem)/1.2 "Instrument Serif", Georgia, serif; color: var(--amber); margin: .6rem 0 1.5rem }
+.lead { font-size: 1.3rem; max-width: 44rem; margin: 0 0 2rem }
+.go { display: flex; flex-wrap: wrap; gap: .85rem; margin: 0 }
+.btn { display: inline-block; padding: .75rem 1.4rem; border: 1px solid var(--line2); color: var(--ink); text-decoration: none; font-weight: 600 }
+.btn:hover { border-color: var(--amber) }
+.btn.main { background: var(--amber); border-color: var(--amber); color: var(--amber-ink) }
+.btn.main:hover { background: #ffbb3d }
+.note { color: var(--dim); margin: 1rem 0 0 }
+figure { margin: 0 }
+figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line2) }
+.play { position: relative; display: block }
+.play::after { content: ""; position: absolute; left: 1.25rem; bottom: 1.25rem; width: 4rem; height: 4rem; background: var(--amber); clip-path: polygon(0 0, 100% 50%, 0 100%) }
+.play:hover img { border-color: var(--amber) }
+figcaption { color: var(--dim); font-size: 1rem; margin-top: .7rem }
+section { padding-block: clamp(3rem, 7vw, 5rem); border-top: 1px solid var(--line) }
+.two { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: 2rem 3.5rem; align-items: start }
+.two p { max-width: 38rem }
+dl { margin: 0 }
+dl div { display: grid; grid-template-columns: 11rem 1fr; gap: .25rem 1.5rem; padding-block: .95rem; border-top: 1px solid var(--line) }
+dl div:first-child { border-top: 0; padding-top: .4rem }
+dt { font-weight: 600 }
+dd { margin: 0; color: var(--dim) }
+table { width: 100%; border-collapse: collapse; margin-top: 1.75rem }
+th, td { text-align: left; vertical-align: top; padding: .95rem 1.25rem .95rem 0; border-top: 1px solid var(--line) }
+thead th { border-top: 0; color: var(--dim); font-weight: 400 }
+td:last-child { color: var(--dim) }
+details { border-top: 1px solid var(--line); padding-block: 1rem }
+details:last-child { border-bottom: 1px solid var(--line) }
+summary { cursor: pointer; font-weight: 600; font-size: 1.2rem }
+details p { color: var(--dim); max-width: 46rem; margin: .6rem 0 0 }
+.faq { margin-top: 1.75rem }
+footer { border-top: 1px solid var(--line); padding-block: 2.5rem; color: var(--dim) }
+footer .wrap { display: flex; flex-wrap: wrap; gap: .5rem 2rem; justify-content: space-between }
+footer p { margin: 0 }
+@media (max-width: 760px) {
+  nav { gap: .25rem 1rem }
+  .two { grid-template-columns: minmax(0, 1fr) }
+  dl div { grid-template-columns: 1fr }
+  thead { position: absolute; clip-path: inset(50%) }
+  tr { display: block; border-top: 1px solid var(--line); padding-block: .9rem }
+  th, td { display: block; border: 0; padding: .1rem 0 }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <a class="name" href="./"><img src="images/icon-256.png" alt="" width="36" height="36">File Lens</a>
+    <nav aria-label="Page">
+      <a href="#open">What it opens</a>
+      <a href="#download">Download</a>
+      <a href="#questions">Questions</a>
+      <a href="https://github.com/Amishgangsta/File-Lens-Open-Anything">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <h1>File Lens</h1>
+    <p class="tag">Open Anything. Understand Everything.</p>
+    <p class="lead">File Lens is an AI-powered reverse engineering, digital forensics and software reconstruction platform for Windows, Mac and Linux. Understand how software works. Turn evidence into working software.</p>
+    <p class="go">
+      <a class="btn main" href="https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest">Download File Lens</a>
+      <a class="btn" href="https://github.com/Amishgangsta/File-Lens-Open-Anything/blob/main/docs/USER-GUIDE.md">Getting Started Guide</a>
+    </p>
+    <p class="note">Free and open source under the MIT License.</p>
+  </div>
+
+  <div class="wrap">
+    <figure>
+      <img src="images/code-view.png" width="1600" height="972" alt="File Lens showing a GameCube program: its list of 9,783 functions, the disassembly of the selected function, and the evidence records beside it">
+      <figcaption>Code view: every function in a program, where it is used, and the evidence behind each finding.</figcaption>
+    </figure>
+  </div>
+
+  <section id="video" style="margin-top:clamp(3rem,7vw,5rem)">
+    <div class="wrap two">
+      <div>
+        <h2>Watch File Lens</h2>
+        <p>A 90-second introduction to what File Lens does.</p>
+        <p><a href="https://www.youtube.com/@FileLensOpenAnything">File Lens on YouTube</a></p>
+      </div>
+      <figure>
+        <a class="play" href="https://www.youtube.com/watch?v=iX1ax1gZN0k" aria-label="Watch the File Lens video on YouTube"><img loading="lazy" src="images/video.jpg" width="1280" height="720" alt="File Lens, Open Anything: a glowing mechanical lens beside the File Lens name"></a>
+        <figcaption>Open Anything. Build Anything. Remaster the Future. Plays on YouTube.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="open">
+    <div class="wrap two">
+      <div>
+        <h2>What File Lens opens</h2>
+        <p>Files, folders, programs, Android apps, websites, firmware and game discs. File Lens identifies what each one is and how it is built, and links every finding to the evidence for it.</p>
+        <p><a href="https://github.com/Amishgangsta/File-Lens-Open-Anything/blob/main/docs/CAPABILITIES.md">Full capability list</a></p>
+      </div>
+      <dl>
+        <div><dt>Programs</dt><dd>Windows EXE and DLL, Linux ELF, .NET, Java and Electron apps, with disassembly and readable code where supported</dd></div>
+        <div><dt>Android apps</dt><dd>Permissions, components, resources, code and signing certificates</dd></div>
+        <div><dt>Websites</dt><dd>Pages, requests, responses, outside services and the back end that can be seen from the browser</dd></div>
+        <div><dt>Documents</dt><dd>Scripts, macros, forms and embedded files inside PDF and Office documents</dd></div>
+        <div><dt>Game discs</dt><dd>File structure, program code, textures and models from supported discs and cartridges</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap two">
+      <div>
+        <h2>Rebuild and remaster</h2>
+        <p>File Lens turns what it finds into a build brief, then checks the rebuilt software against the original.</p>
+        <p>For games, it rebuilt all 952,140 main-program instructions of Metroid Prime 2: Echoes byte for byte. You bring your own disc. No game files are distributed.</p>
+      </div>
+      <figure>
+        <img loading="lazy" src="images/metroid-samus-split.jpg" width="1400" height="788" alt="One frame of Metroid Prime 2: Echoes split down the middle: the GameCube original on the left with jagged edges, File Lens Game Enhancement on the right with clean edges">
+        <figcaption>One frame of Metroid Prime 2: Echoes. Left: the GameCube original. Right: File Lens Game Enhancement.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap two">
+      <div>
+        <h2>Forensics built in</h2>
+        <p>Deep Lens is the forensics side of File Lens. It works on read-only copies, checks them with SHA-256 and records every action in a custody log.</p>
+        <p>It covers drive imaging, deleted file recovery, hidden data, timelines and reports.</p>
+      </div>
+      <figure>
+        <img loading="lazy" src="images/deep-lens.png" width="1600" height="972" alt="The Deep Lens tab in File Lens: a study with 1 target, 17 evidence records and 17 custody entries, with buttons to verify integrity and write a report">
+        <figcaption>A Deep Lens study, with its evidence records and custody entries.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="download">
+    <div class="wrap">
+      <h2>Download File Lens</h2>
+      <table>
+        <thead><tr><th scope="col">System</th><th scope="col">Files</th><th scope="col">Good to know</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Linux</th><td>AppImage, or .deb for Debian and Ubuntu</td><td>64-bit Intel and AMD computers</td></tr>
+          <tr><th scope="row">Windows</th><td>Setup .exe</td><td>64-bit. The installer is unsigned and not yet tested on a real Windows computer</td></tr>
+          <tr><th scope="row">Mac (experimental)</th><td>ZIP for Apple silicon, ZIP for Intel</td><td>Unsigned. The desktop app is not yet tested on a Mac</td></tr>
+        </tbody>
+      </table>
+      <p class="go" style="margin-top:2rem"><a class="btn main" href="https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest">Get the newest version</a></p>
+    </div>
+  </section>
+
+  <section id="questions">
+    <div class="wrap">
+      <h2>Questions</h2>
+      <div class="faq">
+        <details open><summary>What is File Lens?</summary><p>File Lens is a desktop app that opens files, programs, apps, websites and game discs and shows how they work. It is made for reverse engineering, digital forensics, software reconstruction and game preservation.</p></details>
+        <details><summary>Is File Lens free?</summary><p>Yes. It is open source under the MIT License. The AI features use your own AI subscription or API account, and that provider may charge you.</p></details>
+        <details><summary>Does File Lens upload my files?</summary><p>No. Inspection runs on your computer. Nothing is uploaded unless you use a feature that needs the network, such as website capture or AI help.</p></details>
+        <details><summary>Does it work with AI agents?</summary><p>Yes. File Lens includes a command line and an MCP server with 250 tools. Claude Code, Codex and Grok Build were tested with it.</p></details>
+        <details><summary>Which languages does it speak?</summary><p>Ten: English, German, Spanish, Brazilian Portuguese, French, Italian, Polish, Simplified Chinese, Japanese and Russian. The nine translations are machine-assisted previews.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Created and architected by Randy Vickers.</p>
+    <p><a href="https://github.com/Amishgangsta/File-Lens-Open-Anything">Source on GitHub</a> · <a href="https://www.youtube.com/@FileLensOpenAnything">YouTube</a> · <a href="https://github.com/Amishgangsta/File-Lens-Open-Anything/blob/main/docs/MANUAL.md">Manual</a> · <a href="https://github.com/Amishgangsta/File-Lens-Open-Anything/blob/main/LICENSE">MIT License</a></p>
+  </div>
+</footer>
+</body>
+</html>

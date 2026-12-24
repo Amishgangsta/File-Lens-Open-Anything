@@ -40,6 +40,3 @@ The same capture of the original was used for every copy. Every visible element 
 Layout accuracy = the average over the original's elements of max(0, 1 − pixels off / 100); a missing element counts 0.
 "Within 4 px" = position and size both within 4 px. Craft's copy was re-scored on 2026-12-02 with the same
 scorer as File Lens's copy (an earlier scoring on 2026-12-01 gave Craft 52.3% / 56.2%).
-
-
-Prepared by Claude with Randy's help.

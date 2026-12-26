@@ -1,11 +1,26 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 import { describe, it, expect, afterAll } from 'vitest';
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { request } from 'node:http';
 import { checkBuild, parseFeatures, serveStatic } from './rebuildCheck';
+import { sample } from '../src/core/testSamples';
 
-const STUDIO = '/home/r1/Documents/File Lens Builds/studio-73';
+const STUDIO = sample('studio-73');
 const tmp = mkdtempSync(join(tmpdir(), 'fl-check-'));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 

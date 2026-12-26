@@ -1,12 +1,27 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { inspectPdf } from './pdf';
+import { sample } from './testSamples';
 
 const T = join(__dirname, 'testdata');
 const load = (f: string) => inspectPdf(new Uint8Array(readFileSync(f)));
-const RECEIPT = '/home/r1/Downloads/Receipt-2184-1482.pdf';
+const RECEIPT = sample('receipt.pdf');
 
 describe('PDF inspection (test files checked with poppler: pdfinfo -js, pdfdetach -list)', () => {
   it('finds JavaScript that runs on open, the form submission inside it, and links', async () => {

@@ -1,3 +1,17 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -5,8 +19,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { decodeDex } from '../lib/decodeDex';
 import { registerDexBytes, smaliFor, clearDexBytes } from '../lib/smaliOnDemand';
+import { sample } from '../../../core/testSamples';
 
-const APK = '/home/r1/Downloads/Cantina_6.40.0.apk';
+const APK = sample('cantina-6.40.0.apk');
 const hasBaksmali = (() => { try { execFileSync('which', ['baksmali']); return true; } catch { return false; } })();
 
 /** Instruction mnemonics per method from a baksmali .smali file, in file order. */

@@ -1,13 +1,28 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 import { describe, it, expect, afterAll } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { inspectElectronApp } from './electronInspect';
+import { sample } from '../src/core/testSamples';
 
 const require = createRequire(import.meta.url);
 const asar = require('@electron/asar') as { createPackage: (src: string, dest: string) => Promise<void>; listPackage: (p: string, o?: unknown) => string[] };
-const REA = '/home/r1/Applications/rea-desktop/release/desktop/linux-unpacked';
+const REA = sample('rea-desktop');
 const tmp = mkdtempSync(join(tmpdir(), 'fl-electron-'));
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 

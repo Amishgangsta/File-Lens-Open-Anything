@@ -1,3 +1,17 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 import { describe, expect, it } from 'vitest';
 import { createServer } from 'http';
 import { existsSync, mkdtempSync, mkdirSync, writeFileSync } from 'fs';
@@ -5,6 +19,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { inspectPath, inspectUrl, normaliseUrl } from './targets';
 import { identifyFile, identifyFolder, identifyWebsite } from '../src/core/triage';
+import { sample } from '../src/core/testSamples';
 
 async function idPath(p: string) {
   const r = await inspectPath(p);
@@ -37,8 +52,8 @@ describe('identify real files', () => {
     expect(t.kind).toBe('dotnet-dll');
     expect(t.facts.find((f) => f.label === 'CPU')?.value).toBe('x86-64 (.NET ReadyToRun, built for Linux)');
   });
-  real('/home/r1/Downloads/Cantina_6.40.0.apk')('APK, with its entries listed from the ZIP directory', async () => {
-    const { r, t } = await idPath('/home/r1/Downloads/Cantina_6.40.0.apk');
+  real(sample('cantina-6.40.0.apk'))('APK, with its entries listed from the ZIP directory', async () => {
+    const { r, t } = await idPath(sample('cantina-6.40.0.apk'));
     expect(r.sha256).toBe('f602d407ac5895786680cebb3f46de8164282a95095e3eddc399db675e5787b0');
     expect(r.zipEntries?.length).toBe(6536);
     expect(t.kind).toBe('apk');
@@ -48,26 +63,26 @@ describe('identify real files', () => {
   real('/opt/re-tools/vineflower-1.12.0.jar')('JAR', async () => {
     expect((await idPath('/opt/re-tools/vineflower-1.12.0.jar')).t.kind).toBe('jar');
   });
-  const asar = '/home/r1/general-work/filelens-dev/node_modules/electron/dist/resources/default_app.asar';
+  const asar = sample('electron-dist/resources/default_app.asar');
   real(asar)('Electron .asar', async () => { expect((await idPath(asar)).t.kind).toBe('asar'); });
-  const wasm = '/home/r1/.config/google-chrome/WasmTtsEngine/20261110.1/bindings_main.wasm';
+  const wasm = sample('module.wasm');
   real(wasm)('WebAssembly', async () => { expect((await idPath(wasm)).t.kind).toBe('wasm'); });
-  const pyc = '/home/r1/models/__pycache__/library_proxy.cpython-312.pyc';
+  const pyc = sample('module.cpython-312.pyc');
   real(pyc)('compiled Python', async () => { expect((await idPath(pyc)).t.kind).toBe('pyc'); });
 });
 
 describe('identify more real file types', () => {
   const cases: Array<[string, string, string]> = [
-    ['Word document', '/home/r1/job-search/base resume.docx', 'office-docx'],
-    ['Excel workbook', '/home/r1/.codex/plugins/cache/openai-curated-remote/openai-templates/0.1.1/skills/artifact-template-analytics-dashboard/assets/reference.xlsx', 'office-xlsx'],
-    ['Debian package', '/home/r1/Downloads/google-chrome-stable_current_amd64.deb', 'deb'],
-    ['MP4 video', '/home/r1/Downloads/Cooking.mp4', 'video'],
-    ['MP3 audio', '/home/r1/tools/whisper.cpp/samples/jfk.mp3', 'audio'],
+    ['Word document', sample('document.docx'), 'office-docx'],
+    ['Excel workbook', sample('workbook.xlsx'), 'office-xlsx'],
+    ['Debian package', sample('package.deb'), 'deb'],
+    ['MP4 video', sample('video.mp4'), 'video'],
+    ['MP3 audio', sample('audio.mp3'), 'audio'],
     ['TrueType font', '/usr/share/fonts-droid-fallback/truetype/DroidSansFallback.ttf', 'font'],
-    ['WOFF2 font', '/home/r1/job-search/career-ops/fonts/dm-sans-latin.woff2', 'font'],
-    ['RPM package', '/home/r1/.cache/electron-builder/fpm@2.1.4/fpm-1.17.0-ruby-3.4.3-linux-amd64-1nk0v/ruby-3.4.3-portable/gems/gems/arr-pm-0.0.12/spec/fixtures/example-1.0-1.x86_64.rpm', 'rpm'],
+    ['WOFF2 font', sample('font.woff2'), 'font'],
+    ['RPM package', sample('package.rpm'), 'rpm'],
     ['OpenDocument', '/usr/share/cups/data/form_english_in.odt', 'opendocument'],
-    ['NuGet package', '/home/r1/.dotnet/tools/.store/ilspycmd/9.1.0.7988/ilspycmd/9.1.0.7988/ilspycmd.9.1.0.7988.nupkg', 'nupkg'],
+    ['NuGet package', sample('package.nupkg'), 'nupkg'],
   ];
   for (const [label, path, kind] of cases) {
     real(path)(label, async () => { expect((await idPath(path)).t.kind).toBe(kind); });
@@ -75,7 +90,7 @@ describe('identify more real file types', () => {
 });
 
 describe('identify folders', () => {
-  const electronDist = '/home/r1/general-work/filelens-dev/node_modules/electron/dist';
+  const electronDist = sample('electron-dist');
   real(electronDist)('Electron app folder', async () => {
     const r = await inspectPath(electronDist);
     if (r.kind !== 'folder') throw new Error('not a folder');

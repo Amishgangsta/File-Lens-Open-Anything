@@ -28,6 +28,10 @@ export default defineConfig({
     electron({
       main: {
         entry: 'electron/main.ts',
+        // ws (the connection to Firefox) looks for two optional helper packages. They are not installed, and the bundler puts
+        // empty stand-ins in their place, so ws would call a mask() that does not exist and no Firefox scan could start.
+        // These two settings make ws use its own code. scripts/check-firefox.mjs proves it in a packaged app.
+        vite: { define: { 'process.env.WS_NO_BUFFER_UTIL': '"1"', 'process.env.WS_NO_UTF_8_VALIDATE': '"1"' } },
       },
       preload: {
         input: 'electron/preload.ts',

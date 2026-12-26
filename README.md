@@ -63,7 +63,17 @@ English · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md) · [Por
 - **Follow a decision in code.** Open a C++ or JavaScript file and select a step in the explanation to highlight the source line behind it.
 - **Find an answer inside a recording.** Open a HAR recording in PlainSight 1.2 or later and search for a word you saw on the page. PlainSight searches decoded response text so you can see which server returned it and inspect the JSON it sent.
 
-PlainSight works offline for these tasks and requires a separate installation. The [project page](https://github.com/Amishgangsta/Plain-Sight#download-and-install) has screenshots and installers for Linux, Windows and Mac. In 0.2.6, **View in PlainSight** opens a source copy of PlainSight and does not find an installed package, so the installers on the project page cannot make this menu item work.
+PlainSight works offline for these tasks and requires a separate installation. The [project page](https://github.com/Amishgangsta/Plain-Sight#download-and-install) has screenshots and installers for Linux, Windows and Mac. In 0.2.7, **View in PlainSight** opens a source copy of PlainSight and does not find an installed package, so the installers on the project page cannot make this menu item work.
+
+## What's New in 0.2.7
+
+**Firefox scans work again.** In File Lens 0.2.6, **Use my Firefox** and **Open the separate Firefox** could not start a scan. The separate Firefox showed `d.mask is not a function`. Versions 0.2.3 to 0.2.5 were built with the same setting. Scans with the built-in browser were not affected.
+
+- **Use my Firefox** and the separate Firefox connect and scan again.
+- When Firefox does not connect, File Lens now shows the actual reason. It tells you when another program is already controlling Firefox.
+- When you quit, File Lens waits up to 3 seconds for Firefox to be let go. Your Firefox stays open and the next program can use it.
+
+Tested with Firefox 160 on Linux. Firefox scans have not been tested on Windows or Mac.
 
 ## What's new in 0.2.6
 
@@ -82,7 +92,7 @@ The nine translations are machine-assisted previews. Some technical text, native
 | Feature | How to use it |
 |:--|:--|
 | **Joint Analysis** | Open **AI** and choose two different supported AI programs. Each answers independently and reviews the other’s answer. One drafts a joint report and the other reviews it. The report keeps unresolved objections. |
-| **View in PlainSight** | On Linux, open C++ source files and headers, JavaScript, JSON and HAR recordings in the [Plain-Sight companion](#plain-sight-companion-for-linux). File Lens 0.2.6 opens a source copy of PlainSight and does not find an installed package yet. HAR support requires PlainSight 1.2 or later. |
+| **View in PlainSight** | On Linux, open C++ source files and headers, JavaScript, JSON and HAR recordings in the [Plain-Sight companion](#plain-sight-companion-for-linux). File Lens 0.2.7 opens a source copy of PlainSight and does not find an installed package yet. HAR support requires PlainSight 1.2 or later. |
 | **Firefox setup** | On Linux, **Use my Firefox** can offer to set up your personal launcher after a connection failure. See [Firefox setup](#firefox-setup). |
 | **Website capture** | The summary reports browser requests and saved HAR entries separately. When the browser reports a redirect, the recorder attaches its response to the original request and avoids creating an empty duplicate. |
 | **Command line** | Browse guides and tool groups with `guide`, `guide-search`, `toolsets` and `toolset-enable`. New evidence, CLI and MCP version labels follow the application version. |
@@ -547,7 +557,7 @@ An MCP-capable agent can be configured to call the available inspection tools. C
 "/opt/File Lens/resources/agent/filelens-agent" mcp
 
 # AppImage: extract it once, then run the agent from the extracted folder
-./FileLens-0.2.6-x86_64.AppImage --appimage-extract
+./FileLens-0.2.7-x86_64.AppImage --appimage-extract
 ./squashfs-root/resources/agent/filelens-agent help
 ./squashfs-root/resources/agent/filelens-agent mcp
 
@@ -587,10 +597,10 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 
 | Component | Current Documented State |
 |:--|:--|
-| File Lens desktop | 0.2.6 with English and nine language previews |
-| Linux x86-64 | All ten language selections tested in the extracted AppImage and Debian apps. The AppImage also starts directly, using its default FUSE mount, on Linux Mint 22.3. Installation hooks remain untested. |
+| File Lens desktop | 0.2.7 with English and nine language previews |
+| Linux x86-64 | All ten language selections tested in the extracted AppImage and Debian apps. The AppImage also starts directly, using its default FUSE mount, on Linux Mint 22.3. Firefox scans tested in both apps with Firefox 160. Installation hooks remain untested. |
 | Windows x64 | Unsigned installer. Package contents verified on Linux. Native launch untested. |
-| macOS (experimental) | Unsigned and unnotarized. The bundled agent ran on Apple silicon. Desktop launch untested. See the [release notes](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/tag/v0.2.6) for failures in the broader Mac test suite. |
+| macOS (experimental) | Unsigned and unnotarized. The 0.2.6 agent ran on Apple silicon. 0.2.7 has not been run on a Mac. Desktop launch untested. See the [0.2.6 release notes](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/tag/v0.2.6) for failures in the broader Mac test suite. |
 | Deep Lens | Built into File Lens: Deep Lens tab, `filelens deep` command line, MCP tools, and 22 forensic plug-ins |
 | Game Enhancement | Built into File Lens: Games tab, start-menu entry, 5 CLI/MCP tools; rendering enhancements working; experimental native recompilation; broader remastering under development |
 | Commercial case study | Lock Witness publicly listed on Google Play |
@@ -602,18 +612,18 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 
 **New to File Lens? Start with the [Getting Started Guide](docs/USER-GUIDE.md).** It covers installation, configuring AI provider integration (Claude, Codex, Grok, Gemini, OpenCode, or OpenRouter), target selection, analysis, and software reconstruction.
 
-[File Lens 0.2.6](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/tag/v0.2.6) is the first release with all ten language choices. Choose the package for your system.
+[File Lens 0.2.7](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/tag/v0.2.7) has all ten language choices. Choose the package for your system.
 
 | System | Download |
 |---|---|
-| Linux x86-64 | [AppImage](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.2.6/FileLens-0.2.6-x86_64.AppImage) or [Debian / Ubuntu](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.2.6/filelens_0.2.6_amd64.deb) |
-| Windows x64 | [Setup EXE](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.2.6/FileLens-Setup-0.2.6.exe) |
-| macOS (experimental) | [Apple silicon ZIP](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.2.6/FileLens-0.2.6-mac-arm64.zip) or [Intel ZIP](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.2.6/FileLens-0.2.6-mac-x64.zip) |
+| Linux x86-64 | [AppImage](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.2.7/FileLens-0.2.7-x86_64.AppImage) or [Debian / Ubuntu](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.2.7/filelens_0.2.7_amd64.deb) |
+| Windows x64 | [Setup EXE](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.2.7/FileLens-Setup-0.2.7.exe) |
+| macOS (experimental) | [Apple silicon ZIP](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.2.7/FileLens-0.2.7-mac-arm64.zip) or [Intel ZIP](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.2.7/FileLens-0.2.7-mac-x64.zip) |
 
-Download [SHA256SUMS.txt](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.2.6/SHA256SUMS.txt) alongside your package. On Linux, run `sha256sum --ignore-missing -c SHA256SUMS.txt` and confirm your filename shows OK before continuing.
+Download [SHA256SUMS.txt](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.2.7/SHA256SUMS.txt) alongside your package. On Linux, run `sha256sum --ignore-missing -c SHA256SUMS.txt` and confirm your filename shows OK before continuing.
 
-- AppImage — run `chmod +x FileLens-0.2.6-x86_64.AppImage`, then `./FileLens-0.2.6-x86_64.AppImage`.
-- Debian or Ubuntu — run `sudo apt install ./filelens_0.2.6_amd64.deb`.
+- AppImage — run `chmod +x FileLens-0.2.7-x86_64.AppImage`, then `./FileLens-0.2.7-x86_64.AppImage`.
+- Debian or Ubuntu — run `sudo apt install ./filelens_0.2.7_amd64.deb`.
 
 JADX and the Ghidra script are bundled. The command-line agent ships with every installation in `resources/agent/` and runs on File Lens's built-in Node.js, so a separate Node.js installation is not needed. The exact commands for Linux and Windows are under [Built for Analysts and AI Agents](#built-for-analysts-and-ai-agents); `mcp` starts the MCP server. Optional helpers are installed separately and accessible through the system PATH: rizin (code view), Ghidra (C-like decompilation), ILSpy `ilspycmd` (.NET source), Java, and bubblewrap and strace (Linux sandbox). For Java source, File Lens looks for a JAR named `vineflower*.jar` in `~/tools`, `~/.local/share`, or `/opt/re-tools`.
 
@@ -629,8 +639,8 @@ Maintainers can follow the [public release checklist](docs/RELEASE-CHECKLIST.md)
 
 ```bash
 npm ci
-npm run dist:linux     # release/File Lens-0.2.6.AppImage and filelens_0.2.6_amd64.deb
-npm run dist:win       # release/File Lens Setup 0.2.6.exe (works on Linux too)
+npm run dist:linux     # release/File Lens-0.2.7.AppImage and filelens_0.2.7_amd64.deb
+npm run dist:win       # release/File Lens Setup 0.2.7.exe (works on Linux too)
 ```
 
 JADX is downloaded automatically by the pre-build script if it is not already present in `vendor/jadx/`. `npm run electron:build` builds the app and the agent without packaging them.

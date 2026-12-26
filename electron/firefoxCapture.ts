@@ -30,6 +30,7 @@ import { spawn } from 'child_process';
 import { createHash } from 'crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
+import { SWITCH } from './firefoxLauncher';
 import { cleanSourcePath } from '../src/core/sourcemap';
 import { pageKey } from '../src/core/scanHistory';
 import { WATCH_READ_SCRIPT, WATCH_SCRIPT, type PageRuntime } from '../src/core/webRuntime';
@@ -106,6 +107,28 @@ export async function closeFirefox(): Promise<void> {
   if (attached) { attached = false; await b?.disconnect().catch(() => undefined); } else await b?.close().catch(() => undefined);
 }
 
+/** Why File Lens could not take control of the person's Firefox. */
+export type FirefoxProblem = 'no-switch' | 'busy' | 'other';
+export class FirefoxConnectError extends Error {
+  constructor(readonly problem: FirefoxProblem, message: string) { super(message); this.name = 'FirefoxConnectError'; }
+}
+
+/**
+ * Turns a failed connection into its real reason. Firefox lets one program control it at a time, and keeps that place
+ * taken when a program goes away without letting go, until Firefox is restarted.
+ */
+export function firefoxConnectError(err: unknown, port = FIREFOX_PORT): FirefoxConnectError {
+  // ws reports a refused connection as an event with a message, not as an Error.
+  const said = (err as { message?: unknown } | null | undefined)?.message;
+  const text = (typeof said === 'string' && said ? said : String(err)).split('\n')[0];
+  const again = `close Firefox completely and open it again from the taskbar (or start it with: firefox ${SWITCH} ${port}), then click "Use my Firefox" again.`;
+  if (/maximum number of active sessions|session not created/i.test(text))
+    return new FirefoxConnectError('busy', `Another program is already controlling Firefox, or one closed without letting go. Firefox allows only one at a time. Close the other program. If that does not help, ${again}`);
+  if (/ECONNREFUSED|ECONNRESET|socket hang up|closed before|unexpected server response/i.test(text))
+    return new FirefoxConnectError('no-switch', `Firefox is not letting File Lens control it yet. It needs its control switch, which Firefox only reads when it starts: ${again}`);
+  return new FirefoxConnectError('other', `File Lens could not take control of Firefox: ${text}`);
+}
+
 /**
  * Attaches to the Firefox the person already has open (their VPN add-on switched on, their sign-ins), which must
  * have been started with its control switch: firefox --remote-debugging-port 9222 (File Lens can set up the person's Firefox launcher for this: firefoxLauncher.ts).
@@ -114,8 +137,8 @@ export async function useMyFirefox(port = FIREFOX_PORT): Promise<void> {
   if (ff?.connected) return;
   try {
     ff = await puppeteer.connect({ browserWSEndpoint: `ws://127.0.0.1:${port}/session`, protocol: 'webDriverBiDi' });
-  } catch {
-    throw new Error(`Firefox is not letting File Lens control it yet. It needs its control switch, which Firefox only reads when it starts: close Firefox completely and open it again from the taskbar (or start it with: firefox --remote-debugging-port ${port}), then click "Use my Firefox" again.`);
+  } catch (err) {
+    throw firefoxConnectError(err, port);
   }
   attached = true;
   ff.on('disconnected', () => { ff = null; attached = false; });

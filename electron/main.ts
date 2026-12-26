@@ -57,7 +57,7 @@ import { aiJoint, jointHistory } from '../agent/ai/joint';
 import { startBuild, type BuildRequest, type RunningBuild } from './builder.js';
 import { inspectPath, inspectUrl, normaliseUrl } from './targets.js';
 import { captureWebsite, siteHistory } from './website.js';
-import { captureWebsiteFirefox, FIREFOX_PORT, closeFirefox, firefoxAddress, firefoxAttached, firefoxOpen, firefoxPath, openFirefox, setupFirefox, useMyFirefox } from './firefoxCapture.js';
+import { FirefoxConnectError, captureWebsiteFirefox, FIREFOX_PORT, closeFirefox, firefoxAddress, firefoxAttached, firefoxOpen, firefoxPath, openFirefox, setupFirefox, useMyFirefox } from './firefoxCapture.js';
 import { launcherState, setUpLauncher } from './firefoxLauncher.js';
 import { plainsightPath, viewInPlainSight } from './plainsight.js';
 import { compareFunctionSets } from '../src/core/fnCompare';
@@ -819,6 +819,8 @@ ipcMain.handle('firefox:status', () => ffResult(() => ({ installed: !!firefoxPat
 ipcMain.handle('website:history', (_e, url: string) => ffResult(() => { const h = siteHistory(join(app.getPath('userData'), 'website-captures'), new URL(normaliseUrl(String(url ?? ''))).hostname); return { scans: h.scans, done: h.done.length, next: h.next.length }; }));
 ipcMain.handle('firefox:mine', (e) => ffResult(async () => {
   try { await useMyFirefox(); return { open: firefoxOpen() }; } catch (err) {
+    // Only a missing control switch is about the launcher. Any other reason is shown as it is.
+    if (!(err instanceof FirefoxConnectError) || err.problem !== 'no-switch') throw err;
     // Linux: offer to set up the person's own Firefox launcher so Firefox starts with its control switch.
     const st = launcherState(undefined, undefined, FIREFOX_PORT);
     if (!st.supported) throw err;
@@ -839,7 +841,13 @@ ipcMain.handle('firefox:address', () => ffResult(() => firefoxAddress()));
 ipcMain.handle('firefox:close', () => ffResult(async () => { await closeFirefox(); return { open: false }; }));
 ipcMain.handle('plainsight:status', () => ffResult(() => ({ installed: process.platform === 'linux' && !!plainsightPath() })));
 ipcMain.handle('plainsight:open', (_e, file: string) => ffResult(() => viewInPlainSight(String(file ?? ''))));
-app.on('before-quit', () => { void closeFirefox(); });
+// Firefox keeps its one control place taken when File Lens quits without letting go, so quitting waits for that (3 seconds at most).
+let firefoxLetGo = false;
+app.on('before-quit', (e) => {
+  if (firefoxLetGo || !firefoxOpen()) return;
+  e.preventDefault(); firefoxLetGo = true;
+  void Promise.race([closeFirefox(), new Promise((r) => setTimeout(r, 3000))]).finally(() => app.quit());
+});
 ipcMain.handle('website:capture', async (e, url: string, maxPages: number, maxDepth: number, urls?: string[], engine?: string, signedIn?: boolean, skipScanned?: boolean) => {
   if (websiteCaptureRunning) return { ok: false, error: 'A website inspection is already running.' };
   websiteCaptureRunning = true;

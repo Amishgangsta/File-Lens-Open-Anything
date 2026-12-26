@@ -190,7 +190,7 @@ export function briefToMarkdown(b: Brief): string {
 type ProgramFindingLike = { id: string; title: string; detail: string; locations: string[] };
 
 /** What well-known libraries say about a program, in plain words. */
-const LIBRARY_HINTS: Array<[RegExp, string]> = [
+export const LIBRARY_HINTS: Array<[RegExp, string]> = [
   [/^(winhttp|wininet|ws2_32|libcurl|libssl|libcrypto)/i, 'network access'],
   [/^(comctl32|uxtheme|libgtk|libgdk|libqt\d?widgets|qt\dwidgets)/i, 'a desktop window interface'],
   [/^(d3d\d+|dxgi|opengl32|libgl\b|libvulkan|vulkan-1)/i, '3D or accelerated graphics'],

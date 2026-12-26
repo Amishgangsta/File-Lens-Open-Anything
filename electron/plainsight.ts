@@ -18,25 +18,63 @@
  * in everyday English beside the source). Shown only when PlainSight is installed on this computer.
  */
 import { spawn } from 'node:child_process';
-import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
+import { accessSync, closeSync, constants, existsSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 
 import { PLAINSIGHT_TYPES } from '../src/core/plainSightTypes';
 export { PLAINSIGHT_TYPES };
 
-// The launcher finds its own folder through symlinks (readlink -f), so the check does too.
-const ready = (p: string) => { try { const real = realpathSync(p); return statSync(real).isFile() && existsSync(join(dirname(real), '.venv', 'bin', 'python')); } catch { return false; } };
+const APPIMAGE = /^PlainSight-(\d+(?:\.\d+)*)-x86_64\.AppImage$/;
+const readVersion = (file: string) => { try { return /^\d+(?:\.\d+)*$/.exec(readFileSync(file, 'utf8').trim())?.[0] ?? ''; } catch { return ''; } };
+/**
+ * The version of a PlainSight that can start: a source copy (its Python beside it), the installed package (its reader beside
+ * it) or an AppImage. '' when it does not say, null when it is none of these. Links are followed, as the launcher does.
+ */
+function versionAt(p: string): string | null {
+  try {
+    const real = realpathSync(p); if (!statSync(real).isFile()) return null; const dir = dirname(real);
+    accessSync(real, constants.X_OK); // one that may not be started does not count
+    if (existsSync(join(dir, '.venv', 'bin', 'python'))) return readVersion(join(dir, 'VERSION'));
+    const installed = join(dir, 'resources', 'reader', 'VERSION'); if (existsSync(installed)) return readVersion(installed);
+    return APPIMAGE.exec(basename(real))?.[1] ?? null;
+  } catch { return null; }
+}
+export const plainsightVersion = (p: string): string | null => versionAt(p) || null;
+const parts = (v: string) => v.split('.').map(Number);
+/** Whether version `v` is `least` or newer, number by number: 1.10 is newer than 1.4. */
+export function atLeast(v: string, least: string): boolean {
+  const x = parts(v), y = parts(least);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] ?? 0) - (y[i] ?? 0); if (d) return d > 0; }
+  return true;
+}
+const images = (folder: string) => { try { return readdirSync(folder).filter((n) => APPIMAGE.test(n)).map((n) => join(folder, n)); } catch { return []; } };
 
-/** The PlainSight launcher: PLAINSIGHT_BIN, then `plainsight` on PATH, then the usual install folders. */
+/**
+ * The newest PlainSight on this computer, however it was installed. PLAINSIGHT_BIN, when set, is used as it is. AppImages are
+ * taken only from folders where a person keeps programs, never from Downloads or the desktop: a file there may be the very
+ * thing that is being examined, and its name alone says nothing.
+ */
 export function plainsightPath(env = process.env, home = homedir()): string | null {
-  const list = [env.PLAINSIGHT_BIN ?? '',
+  if (env.PLAINSIGHT_BIN && versionAt(env.PLAINSIGHT_BIN) !== null) return env.PLAINSIGHT_BIN;
+  const list = [
     ...(env.PATH ?? '').split(delimiter).filter(Boolean).map((d) => join(d, 'plainsight')),
-    join(home, 'PlainSight', 'plainsight'), join(home, 'R-programs', 'PlainSight', 'plainsight'), join(home, 'work', 'R-programs', 'PlainSight', 'plainsight')];
-  for (const p of list) if (p && ready(p)) return p;
-  return null;
+    join(home, 'PlainSight', 'plainsight'), join(home, 'R-programs', 'PlainSight', 'plainsight'), join(home, 'work', 'R-programs', 'PlainSight', 'plainsight'),
+    ...['Applications', 'AppImages', join('.local', 'bin')].flatMap((d) => images(join(home, d)))];
+  let best: { path: string; version: string } | null = null;
+  for (const path of list) {
+    const version = versionAt(path); if (version === null) continue;
+    if (!best || !atLeast(best.version || '0', version || '0')) best = { path, version };
+  }
+  return best?.path ?? null;
 }
 
+/** Whether two paths are the same file, also through links. */
+const sameFile = (x: string, y: string) => { try { const a = statSync(x), b = statSync(y); return a.dev === b.dev && a.ino === b.ino; } catch { return false; } };
+/** The file being examined must never be the program that gets started. */
+export function refuseItself(bin: string, file: string): void {
+  if (sameFile(bin, file)) throw new Error('This file is the PlainSight that File Lens would start, so File Lens does not open it with itself.');
+}
 /**
  * Opens PlainSight on one file; PlainSight runs as its own program. Waits briefly so that a PlainSight that stops at
  * once (no Chrome, a file it cannot read) is reported instead of looking as if it opened.
@@ -47,6 +85,7 @@ export async function viewInPlainSight(file: string, waitMs = 2000): Promise<{ o
   if (!isAbsolute(file)) throw new Error('The file is not available.');
   const abs = resolve(file);
   if (!existsSync(abs) || !statSync(abs).isFile()) throw new Error('The file is not available.');
+  refuseItself(bin, abs);
   if (!PLAINSIGHT_TYPES.test(abs)) throw new Error('PlainSight reads C++, JavaScript, JSON and HAR files.');
   // PlainSight's messages go to a small file (not a pipe), so PlainSight keeps running after File Lens closes.
   const dir = mkdtempSync(join(tmpdir(), 'filelens-plainsight-')); const log = join(dir, 'stderr.txt'); const fd = openSync(log, 'w');

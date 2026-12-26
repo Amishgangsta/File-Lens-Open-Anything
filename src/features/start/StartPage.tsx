@@ -33,6 +33,8 @@ import { NtfsInspection } from './NtfsInspection';
 import { JsAppInspection } from './JsAppInspection';
 import { TextContents } from './TextContents';
 import { ViewInPlainSight } from './ViewInPlainSight';
+import { ExplainThis } from './ExplainThis';
+import { EXPLAINED } from '../../core/plainSightTypes';
 import { FirmwareInspection } from './FirmwareInspection';
 import { useEffect, useRef, useState } from 'react';
 import { Card } from '../../components/Card';
@@ -225,6 +227,7 @@ function TargetView({ target, onOpenApk, onOpenPath }: { target: OpenedTarget; o
         {triage.nextSteps.length > 0 && (
           <ul className="mt-3 list-disc pl-5 text-xs text-slate-400">{triage.nextSteps.map((s, i) => <li key={i}>{s}</li>)}</ul>
         )}
+        {ref.kind === 'file' && EXPLAINED.includes(triage.kind) && <ExplainThis path={ref.path} />}
         <ViewInPlainSight target={ref} />
       </Card>
       {ref.kind === 'file' && triage.kind === 'text' && <TextContents target={ref} file={target.file} />}
@@ -232,6 +235,7 @@ function TargetView({ target, onOpenApk, onOpenPath }: { target: OpenedTarget; o
       </Plate>
 
       {inspector && <Plate id="case-inspect" title={inspector} group="case" order={2}>
+      {ref.kind === 'file' && EXPLAINED.includes(triage.kind) && <div className="mb-3"><ExplainThis path={ref.path} /></div>}
       {ref.kind === 'website' && <WebsiteInspection target={ref} onEvidence={setExtraEvidence} onAddEvidence={(e) => setCodeEvidence((prev) => [...prev, ...e.filter((x) => !prev.some((p) => p.id === x.id))])} />}
       {['pe-exe', 'pe-dll', 'dotnet-exe', 'dotnet-dll'].includes(triage.kind) && <ProgramInspection target={ref} file={target.file} onEvidence={setExtraEvidence} onAddEvidence={(e) => setCodeEvidence((prev) => [...prev, ...e.filter((x) => !prev.some((p) => p.id === x.id))])} />}
       {['elf-exe', 'elf-shared', 'elf-object'].includes(triage.kind) && <LinuxProgramInspection target={ref} file={target.file} onEvidence={setExtraEvidence} onAddEvidence={(e) => setCodeEvidence((prev) => [...prev, ...e.filter((x) => !prev.some((p) => p.id === x.id))])} />}

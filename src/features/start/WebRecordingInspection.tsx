@@ -15,6 +15,7 @@
 import { tr } from '../../locales/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { ViewInPlainSight } from './ViewInPlainSight';
+import { ExplainThis } from './ExplainThis';
 import { Card } from '../../components/Card';
 import type { Evidence, TargetRef } from '../../core/evidence';
 import { apiSurface, entryKind, filterEntries, maskHeader, maskUrl, readWebRecording, showBody, summariseRecording, type Header, type WebBody, type WebEntry, type WebRecording } from '../../core/netrec';
@@ -92,6 +93,7 @@ export function WebRecordingInspection({ target, file, onEvidence }: { target: T
       <h3 className="text-sm font-semibold text-slate-100">{rec.format}{rec.version ? ` · ${rec.version}` : ''}</h3>
       <p className="mt-1">{rec.creator ? `Made by ${rec.creator}` : tr("Maker not recorded")}{rec.browser ? ` · browser ${rec.browser}` : ''} · {sum.requests}{" " + tr("request")}{sum.requests === 1 ? '' : 's'} · {sum.hosts.length}{" " + tr("host")}{sum.hosts.length === 1 ? '' : 's'} · {size(sum.bytes)}{" " + tr("of responses")}{sum.from ? ` · ${when(sum.from)} to ${when(sum.to)}` : ''}</p>
       <p className="text-slate-400">{tr("Read by File Lens itself: no recorded address is contacted. Common sensitive fields are masked by default. Review the recording before sharing.")}</p>
+      <ExplainThis path={target.path} />
       <ViewInPlainSight target={target} />
       {rec.notes.map((n) => <p key={n} className="text-amber-300">{n}</p>)}
       <div className="mt-3 flex flex-wrap items-center gap-1">{tabs.map(([k, l]) => <button key={k} className={tabBtn(tab === k)} onClick={() => setTab(k)}>{l}</button>)}

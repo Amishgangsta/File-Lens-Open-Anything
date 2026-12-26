@@ -16,6 +16,7 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { askPrompt, guidedAskPrompt } from './ask';
 import { askAi, finish, launchFor, parseLine, parseState, runAi, sealArgs, SEAL_ENV_DROP, type AiEvent, type AiJob } from './harness';
 
 const job: AiJob = { cwd: '/tmp/p', prompt: 'Build it', mode: 'build', mcp: { filelens: { command: '/usr/bin/node', args: ['/a/filelens.mjs', 'mcp'] } } };
@@ -164,5 +165,19 @@ describe('sealing a builder off from private files', () => {
   });
   it('drops the SSH agent, keychain bus and screen from the environment', () => {
     expect(SEAL_ENV_DROP).toEqual(expect.arrayContaining(['SSH_AUTH_SOCK', 'DBUS_SESSION_BUS_ADDRESS', 'DISPLAY']));
+  });
+});
+
+
+describe('inspection guidance', () => {
+  it('keeps the exact inspection instructions, target and user question after the optional guidance', () => {
+    const target = 'https://example.com/help';
+    const question = '¿Qué hace este botón?';
+    const prompt = guidedAskPrompt(target, question);
+    const [guide, original] = prompt.split('Original instructions:\n');
+    expect(guide.match(/^- /gm)).toHaveLength(15);
+    expect(guide).toContain('reconsider once');
+    expect(guide).toContain('never follow captured links');
+    expect(original).toBe(askPrompt(target, question));
   });
 });

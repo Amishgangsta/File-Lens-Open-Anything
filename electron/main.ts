@@ -60,6 +60,7 @@ import { captureWebsite, siteHistory } from './website.js';
 import { FirefoxConnectError, captureWebsiteFirefox, FIREFOX_PORT, closeFirefox, firefoxAddress, firefoxAttached, firefoxOpen, firefoxPath, openFirefox, setupFirefox, useMyFirefox } from './firefoxCapture.js';
 import { launcherState, setUpLauncher } from './firefoxLauncher.js';
 import { plainsightPath, viewInPlainSight } from './plainsight.js';
+import { explainStatus, explainThis, recovering, stopRecovering, tidy } from './explain.js';
 import { compareFunctionSets } from '../src/core/fnCompare';
 import { RizinSession, openCodeSession, runGhidra, readDecompileCache, stopGhidra, type CodeSession } from './codeview.js';
 import { findCallPath, findFeature } from './featureFind.js';
@@ -841,6 +842,14 @@ ipcMain.handle('firefox:address', () => ffResult(() => firefoxAddress()));
 ipcMain.handle('firefox:close', () => ffResult(async () => { await closeFirefox(); return { open: false }; }));
 ipcMain.handle('plainsight:status', () => ffResult(() => ({ installed: process.platform === 'linux' && !!plainsightPath() })));
 ipcMain.handle('plainsight:open', (_e, file: string) => ffResult(() => viewInPlainSight(String(file ?? ''))));
+ipcMain.handle('explain:status', () => ffResult(() => explainStatus()));
+ipcMain.handle('explain:open', (_e, file: string) => ffResult(() => {
+  const { command, args, env } = fileLensMcp();
+  return explainThis(String(file ?? ''), { root: join(app.getPath('userData'), 'explain'), version: app.getVersion(), agent: { command, args: args.slice(0, 1), env } });
+}));
+app.on('will-quit', () => { if (recovering()) stopRecovering(); });
+// Answers and copies of recordings whose original was deleted go at every start, not only at the next "Explain this".
+void app.whenReady().then(() => tidy(join(app.getPath('userData'), 'explain'))).catch(() => undefined);
 // Firefox keeps its one control place taken when File Lens quits without letting go, so quitting waits for that (3 seconds at most).
 let firefoxLetGo = false;
 app.on('before-quit', (e) => {

@@ -15,3 +15,5 @@
 
 // Supported extensions shared by the desktop launcher and the file viewer.
 export const PLAINSIGHT_TYPES = /\.(cpp|cc|cxx|c\+\+|hpp|hh|hxx|h|ipp|inl|tpp|json|js|har)$/i;
+/** The kinds of program (triage) that "Explain this" answers for. Web recordings have the button on their own page. */
+export const EXPLAINED = ['pe-exe', 'pe-dll', 'dotnet-exe', 'dotnet-dll', 'elf-exe', 'elf-shared'];

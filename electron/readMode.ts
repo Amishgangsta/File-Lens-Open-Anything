@@ -14,6 +14,7 @@ export type ReadMode = 'deep' | 'clean';
 export const DEEP_ONLY: Record<string, string> = {
   'dialog:openApk': "reads the app package's contents",
   'target:readFile': "reads the file's contents to inspect them",
+  'explain:open': "reads the file's contents to explain them",
   'jadx:decompile': 'decompiles Android code',
   'jadx:readSource': 'reads decompiled Android code',
   'code:open': "opens a program's machine code",

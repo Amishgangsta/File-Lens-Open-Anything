@@ -24,6 +24,7 @@ import { briefToMarkdown, buildWebsiteBrief } from '../../core/brief';
 import { BuildAppSection } from '../apk-lens/components/BuildAppSection';
 import { MarkdownView } from '../../components/MarkdownView';
 import { WebsiteComparePanel } from './WebsiteComparePanel';
+import { ExplainThis } from './ExplainThis';
 import { WebsiteStandinPanel } from './WebsiteStandinPanel';
 import { WebsiteLedgerPanel } from './WebsiteLedgerPanel';
 import { WebsiteSurvey } from './WebsiteSurvey';
@@ -309,6 +310,7 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
               />
             </div>
           )}
+          {capture.network && <ExplainThis key={capture.folder} path={`${capture.folder}/${capture.network.file}`} />}
           <p className="mt-3 break-all font-mono text-[10px] text-slate-500">{tr("Saved:") + " "}{capture.folder}</p>
         </div>
       )}

@@ -28,6 +28,8 @@ contextBridge.exposeInMainWorld('electron', {
   openExternal: (url: string) => ipcRenderer.invoke('shell:openExternal', url),
   plainsightStatus: () => ipcRenderer.invoke('plainsight:status'),
   plainsightOpen: (file: string) => ipcRenderer.invoke('plainsight:open', file),
+  explainStatus: () => ipcRenderer.invoke('explain:status'),
+  explainOpen: (file: string) => ipcRenderer.invoke('explain:open', file),
 
   // JADX
   jadxBrowsePath: () => ipcRenderer.invoke('jadx:browsePath'),

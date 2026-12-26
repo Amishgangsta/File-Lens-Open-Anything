@@ -12,11 +12,11 @@
 // to File Lens by Randy Vickers is encouraged.
 // See the LICENSE file.
 // ============================================================
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { PLAINSIGHT_TYPES, plainsightPath, viewInPlainSight } from './plainsight';
+import { PLAINSIGHT_TYPES, atLeast, plainsightPath, plainsightVersion, viewInPlainSight } from './plainsight';
 
 const root = mkdtempSync(join(tmpdir(), 'fl-ps-'));
 /** A stand-in PlainSight install: launcher + .venv/bin/python, with the given script body. */
@@ -53,6 +53,39 @@ describe('View in PlainSight', () => {
     await expect(viewInPlainSight(join(root, 'nothing.js'), 200)).rejects.toThrow('not available');
     await expect(viewInPlainSight('relative/app.js', 200)).rejects.toThrow('not available');
     expect(temps()).toBe(before); // nothing left behind
+  });
+  it('opens the newest PlainSight, however it was installed', () => {
+    const home = join(root, 'many'); const old = install('many/R-programs/PlainSight', ''); writeFileSync(join(home, 'R-programs', 'PlainSight', 'VERSION'), '1.2\n');
+    expect(plainsightPath({ PATH: '' }, home)).toBe(old); expect(plainsightVersion(old)).toBe('1.2');
+    // The installed package: a program with its reader beside it, reached through a link on the PATH.
+    const app = join(root, 'opt', 'PlainSight'); mkdirSync(join(app, 'resources', 'reader'), { recursive: true }); writeFileSync(join(app, 'plainsight'), '', { mode: 0o755 }); writeFileSync(join(app, 'resources', 'reader', 'VERSION'), '1.4\n');
+    const usr = join(root, 'usr-bin'); mkdirSync(usr); symlinkSync(join(app, 'plainsight'), join(usr, 'plainsight'));
+    expect(plainsightPath({ PATH: usr }, home)).toBe(join(usr, 'plainsight')); expect(plainsightVersion(join(usr, 'plainsight'))).toBe('1.4');
+    // An AppImage counts once it may be started.
+    const image = join(home, 'Applications', 'PlainSight-1.10.0-x86_64.AppImage'); mkdirSync(join(home, 'Applications')); writeFileSync(image, ''); chmodSync(image, 0o644);
+    expect(plainsightPath({ PATH: usr }, home)).toBe(join(usr, 'plainsight'));
+    chmodSync(image, 0o755); expect(plainsightPath({ PATH: usr }, home)).toBe(image); expect(plainsightVersion(image)).toBe('1.10.0');
+    // A copy named on purpose is used as it is.
+    expect(plainsightPath({ PLAINSIGHT_BIN: old, PATH: usr }, home)).toBe(old);
+  });
+  it('passes over a newer copy that may not be started', () => {
+    const home = join(root, 'blocked'); const older = install('blocked/R-programs/PlainSight', ''); writeFileSync(join(home, 'R-programs', 'PlainSight', 'VERSION'), '1.4');
+    const newer = install('blocked/PlainSight', ''); writeFileSync(join(home, 'PlainSight', 'VERSION'), '1.5'); expect(plainsightPath({ PATH: '' }, home)).toBe(newer);
+    chmodSync(newer, 0o644); expect(plainsightPath({ PATH: '' }, home)).toBe(older);
+  });
+  it('never starts a program from Downloads or the desktop because of its name', () => {
+    const home = join(root, 'lookalike');
+    for (const d of ['Downloads', 'Desktop']) { mkdirSync(join(home, d), { recursive: true }); const f = join(home, d, 'PlainSight-999.0-x86_64.AppImage'); writeFileSync(f, ''); chmodSync(f, 0o755); }
+    expect(plainsightPath({ PATH: '' }, home)).toBeNull();
+  });
+  it.runIf(process.platform === 'linux')('never starts the file that is being examined, also through links', async () => {
+    const ran = join(root, 'ran'); const bin = install('self', `echo x > "${ran}"`); const js = join(root, 'self.js'), hard = join(root, 'hard.js'); symlinkSync(bin, js); linkSync(bin, hard); process.env.PLAINSIGHT_BIN = bin;
+    for (const f of [js, hard]) await expect(viewInPlainSight(f, 500)).rejects.toThrow('does not open it with itself');
+    expect(existsSync(ran)).toBe(false);
+  });
+  it('compares versions number by number', () => {
+    expect([['1.10', '1.4'], ['1.4', '1.4.0'], ['2', '1.9.9'], ['1.4.1', '1.4']].map(([a, b]) => atLeast(a, b))).toEqual([true, true, true, true]);
+    expect([['1.3.9', '1.4'], ['0', '1']].map(([a, b]) => atLeast(a, b))).toEqual([false, false]);
   });
   it('skips a dangling PLAINSIGHT_BIN and finds the next install', () => {
     const dangling = join(root, 'dangling'); symlinkSync(join(root, 'gone', 'plainsight'), dangling);

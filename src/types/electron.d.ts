@@ -114,6 +114,8 @@ interface ElectronApi {
   openExternal: (url: string) => Promise<void>;
   plainsightStatus: () => Promise<{ ok: boolean; result?: { installed: boolean }; error?: string }>;
   plainsightOpen: (file: string) => Promise<{ ok: boolean; result?: { opened: string; with: string }; error?: string }>;
+  explainStatus: () => Promise<{ ok: boolean; result?: { installed: boolean; version: string | null; enough: boolean }; error?: string }>;
+  explainOpen: (file: string) => Promise<{ ok: boolean; result?: { answers: string; with: string }; error?: string }>;
   getSettings: () => Promise<AppSettings>;
   setSettings: (patch: Partial<AppSettings>) => Promise<AppSettings>;
   jadxBrowsePath: () => Promise<string | null>;

@@ -69,6 +69,11 @@ PlainSight is a separate download. On Linux, install [PlainSight 1.4.0 or newer]
 
 Everything that changed since 0.3.0, and how to use it.
 
+<p align="center">
+  <a href="docs/images/3d-parts.jpg"><img src="docs/images/3d-parts.jpg" alt="File Lens in the 3D look: the Linux program ssh taken apart into its named sections above a round table, with the size of each section on the left and the Overview on the right" width="100%"></a><br>
+  <sub>The 3D look with a Linux program taken apart. Each disc is a real part of the file, and the last one holds the smallest parts together.</sub>
+</p>
+
 - **3D look.** The open file stands on a table as a hologram you can turn, take apart into its real parts and look inside. Sizes and colours come from the file itself. See [how to use it](#how-to-use-the-3d-look). If 3D cannot run on a computer, File Lens opens in Normal and says so.
 - **AppImage updates.** The AppImage now names its version, home page and update address, and each release includes a `.zsync` file, so AppImage managers can find a new version and download only what changed. See [how to update](#how-to-update-the-appimage).
 - **Smaller changes** to the code view, picture comparisons and label colours. See [other changes](#other-changes-in-031).
@@ -95,6 +100,25 @@ Everything that changed since 0.3.0, and how to use it.
 | **Type instead of clicking** | Type `3d`, `normal`, `take apart`, `put together`, `spin`, `reset view` or `show all` in the command line at the bottom. |
 | **Keep the inside of a file closed** | Select **Deep** at the top to change to **Clean room**. The hologram then shows nothing from inside the file. |
 | **Start 3D again after a problem** | Select **Try again** in the message at the top. |
+
+<table>
+  <tr>
+    <td width="33%" valign="top">
+      <a href="docs/images/3d-slices.jpg"><img src="docs/images/3d-slices.jpg" alt="Every slice of a Linux program as a ring of coloured bars, with the position and bytes of the slice under the pointer on the left" width="100%"></a><br>
+      <sub><strong>Every slice of a file.</strong> The bytes of the slice under the pointer are on the left.</sub>
+    </td>
+    <td width="33%" valign="top">
+      <a href="docs/images/3d-code.jpg"><img src="docs/images/3d-code.jpg" alt="The function main in the middle, with the function that calls it above and eight functions it calls below" width="100%"></a><br>
+      <sub><strong>Follow the code.</strong> What calls a function is above it. What it calls is below.</sub>
+    </td>
+    <td width="33%" valign="top">
+      <a href="docs/images/3d-compare.jpg"><img src="docs/images/3d-compare.jpg" alt="Two versions of a small program side by side: parts with something removed are ringed in red on the older one, parts with something added are ringed in green on the newer one" width="100%"></a><br>
+      <sub><strong>Compare two versions.</strong> A red ring marks a part that lost something. A green ring marks a part that gained something.</sub>
+    </td>
+  </tr>
+</table>
+
+<sub>Captured December 27, 2026, with File Lens 0.3.1 on Linux at its finest 3D quality. A slower computer shows a coarser picture.</sub>
 
 The switch and the 3D texts are in all ten languages. Deep Lens follows the look you choose. The 3D room stands still while you play a game, so the game gets the graphics chip.
 

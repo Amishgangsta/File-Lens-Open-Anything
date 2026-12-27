@@ -14,6 +14,7 @@
 // ============================================================
 import { tr } from '../../../locales/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { ApkReport, ResourceEntry } from '../types/apkTypes';
 
 type ResultCategory = 'file' | 'permission' | 'dex-class' | 'dex-string' | 'resource' | 'security';
@@ -156,7 +157,7 @@ export function GlobalSearch({ report, onNavigate, onClose }: Props) {
 
   const q = query.trim();
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 pt-20 backdrop-blur-sm" onClick={(e) => { if (e.target === e.currentTarget && !window.getSelection()?.toString()) onClose(); }}>
       <div
         className="w-full max-w-2xl overflow-hidden rounded-xl border border-slate-600/80 bg-slate-900 shadow-2xl"
@@ -237,6 +238,7 @@ export function GlobalSearch({ report, onNavigate, onClose }: Props) {
             : tr("Type at least 2 characters · Esc or click outside to close")}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

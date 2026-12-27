@@ -23,7 +23,7 @@ import { DeviceTreePanel } from './DeviceTreeInspection';
 import { firmwareEvidence } from './firmwareEvidence';
 import { appUnpack } from './gpuShared';
 
-const COLORS: Record<string, string> = { squashfs: '#f59e0b', cramfs: '#f59e0b', jffs2: '#f59e0b', ubi: '#f59e0b', ubifs: '#f59e0b', ext: '#f59e0b', fat: '#f59e0b', romfs: '#f59e0b', iso9660: '#f59e0b', uimage: '#38bdf8', fit: '#38bdf8', linux: '#38bdf8', 'android-boot': '#38bdf8', dtb: '#a78bfa', elf: '#34d399', pe: '#34d399', tplink: '#94a3b8', trx: '#94a3b8', mbr: '#94a3b8', gpt: '#94a3b8', 'uboot-env': '#f472b6', pem: '#f472b6' };
+const COLORS: Record<string, string> = { squashfs: '#f59e0b', cramfs: '#f59e0b', jffs2: '#f59e0b', ubi: '#f59e0b', ubifs: '#f59e0b', ext: '#f59e0b', fat: '#f59e0b', romfs: '#f59e0b', iso9660: '#f59e0b', uimage: '#38bdf8', fit: '#38bdf8', linux: '#38bdf8', 'android-boot': '#38bdf8', dtb: '#eaf8ff', elf: '#34d399', pe: '#34d399', tplink: '#94a3b8', trx: '#94a3b8', mbr: '#94a3b8', gpt: '#94a3b8', 'uboot-env': '#e2633c', pem: '#e2633c' };
 const hex = (n: number) => '0x' + n.toString(16);
 
 export function FirmwareInspection({ target, file, onEvidence }: { target: TargetRef; file?: File; onEvidence: (e: Evidence[]) => void }) {

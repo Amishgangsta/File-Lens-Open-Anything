@@ -62,10 +62,12 @@ const tabs = [
 
 type ApkLensPageProps = {
   /** An APK to open straight away: a desktop path, or a browser File. */
-  initial?: { path?: string; file?: File };
+  initial?: { path?: string; file?: File; stamp?: string };
+  /** Told which copy of the APK the report was made from (null while there is no report), so 3D draws that same copy. */
+  onFile?: (file: File | null) => void;
 };
 
-export function ApkLensPage({ initial }: ApkLensPageProps = {}) {
+export function ApkLensPage({ initial, onFile }: ApkLensPageProps = {}) {
   const [report, setReport] = useState<ApkReport | null>(null);
   const [activeTab, setActiveTab] = useState('overview');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -94,8 +96,9 @@ export function ApkLensPage({ initial }: ApkLensPageProps = {}) {
     let alive = true;
     (async () => {
       if (initial.file) { void handleFileSelected(initial.file); return; }
-      const read = await window.electron?.targetReadFile(initial.path!);
-      if (!alive || !read) return;
+      const read = await window.electron?.targetReadFile(initial.path!, initial.stamp);
+      if (!alive) return;
+      if (!read) { setError(tr('This file has changed since it was opened. Open it again.')); return; }
       void handleFileSelected(new File([new Uint8Array(read.buffer)], read.name, { type: 'application/zip' }), read.path);
     })();
     return () => { alive = false; };
@@ -113,6 +116,7 @@ export function ApkLensPage({ initial }: ApkLensPageProps = {}) {
     setSelectedFile(file);
     setApkPath(nativePath ?? null);
     setReport(null);
+    onFile?.(null);
 
     if (!file.name.toLowerCase().endsWith('.apk')) {
       setError('Invalid file type. Choose a local .apk file.');
@@ -123,6 +127,7 @@ export function ApkLensPage({ initial }: ApkLensPageProps = {}) {
     try {
       const parsed = await parseApk(file);
       setReport(parsed);
+      onFile?.(file);
       setActiveTab('overview');
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to parse this APK as a ZIP archive.');

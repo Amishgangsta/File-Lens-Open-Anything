@@ -48,7 +48,7 @@ export function WebsiteComparePanel({ folder, target, onAddEvidence }: { folder:
     ...x.screenshots.filter((s) => !s.report.identical).map((s) => makeEvidence(target, 'observed', `${s.page} ${s.view} ${s.kind}: ${s.report.changed + s.report.extra} pixels differ (${(s.report.changedRatioAll * 100).toFixed(2)}%)`, 'website capture compare; pixels'))];
   return (
     <div className="mt-3 text-xs text-slate-300">
-      <p className="text-slate-400">{tr("Compares another saved capture (A) with this one (B): pages matched by path, so a test copy and the live site can be compared; what each page shows and did while it ran; requests, scripts, cookies, web fonts; and every screenshot pixel by pixel, with a difference picture (changes red, area only one has magenta).")}</p>
+      <p className="text-slate-400">{tr("Compares another saved capture (A) with this one (B): pages matched by path, so a test copy and the live site can be compared; what each page shows and did while it ran; requests, scripts, cookies, web fonts; and every screenshot pixel by pixel, with a difference picture (changes red, area only one has blue).")}</p>
       <div className="mt-3 flex flex-wrap items-end gap-3">
         <label className="flex flex-col">{tr("Compare with (A)")}<select className="mt-1 rounded border border-slate-700 bg-slate-900 px-2 py-1" value={other} onChange={(e) => setOther(e.target.value)}>
             {saved.map((c) => <option key={c.folder} value={c.folder}>{c.startUrl} · {c.startedAt.replace('T', ' ').slice(0, 19)} · {c.pages}{" " + tr("page(s)")}</option>)}

@@ -18,12 +18,12 @@
  * 64 KiB and, for ZIP files, the central directory.
  */
 import { createHash } from 'crypto';
-import { createReadStream, openSync, readSync, closeSync, statSync, readdirSync } from './rawFs';
+import { createReadStream, openSync, readSync, closeSync, fstatSync, statSync, readdirSync, readFileSync } from './rawFs';
 import { basename, join, relative, sep } from 'path';
 import { findZipDirectory, readZipEntryNames } from '../src/core/triage';
 
 export type PathInspection =
-  | { kind: 'file'; path: string; name: string; size: number; sha256: string; head: Uint8Array; tail: Uint8Array; zipEntries?: string[] }
+  | { kind: 'file'; path: string; name: string; size: number; sha256: string; stamp: string; head: Uint8Array; tail: Uint8Array; zipEntries?: string[] }
   | { kind: 'folder'; path: string; name: string; sha256: string; entries: string[]; truncated: boolean };
 
 const HEAD_BYTES = 64 * 1024;
@@ -39,6 +39,31 @@ function readRange(path: string, start: number, length: number): Uint8Array {
   } finally {
     closeSync(fd);
   }
+}
+
+/** Says which exact file a path holds: another file there, or a change to this one, gives another stamp. */
+export const stampOf = (st: { dev: number; ino: number; size: number; mtimeMs: number }) => `${st.dev}:${st.ino}:${st.size}:${st.mtimeMs}`;
+
+/** Bytes of a file. With the stamp from opening it: nothing once the path no longer holds that same file. */
+export function readOpened(path: string, start: number, length: number, stamp?: string): { size: number; stamp: string; bytes: Uint8Array } | null {
+  const fd = openSync(path, 'r');
+  try {
+    const st = fstatSync(fd); const now = stampOf(st);
+    if (stamp !== undefined && now !== stamp) return null;
+    const n = Math.max(0, Math.min(length, 256 * 1024 * 1024, st.size - start));
+    const buf = Buffer.alloc(n);
+    const got = readSync(fd, buf, 0, n, start);
+    if (stamp !== undefined && (got !== n || stampOf(fstatSync(fd)) !== stamp)) return null;
+    return { size: st.size, stamp: now, bytes: new Uint8Array(buf.buffer, buf.byteOffset, got) };
+  } finally { closeSync(fd); }
+}
+
+/** A whole file, under the same rule. */
+export function readOpenedFile(path: string, stamp?: string): Buffer | null {
+  const same = () => stamp === undefined || stampOf(statSync(path)) === stamp;
+  if (!same()) return null;
+  const buf = readFileSync(path);
+  return same() ? buf : null;
 }
 
 export function sha256OfFile(path: string): Promise<string> {
@@ -87,12 +112,14 @@ export async function inspectPath(path: string): Promise<PathInspection> {
   }
   const head = readRange(path, 0, Math.min(HEAD_BYTES, st.size));
   const isZip = head[0] === 0x50 && head[1] === 0x4b;
+  const sha256 = await sha256OfFile(path); const stamp = stampOf(st);
   return {
     kind: 'file',
     path,
     name: basename(path),
     size: st.size,
-    sha256: await sha256OfFile(path),
+    sha256,
+    stamp: stampOf(statSync(path)) === stamp ? stamp : 'changed while it was opened',
     head,
     tail: readRange(path, Math.max(0, st.size - 12), Math.min(12, st.size)),
     zipEntries: isZip ? listZipEntries(path, st.size) : undefined,

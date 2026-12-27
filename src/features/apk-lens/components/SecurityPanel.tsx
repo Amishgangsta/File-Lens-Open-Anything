@@ -218,10 +218,10 @@ export function SecurityPanel({ report }: Props) {
             )}
             {pt.signature.length > 0 && (
               <div>
-                <p className="text-[10px] font-bold uppercase text-purple-400">{tr("Signature (")}{pt.signature.length})</p>
+                <p className="text-[10px] font-bold uppercase text-sky-400">{tr("Signature (")}{pt.signature.length})</p>
                 <ul className="mt-0.5 flex flex-wrap gap-1">
                   {pt.signature.map((p) => (
-                    <li key={p} className="rounded bg-purple-950/50 px-1.5 py-px font-mono text-[10px] text-purple-300">{p}</li>
+                    <li key={p} className="rounded bg-sky-950/50 px-1.5 py-px font-mono text-[10px] text-sky-300">{p}</li>
                   ))}
                 </ul>
               </div>

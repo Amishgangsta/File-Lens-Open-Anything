@@ -14,10 +14,10 @@
 // ============================================================
 import { describe, expect, it } from 'vitest';
 import { createServer } from 'http';
-import { existsSync, mkdtempSync, mkdirSync, writeFileSync } from 'fs';
+import { existsSync, mkdtempSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { inspectPath, inspectUrl, normaliseUrl } from './targets';
+import { inspectPath, inspectUrl, normaliseUrl, readOpened, readOpenedFile } from './targets';
 import { identifyFile, identifyFolder, identifyWebsite } from '../src/core/triage';
 import { sample } from '../src/core/testSamples';
 
@@ -141,5 +141,24 @@ describe('websites', () => {
     } finally {
       server.close();
     }
+  });
+});
+
+describe('reading a file that was opened', () => {
+  const text = (r: ReturnType<typeof readOpened>) => (r ? Buffer.from(r.bytes).toString() : null);
+  it('gives nothing once another file is at the same path, or the file itself was changed', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'filelens-stamp-')); const path = join(dir, 'a.bin');
+    try {
+      writeFileSync(path, 'first file'); const one = await inspectPath(path); if (one.kind !== 'file') throw new Error('not a file');
+      expect(text(readOpened(path, 0, 5, one.stamp))).toBe('first');
+      writeFileSync(join(dir, 'b.bin'), 'other file'); renameSync(join(dir, 'b.bin'), path); // same length, same name
+      expect(readOpened(path, 0, 5, one.stamp)).toBeNull();
+      expect(text(readOpened(path, 0, 5))).toBe('other'); // readers without a stamp work as before
+      const two = await inspectPath(path); if (two.kind !== 'file') throw new Error('not a file');
+      expect(text(readOpened(path, 0, 5, two.stamp))).toBe('other');
+      expect(readOpenedFile(path, one.stamp)).toBeNull(); expect(readOpenedFile(path, two.stamp)?.toString()).toBe('other file');
+      writeFileSync(path, 'a longer text now'); expect(readOpened(path, 0, 5, two.stamp)).toBeNull();
+      expect(readOpenedFile(path, two.stamp)).toBeNull(); expect(readOpenedFile(path)?.toString()).toBe('a longer text now');
+    } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 });

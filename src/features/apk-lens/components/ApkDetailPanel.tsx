@@ -14,6 +14,7 @@
 // ============================================================
 import { tr } from '../../../locales/ui';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Card } from '../../../components/Card';
 import type { ApkFileEntry } from '../types/apkTypes';
 import { formatBytes } from '../lib/formatBytes';
@@ -31,7 +32,7 @@ function ImageLightbox({ src, name, onClose }: { src: string; name: string; onCl
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/92"
       onClick={onClose}
@@ -90,7 +91,8 @@ function ImageLightbox({ src, name, onClose }: { src: string; name: string; onCl
       </div>
 
       <p className="mt-2 text-[11px] text-slate-600">{tr("Click outside or press Esc to close")}</p>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

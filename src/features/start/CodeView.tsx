@@ -15,6 +15,8 @@
 import { tr } from '../../locales/ui';
 import { debugBreakAt } from './debugLinks';
 import { useEffect, useMemo, useState } from 'react';
+import { useHolo } from '../../workshop/holo';
+import type { HoloData } from '../../workshop/model';
 import { Card } from '../../components/Card';
 import { makeEvidence, type Evidence, type TargetRef } from '../../core/evidence';
 import type { CodeFunction, CodeOverview, CodeRef, DecompileCache, FunctionDetail } from '../../core/code';
@@ -169,6 +171,22 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
   };
 
   const o = state.overview;
+  // 3D: the open function in the middle, who calls it above, what it calls below; a click opens that one.
+  const around = detail.d;
+  const near = useMemo<HoloData | null>(() => {
+    if (!around) return null;
+    const me = around.fn.addr; const nodes = new Map<string, { id: string; label: string; level: number; state?: 'focus' | 'dim' }>(); const links = new Map<string, [string, string]>();
+    const name = (n: string) => { const s = n.replace(/^(sym|fcn|imp|sym\.imp)\./, ''); return s.length > 26 ? `${s.slice(0, 25)}…` : s; };
+    nodes.set(String(me), { id: String(me), label: name(around.fn.name), level: 0, state: 'focus' });
+    const add = (addr: number | undefined, fn: string | undefined, level: number) => {
+      if (addr === undefined || addr === me) return; const id = String(addr);
+      if (!nodes.has(id)) { if ([...nodes.values()].filter((n) => n.level === level).length >= 8) return; nodes.set(id, { id, label: name(fn ?? `0x${addr.toString(16)}`), level }); }
+      const pair: [string, string] = level < 0 ? [id, String(me)] : [String(me), id]; links.set(pair.join('>'), pair);
+    };
+    around.callers.forEach((r) => add(r.fnAddr ?? r.from, r.fn, -1)); around.callees.forEach((r) => add(r.fnAddr ?? r.to, r.fn, 1));
+    return { kind: 'graph', nodes: [...nodes.values()], links: [...links.values()] };
+  }, [around]);
+  useHolo('case-code', near, (id) => { if (Number(id) !== around?.fn.addr) void open(Number(id)); });
   const list = useMemo(() => {
     if (!o) return [] as (CodeFunction | { addr: number; name: string; str: true } | { addr: number; name: string; imp: string })[];
     const q = query.trim().toLowerCase();

@@ -23,12 +23,16 @@
 import { LanguageMenu } from '../locales/LanguageMenu';
 import { tr } from '../locales/ui';
 import { AiPanel } from '../features/start/AiPanel';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { roomFor, Workshop } from '../workshop/Workshop';
+import '../workshop/workshop.css';
 
 export type PlateGroup = 'case' | 'intake' | 'live' | 'workbench' | 'system';
 export const GROUP_TITLE: Record<PlateGroup, string> = { case: 'Study plates', intake: 'Intake', live: 'Live', workbench: 'Workbench', system: 'System' };
 const GROUP_ORDER: PlateGroup[] = ['case', 'intake', 'live', 'workbench', 'system'];
+/** The look: the 3D workshop, or the flat light-table ("Normal"). The same panels either way. */
+export type Look = '3d' | 'normal';
 export type Mode = 'static' | 'live' | 'build';
 
 type PlateInfo = { id: string; title: string; group: PlateGroup; order: number; intro?: string; mode?: Mode };
@@ -45,6 +49,7 @@ type Ctx = {
   caseInfo: CaseInfo; setCase: (c: CaseInfo) => void;
   ledger: { evidence: HTMLElement | null; notebook: HTMLElement | null };
   activity: Activity[]; log: (text: string) => void;
+  look: Look; setLook: (l: Look) => void; readMode: 'deep' | 'clean'; all: boolean; setAll: (v: boolean) => void;
   commands: Command[]; setCommands: (owner: string, c: Command[]) => void;
 };
 const WorkbenchContext = createContext<Ctx | null>(null);
@@ -104,6 +109,12 @@ function readTheme(): 'dark' | 'light' {
   try { return localStorage.getItem('filelens-theme') === 'light' ? 'light' : 'dark'; } catch { return 'dark'; }
 }
 
+function readLook(): Look {
+  try { return localStorage.getItem('filelens-look') === 'normal' ? 'normal' : '3d'; } catch { return '3d'; }
+}
+/** Plates that are mostly reading or wide tables start with the panel wide in 3D. */
+const WIDE_FIRST = new Set(['deeplens', 'all-tools', 'app-report', 'apk', 'manual']);
+
 type Helpers = Record<string, boolean | null>;
 
 export function Workbench({ children }: { children: ReactNode }) {
@@ -128,10 +139,22 @@ export function Workbench({ children }: { children: ReactNode }) {
   const [nbEl, setNbEl] = useState<HTMLElement | null>(null);
   const plateRef = useRef<HTMLElement | null>(null);
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
+  const [chosenLook, setChosenLook] = useState<Look>(readLook);
+  const [no3d, setNo3d] = useState<string | null>(null);  // why 3D can't run here; the Normal look is used then
+  const look: Look = no3d ? 'normal' : chosenLook;
+  const setLook = useCallback((l: Look) => { setNo3d(null); setChosenLook(l); try { localStorage.setItem('filelens-look', l); } catch { /* this session only */ } }, []);
+  const [all, setAll] = useState(false);
+  const [wideFor, setWideFor] = useState<Record<string, boolean>>({});
+  const [leftTab, setLeftTab] = useState<'study' | 'ledger'>('study');
+  const [width, setWidth] = useState(() => window.innerWidth);
+  useEffect(() => { const f = () => setWidth(window.innerWidth); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
+  const room = useMemo(() => roomFor(width), [width]);
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.look = look;
+    document.documentElement.dataset.theme = look === '3d' ? 'dark' : theme;
     try { localStorage.setItem('filelens-theme', theme); } catch { /* per-viewer convenience only */ }
-  }, [theme]);
+  }, [theme, look]);
 
   const register = useCallback((p: PlateInfo) => setPlates((prev) => [...prev.filter((x) => x.id !== p.id), p].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) || a.order - b.order)), []);
   const unregister = useCallback((id: string) => { setPlates((prev) => prev.filter((x) => x.id !== id)); setTabsState((prev) => { const n = { ...prev }; delete n[id]; return n; }); }, []);
@@ -140,7 +163,7 @@ export function Workbench({ children }: { children: ReactNode }) {
   const tabsRef = useRef(tabs);
   useEffect(() => { tabsRef.current = tabs; }, [tabs]);
   const show = useCallback((id: string, tab?: string) => {
-    setActive(id);
+    setActive(id); setAll(false);
     if (tab) tabsRef.current[id]?.select(tab);
     plateRef.current?.scrollTo?.({ top: 0 });
   }, []);
@@ -152,13 +175,15 @@ export function Workbench({ children }: { children: ReactNode }) {
 
   const ctx: Ctx = useMemo(() => ({
     plates, tabs, active, show, register, unregister, setTabs, caseInfo, setCase, ledger: { evidence: evEl, notebook: nbEl },
-    activity, log, setCommands,
+    activity, log, setCommands, look, setLook, readMode, all, setAll,
     commands: [...Object.values(commandsByOwner).flat(),
-      { id: 'theme', label: 'theme', hint: 'Switch Darkroom / Daylight', run: () => setTheme((t) => (t === 'dark' ? 'light' : 'dark')) },
+      { id: 'look-3d', label: '3d', hint: 'The 3D look', run: () => setLook('3d') },
+      { id: 'look-normal', label: 'normal', hint: 'The Normal look', run: () => setLook('normal') },
+      { id: 'theme', label: 'theme', hint: 'Switch Darkroom / Daylight', run: () => { setTheme((t) => (t === 'dark' ? 'light' : 'dark')); setLook('normal'); } },
       { id: 'static', label: 'static', hint: 'Static mode: reads bytes only', run: () => goModeRef.current('static') },
       { id: 'live', label: 'live', hint: 'Live mode: phone, sandbox (always asks first)', run: () => goModeRef.current('live') },
       { id: 'build', label: 'build', hint: 'Build mode: brief, builder and check', run: () => goModeRef.current('build') }],
-  }), [plates, tabs, active, show, register, unregister, setTabs, caseInfo, evEl, nbEl, activity, log, commandsByOwner, setCommands]);
+  }), [plates, tabs, active, show, register, unregister, setTabs, caseInfo, evEl, nbEl, activity, log, commandsByOwner, setCommands, look, setLook, readMode, all]);
 
   const goModeRef = useRef<(m: Mode) => void>(() => {});
   const current = plates.find((p) => p.id === active);
@@ -176,10 +201,15 @@ export function Workbench({ children }: { children: ReactNode }) {
     else show(pick.id);
   };
   useEffect(() => { goModeRef.current = goMode; });
+  const wide = wideFor[active] ?? WIDE_FIRST.has(active);
+  const onFail = useCallback((why: string) => { setNo3d(why); log(`3D is off: ${why}`); }, [log]);
+  const in3d = look === '3d';
 
   return (
     <WorkbenchContext.Provider value={ctx}>
-      <div className="wb">
+      <div className="wb" data-wide={in3d ? wide : undefined} data-all={in3d ? all : undefined} data-left={in3d ? leftTab : undefined}
+        style={in3d ? { '--ws-left': `${room.left}px`, '--ws-right': `${room.right}px`, '--ws-gap': `${room.gap}px` } as React.CSSProperties : undefined}>
+        {in3d && <Workshop room={room} width={width} wide={wide} all={all} setAll={setAll} showLedger={leftTab === 'ledger'} onFail={onFail} />}
         <header className="wb-case">
           <div className="wb-brand">
             <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor"><circle cx="13" cy="13" r="10" /><circle cx="13" cy="13" r="4" stroke="var(--amber)" /><path d="M13 1v5M13 20v5M1 13h5M20 13h5" /></svg>
@@ -209,12 +239,17 @@ export function Workbench({ children }: { children: ReactNode }) {
               </button>
             )}
             {window.electron && <button onClick={() => { setAiSeen(true); setAiOpen(true); }} title={tr("Which AI tears targets down and which puts them back together (your Claude, Codex, Grok, Gemini or OpenCode subscription, or the extra slot), and ask the AI about this target.")}>{tr("✦ AI")}{aiWork ? ` · working ${Math.floor(Math.max(0, aiTick - aiWork.started) / 60000)}:${String(Math.floor(Math.max(0, aiTick - aiWork.started) / 1000) % 60).padStart(2, '0')} · ${aiWork.tools} tools` : ''}</button>}
-            <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title={tr("Darkroom / Daylight")}>◐ {theme === 'dark' ? tr("Daylight") : tr("Darkroom")}</button>
+            {!in3d && <button onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title={tr("Darkroom / Daylight")}>◐ {theme === 'dark' ? tr("Daylight") : tr("Darkroom")}</button>}
+            <div className="wb-look" role="group" aria-label={tr("Look")}>
+              {(['normal', '3d'] as Look[]).map((l) => <button key={l} type="button" aria-pressed={look === l} className={look === l ? 'on' : ''} onClick={() => setLook(l)}
+                title={tr(l === '3d' ? 'The 3D look' : 'The Normal look')}>{l === '3d' ? '3D' : tr("Normal")}</button>)}
+            </div>
           </div>
         </header>
+        {no3d && <p className="wb-no3d" role="status">{tr("3D can't run on this computer right now, so this is the Normal look.")} <small>{no3d}</small> <button type="button" onClick={() => setNo3d(null)}>{tr("Try again")}</button> <button type="button" onClick={() => setLook('normal')}>{tr("Close")}</button></p>}
         {aiSeen && <AiPanel open={aiOpen} target={caseInfo?.path} onClose={() => setAiOpen(false)} onBusy={setAiWork} />}
 
-        <nav className="wb-rail" aria-label={tr("Plates")}>
+        {!in3d && <nav className="wb-rail" aria-label={tr("Plates")}>
           {GROUP_ORDER.map((g) => {
             const list = plates.filter((p) => p.group === g);
             if (!list.length) return null;
@@ -236,11 +271,18 @@ export function Workbench({ children }: { children: ReactNode }) {
               </div>
             );
           })}
-        </nav>
+        </nav>}
+        {in3d && <>
+          <div className="ws-lefttabs" role="group">
+            <button type="button" className={leftTab === 'study' ? 'on' : ''} onClick={() => setLeftTab('study')}>{tr("Study")}</button>
+            {(['evidence', 'notebook', 'activity'] as const).map((t) => <button key={t} type="button" className={leftTab === 'ledger' && lt === t ? 'on' : ''} onClick={() => { setLeftTab('ledger'); setLt(t); }}>{tr(t)}</button>)}
+          </div>
+          <button type="button" className="ws-widen" aria-pressed={wide} onClick={() => setWideFor((w) => ({ ...w, [active]: !wide }))} title={wide ? tr("Narrow panel, see the hologram") : tr("Wide panel")} aria-label={wide ? tr("Narrow panel, see the hologram") : tr("Wide panel")}>{wide ? '›' : '‹'}</button>
+        </>}
 
-        <main className="wb-plate" ref={plateRef}>{children}</main>
+        <main key="plate" className="wb-plate" ref={plateRef}>{children}</main>
 
-        <aside className="wb-ledger">
+        <aside key="ledger" className="wb-ledger">
           <div className="wb-ltabs">
             {(['evidence', 'notebook', 'activity'] as const).map((t) => <button key={t} className={lt === t ? 'on' : ''} onClick={() => setLt(t)}>{tr(t)}</button>)}
           </div>
@@ -255,7 +297,7 @@ export function Workbench({ children }: { children: ReactNode }) {
           </div>
         </aside>
 
-        <CommandLine />
+        <CommandLine key="cmd" />
       </div>
     </WorkbenchContext.Provider>
   );
@@ -311,6 +353,7 @@ function CommandLine() {
 
   return (
     <footer className="wb-cmd">
+      {wb.look === '3d' && <button type="button" className={`ws-all ${wb.all ? 'on' : ''}`} aria-pressed={wb.all} onClick={() => wb.setAll(!wb.all)}><i /><span>{tr("Show all")}</span></button>}
       <span className="p">{tr("filelens ›")}</span>
       <input ref={input} value={text} placeholder={tr("type a command or press /  —  e.g. open · website example.com · go code view · theme")}
         onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}

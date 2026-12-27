@@ -36,7 +36,7 @@ import { ViewInPlainSight } from './ViewInPlainSight';
 import { ExplainThis } from './ExplainThis';
 import { EXPLAINED } from '../../core/plainSightTypes';
 import { FirmwareInspection } from './FirmwareInspection';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Card } from '../../components/Card';
 import { notebookToMarkdown, type Notebook, addFinding, addIdea, addQuestionFull, editQuestion, loadNotebook, logged, removeFinding, saveNotebook, setBrief, updateIdea, updatePlan, writeHandoff } from '../../core/notebook';
 import { openBrowserFile, openBrowserFolder, openPath, openUrl, type OpenedTarget } from './targetLoaders';
@@ -58,12 +58,14 @@ import { LnkInspection, OfficeInspection } from './OfficeInspection';
 import type { Evidence } from '../../core/evidence';
 import { GODOT_FACT } from '../../core/triage';
 import { LedgerPortal, Plate, useWorkbench } from '../../app/Workbench';
+import { useHolo, useStudy } from '../../workshop/holo';
+import { groupEntries, type HoloData } from '../../workshop/model';
 import { ToolsPanel } from './ToolsPanel';
 import { AppReportPanel } from './AppReportPanel';
 
 type Props = {
   /** Opens the full APK inspector for an APK: a desktop path, or a browser File. */
-  onOpenApk: (target: { path?: string; file?: File }) => void;
+  onOpenApk: (target: { path?: string; file?: File; stamp?: string }) => void;
 };
 
 const btn = 'rounded border border-slate-600 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-slate-800 disabled:opacity-40';
@@ -191,7 +193,17 @@ function TargetView({ target, onOpenApk, onOpenPath }: { target: OpenedTarget; o
     return notebookToMarkdown(notebook, ref, summary, evidence, new Date(), lang);
   }
   const inspector = inspectorTitle(triage.kind, ref.kind);
+  // The 3D look draws the file itself: its parts in Overview, every slice of it in its own inspector.
+  const study = useStudy(ref.kind === 'file' ? { key: `${ref.sha256}:${ref.path ?? ''}:${target.stamp ?? ''}`, path: ref.path, stamp: target.stamp, file: target.file, dol: triage.kind === 'gc-dol' } : null, wb?.look === '3d' && wb.readMode === 'deep');
+  const layout = useMemo<HoloData | null>(() => {
+    const parts = study?.parts ?? (target.entries?.length ? groupEntries(target.entries.map((name) => ({ name, size: 1 })), 'items') : []);
+    return parts.length ? { kind: 'parts', parts } : null;
+  }, [study, target.entries]);
+  const engine = ['unity-game', 'unreal-game', 'unreal-package'].includes(triage.kind);
+  useHolo('case-overview', layout, undefined, study);
+  useHolo('case-inspect', ref.kind === 'website' ? null : study?.xray ?? layout, undefined, study);
   const godot = ['godot-pck', 'godot-game'].includes(triage.kind) || triage.facts.some((f) => f.label === GODOT_FACT.label);
+  useHolo(godot ? 'case-godot' : triage.kind === 'unity-game' ? 'case-unity' : 'case-unreal', godot || engine ? study?.xray ?? layout : null, undefined, study);
   useEffect(() => { wb?.setCase({ name: ref.name, kind: triage.label, sha256: ref.sha256, evidence: evidence.length, path: ref.path }); }, [ref.name, triage.label, ref.sha256, evidence.length, ref.path]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { wb?.log(`Opened ${ref.name} (${tr(triage.label)})`); wb?.show(inspector ? 'case-inspect' : godot ? 'case-godot' : triage.kind === 'unity-game' ? 'case-unity' : ['unreal-game', 'unreal-package'].includes(triage.kind) ? 'case-unreal' : 'case-overview'); return () => wb?.setCase(null); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -208,7 +220,7 @@ function TargetView({ target, onOpenApk, onOpenPath }: { target: OpenedTarget; o
           </div>
           <div className="flex gap-2">
             {triage.inspector === 'apk' && (
-              <button className={primary} onClick={() => onOpenApk({ path: ref.path, file: target.file })}>{tr("Open full APK inspection")}</button>
+              <button className={primary} onClick={() => onOpenApk({ path: ref.path, file: target.file, stamp: target.stamp })}>{tr("Open full APK inspection")}</button>
             )}
             <button className={btn} onClick={() => download(`${ref.name.replace(/[^a-z0-9._-]+/gi, '-')}-report.md`, exportNotebook())}>{tr("Export report")}</button>
           </div>

@@ -13,7 +13,9 @@
 // See the LICENSE file.
 // ============================================================
 import { tr } from '../../locales/ui';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useHolo } from '../../workshop/holo';
+import type { HoloData } from '../../workshop/model';
 import { Card } from '../../components/Card';
 import type { Evidence, TargetRef } from '../../core/evidence';
 import { makeEvidence } from '../../core/evidence';
@@ -29,6 +31,8 @@ export function ComparePanel({ target, onAddEvidence }: { target: TargetRef; onA
   const [app, setApp] = useState<{ running: boolean; error?: string; r?: ReturnType<typeof compareGraphs> }>({ running: false });
   const [fn, setFn] = useState<{ running: boolean; error?: string; r?: ReturnType<typeof compareFunctionSets> }>({ running: false });
   const [state, setState] = useState<{ running: boolean; other?: string; error?: string; c?: Comparison; asNewer: boolean }>({ running: false, asNewer: false });
+  const done = state.c;
+  useHolo('compare', useMemo<HoloData | null>(() => (done?.diffs.length ? { kind: 'compare', older: done.a.name, newer: done.b.name, parts: done.diffs.map((d) => ({ id: d.facet, name: d.facet, added: d.added.length, removed: d.removed.length, same: d.unchanged })) } : null), [done]));
   if (!api || !target.path || target.kind === 'website') return null;
   const run = async (folder: boolean) => {
     const other = folder ? await api.targetPickFolder() : await api.targetPickFile();

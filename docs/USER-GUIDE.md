@@ -60,7 +60,7 @@ The `npm` commands need [Node.js](https://nodejs.org) installed. Each program's 
 
 ### Step 2: Choose your AI in File Lens
 
-1. Open File Lens and click **✦ AI** at the top right (next to **DEEP** and **DAYLIGHT**).
+1. Open File Lens and click **✦ AI** at the top right (next to **Deep** and the **Normal | 3D** switch).
 2. Look at **Your AI programs**. Each AI is listed as *installed / not installed* and *signed in / not signed in*. If you just installed or signed in to one, click **Look again**.
 3. **Tear down / inspect with**: pick the AI that takes things apart and studies them.
 4. **Put it back together with**: pick the AI that builds the copy. It can be the same AI or a different one.

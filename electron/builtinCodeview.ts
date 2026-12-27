@@ -38,6 +38,7 @@ export class BuiltinSession {
   allStrings: CodeString[] = [];
   private img: Image;
   private a?: Analysis;
+  private closed = false;
   private fnIndex: CodeFunction[] = [];
   private byAddr = new Map<number, CodeFunction>();
   private names = new Map<number, string>();
@@ -52,7 +53,7 @@ export class BuiltinSession {
 
   async analyse(onStage: (stage: string) => void): Promise<CodeOverview> {
     const t0 = Date.now();
-    this.a = await analyze(this.img, { onStage });
+    this.a = await analyze(this.img, { onStage, stopped: () => this.closed });
     onStage('reading results');
     this.fnIndex = [...this.a.functions.values()].map((f) => this.fnOf(f)).sort((x, y) => x.addr - y.addr);
     this.byAddr = new Map(this.fnIndex.map((f) => [f.addr, f]));
@@ -212,5 +213,5 @@ export class BuiltinSession {
     return { fn: cf, blocks, edges, engine: 'built-in' };
   }
 
-  close() { this.a = undefined; }
+  close() { this.closed = true; this.a = undefined; }
 }

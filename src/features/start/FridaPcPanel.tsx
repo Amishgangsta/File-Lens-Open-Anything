@@ -22,7 +22,7 @@ import { gotoCode } from './debugLinks';
 
 const btn = 'rounded border border-slate-600 px-2 py-1 text-xs text-slate-100 hover:border-amber-400 disabled:opacity-40';
 const input = 'mt-1 w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 font-mono';
-const KIND_COLOUR: Record<string, string> = { network: 'text-sky-300', command: 'text-rose-300', 'file-change': 'text-amber-300', code: 'text-violet-300', 'anti-debug': 'text-red-300', hook: 'text-emerald-300' };
+const KIND_COLOUR: Record<string, string> = { network: 'text-sky-300', command: 'text-rose-300', 'file-change': 'text-amber-300', code: 'text-sky-300', 'anti-debug': 'text-red-300', hook: 'text-emerald-300' };
 
 /** Frida on this computer: start the program under Frida, watch what it does, hook functions (and change what they return). */
 export function FridaPcPanel({ target, onAddEvidence }: { target: TargetRef; onAddEvidence: (e: Evidence[]) => void }) {

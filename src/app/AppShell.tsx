@@ -13,7 +13,9 @@
 // See the LICENSE file.
 // ============================================================
 import { currentLanguage, tr } from '../locales/ui';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useHolo, useStudy } from '../workshop/holo';
+import type { HoloData } from '../workshop/model';
 import { ApkLensPage } from '../features/apk-lens/ApkLensPage';
 import { StartPage } from '../features/start/StartPage';
 import { GamesPlate } from '../features/games/GamesPlate';
@@ -33,7 +35,7 @@ import { Plate, Workbench, useWorkbench, GROUP_TITLE, type PlateGroup } from './
 
 const guides = { en: '', 'de': deGuide, 'es': esGuide, 'pt-BR': pbGuide, 'fr': frGuide, 'it': itGuide, 'pl': plGuide, 'zh-CN': zhGuide, 'ja': jaGuide, 'ru': ruGuide };
 
-type Apk = { path?: string; file?: File; key: number };
+type Apk = { path?: string; file?: File; stamp?: string; key: number };
 
 export function AppShell() {
   const language = currentLanguage();
@@ -68,13 +70,18 @@ export function AppShell() {
 function Cases() {
   const wb = useWorkbench();
   const [apk, setApk] = useState<Apk | null>(null);
+  // 3D draws the very copy the report was made from, whatever happens to the file on disk meanwhile.
+  const [inside, setInside] = useState<{ id: string; file: File } | null>(null); const open = useRef(0); const copies = useRef(0);
+  const study = useStudy(inside ? { key: `apk:${inside.id}`, file: inside.file } : null, wb?.look === '3d' && wb.readMode === 'deep');
+  useHolo('apk', useMemo<HoloData | null>(() => (study ? { kind: 'parts', parts: study.parts } : null), [study]), undefined, study);
   useEffect(() => { if (apk) wb?.show('apk'); }, [apk?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      <StartPage onOpenApk={(t) => { setApk({ ...t, key: Date.now() }); wb?.log(`Opened the APK inspection${t.path ? ` for ${t.path}` : ''}`); }} />
+      <StartPage onOpenApk={(t) => { const key = Date.now(); open.current = key; setInside(null); setApk({ ...t, key }); wb?.log(`Opened the APK inspection${t.path ? ` for ${t.path}` : ''}`); }} />
       {apk && (
         <Plate id="apk" title={tr("Android app")} group="case" order={4} intro={tr("The full APK inspection: manifest, permissions, components, resources, files, DEX and Smali, native libraries, certificates, network trust, security, size and the Build Brief.")}>
-          <ApkLensPage key={apk.key} initial={{ path: apk.path, file: apk.file }} />
+          <ApkLensPage key={apk.key} initial={{ path: apk.path, file: apk.file, stamp: apk.stamp }}
+            onFile={(file) => { if (open.current === apk.key) setInside(file && { id: `${apk.key}.${++copies.current}`, file }); }} />
         </Plate>
       )}
     </>
@@ -84,6 +91,10 @@ function Cases() {
 /** The Deep Lens tab: Deep Lens's own page, served by the desktop app on this computer only. */
 function DeepLensPlate() {
   const [link, setLink] = useState<string | null>(null);
+  const look = useWorkbench()?.look; const frame = useRef<HTMLIFrameElement | null>(null);
+  const tellLook = () => { if (link) frame.current?.contentWindow?.postMessage({ filelensLook: look }, new URL(link).origin); };
+  const loaded = useRef(false);
+  useEffect(() => { if (loaded.current) tellLook(); }); // the page itself is told as soon as it has loaded
   const [error, setError] = useState<string | null>(window.electron ? null : 'Deep Lens needs the File Lens desktop app (it reads drives and runs local tools).');
   useEffect(() => {
     const api = window.electron;
@@ -94,7 +105,7 @@ function DeepLensPlate() {
   }, []);
   if (error) return <Card className="p-6 text-sm text-red-300">{error}</Card>;
   if (!link) return <p className="text-xs text-slate-500">{tr("Starting Deep Lens…")}</p>;
-  return <iframe title="Deep Lens" src={link} className="h-[calc(100vh-180px)] min-h-[600px] w-full rounded border border-slate-700 bg-white" />;
+  return <iframe ref={frame} onLoad={() => { loaded.current = true; tellLook(); }} title="Deep Lens" src={link} className="h-[calc(100vh-180px)] min-h-[600px] w-full rounded border border-slate-700 bg-white" />;
 }
 
 type Row = { name: string; state: string; ok: boolean | null; note?: string; engine?: 'rust' | 'godot' | 'unity' | 'unreal' };
@@ -115,6 +126,7 @@ function ToolsPlate() {
     setBusy((b) => ({ ...b, [id]: r.ok ? (r.result.opened ? `Opened ${r.result.opened}` : '') : r.error }));
   };
   const [rows, setRows] = useState<Row[]>(() => (window.electron ? [] : [{ name: 'Desktop app', state: 'not running', ok: false, note: 'This is the browser version: helpers, websites, phones and builds need the File Lens desktop app.' }]));
+  useHolo('tools', useMemo<HoloData | null>(() => (rows.length ? { kind: 'items', items: rows.map((r) => ({ id: r.name, label: r.name.replace(/ \(.*/, ''), ok: r.ok })) } : null), [rows]));
   useEffect(() => {
     const api = window.electron;
     if (!api) return;

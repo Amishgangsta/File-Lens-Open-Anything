@@ -44,7 +44,7 @@ const NO_RETURN = new Set(['exit', '_exit', '_Exit', 'abort', 'quick_exit', '__s
   'std::terminate', '_ZSt9terminatev', '_ZSt17__throw_bad_allocv', '_ZSt20__throw_length_errorPKc', '_ZSt24__throw_out_of_range_fmtPKcz', '_ZSt19__throw_logic_errorPKc', '_ZSt20__throw_out_of_rangePKc',
   'ExitProcess', 'ExitThread', 'FatalExit', 'FatalAppExitA', 'FatalAppExitW', 'RaiseFailFastException', '_invalid_parameter_noinfo_noreturn', '__report_rangecheckfailure', '__fastfail', '_CxxThrowException', 'RtlExitUserProcess', 'RtlExitUserThread', 'NtTerminateProcess']);
 
-export async function analyze(img: Image, opts: { maxInstructions?: number; onStage?: (s: string) => void } = {}): Promise<Analysis> {
+export async function analyze(img: Image, opts: { maxInstructions?: number; onStage?: (s: string) => void; stopped?: () => boolean } = {}): Promise<Analysis> {
   const t0 = Date.now(); await engineReady(img.arch);
   const maxInsns = opts.maxInstructions ?? 8_000_000; const notes: string[] = [];
   const baseMode: DecodeMode = { arch: img.arch, bits: img.bits, bigEndian: img.bigEndian };
@@ -102,7 +102,10 @@ export async function analyze(img: Image, opts: { maxInstructions?: number; onSt
   let total = 0; let lastReport = 0;
   const owner = new Map<number, number>(); // instruction address → function that claimed it first
   opts.onStage?.('finding functions');
+  let breath = Date.now();
   while (queue.length && total < maxInsns) {
+    // The desktop app does this work beside its window: stop for a moment many times a second so clicks and typing get through.
+    if (Date.now() - breath > 12) { await new Promise((r) => setTimeout(r, 0)); breath = Date.now(); if (opts.stopped?.()) throw new Error('Another file was opened.'); }
     const start = queue.shift()!; if (functions.has(start)) continue;
     const thumb = img.arch === 'arm' && !!img.thumb?.has(start);
     const mode: DecodeMode = thumb ? { ...baseMode, thumb: true } : baseMode;

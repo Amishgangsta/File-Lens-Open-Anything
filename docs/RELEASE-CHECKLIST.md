@@ -46,6 +46,7 @@ Copy this list into the release record. Record the version, commit, tag, date, r
 
 - [ ] Build from the exact release commit using fresh output directories. Verify the remote tag resolves to the tested commit. Rebuild and repeat affected checks if the source changes.
 - [ ] **Linux** — Launch both the AppImage and Debian app in isolation. Check the window, bundled agent version, a sample input and screenshot capture. Record the window manager. Distinguish extraction from FUSE mounting and package installation.
+- [ ] **AppImage updates** — Run `python3 scripts/linux_release.py verify`. Upload the `.AppImage.zsync` file beside the AppImage without renaming either one, because the update address contains the name.
 - [ ] **Windows** — Inspect the installer payload and architecture. Check signing status. Record native installation, launch, sample opening and uninstall results or mark them untested.
 - [ ] **macOS** — Confirm the workflow checked out the intended ref. Test archive integrity, app version, executable permissions, architecture and bundled agent. Record signing, notarization and native GUI results for Apple silicon and Intel separately.
 - [ ] Compare packaged app and agent files to their matching build outputs. Verify filenames, versions and architecture labels. Record what was actually tested on each platform.

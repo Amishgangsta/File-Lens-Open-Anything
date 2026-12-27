@@ -27,7 +27,10 @@ This manual grows with File Lens: every new or changed feature is written up her
 - **Top bar** — the open study's name, kind, fingerprint (SHA-256) and number of evidence items. On the right:
   - **STATIC / LIVE / BUILD** — jump to the plates for reading files, for running things, and for building copies.
   - **◉ Deep / ◌ Clean room** — how closely File Lens may look (see section 2).
-  - **◐ Daylight / Darkroom** — light or dark colours.
+  - **Normal | 3D** — the look. File Lens opens in 3D: the study stands on the table as a hologram, the plates are on the
+    ring at the bottom. Normal is the flat look. Switching keeps the open study, your notes and your place.
+    If 3D cannot run on a computer, File Lens opens in Normal and says so.
+  - **◐ Daylight / Darkroom** — light or dark colours, in the Normal look.
 - **Left rail (plates)** — each plate is one part of the study: Overview, the target's own inspector, Code view, and the plates that are always there (Open a study, Android phone, Compare versions, Tools & helpers, Feature index, Manual).
 - **Right panel** — **Evidence** (every observation, with an id and where it was found), **Notebook** (your findings and questions) and **Activity** (what File Lens did).
 - **Command line** (bottom) — type a command or press `/`. Examples:
@@ -36,6 +39,14 @@ This manual grows with File Lens: every new or changed feature is written up her
   - `website example.com` — inspect a website
   - `go code view`, `go x-ray` — jump to a plate
   - `theme`, `static`, `live`, `build`, `close`
+
+### The 3D look
+
+- Drag to turn the hologram, scroll to move closer. Click a part to look inside it; **Show all** lists every plate.
+- **Together / Apart** opens the file into its real parts. Sizes and colours come from the file itself.
+- Commands: `3d`, `normal`, `take apart`, `put together`, `spin`, `reset view`, `show all`.
+- In Clean room the hologram shows nothing from inside the file.
+- When another program is using the graphics chip, the room moves less so that typing stays quick.
 
 ## 2. Deep and Clean room
 

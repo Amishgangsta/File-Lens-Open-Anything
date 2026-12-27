@@ -15,7 +15,7 @@
 /**
  * Two pictures (screenshots) compared pixel by pixel: exactly how many pixels changed, by how much in each colour,
  * where (boxes around the changed areas), whether the lower part of the page only moved up or down, and a
- * difference picture (unchanged parts faded, changes in red, area only one picture has in magenta).
+ * difference picture (unchanged parts faded, changes in red, area only one picture has in blue).
  */
 import type { Picture } from './png';
 
@@ -48,7 +48,7 @@ export function comparePictures(A: Picture, B: Picture, o: { tolerance?: number;
     } else { const g = (A.rgba[a] * 0.3 + A.rgba[a + 1] * 0.59 + A.rgba[a + 2] * 0.11) | 0; const v = 200 + ((g * 55) / 255 | 0); diff[q] = v; diff[q + 1] = v; diff[q + 2] = v; diff[q + 3] = 255; }
   }
   let extra = 0;
-  for (let y = 0; y < OH; y++) for (let x = 0; x < OW; x++) if (x >= W || y >= Hh) { const q = (y * OW + x) * 4; diff[q] = 255; diff[q + 1] = 0; diff[q + 2] = 255; diff[q + 3] = 255; extra++; grid[((y / BS) | 0) * gw + ((x / BS) | 0)]++; }
+  for (let y = 0; y < OH; y++) for (let x = 0; x < OW; x++) if (x >= W || y >= Hh) { const q = (y * OW + x) * 4; diff[q] = 0; diff[q + 1] = 150; diff[q + 2] = 255; diff[q + 3] = 255; extra++; grid[((y / BS) | 0) * gw + ((x / BS) | 0)]++; }
   // changed areas: neighbouring 8×8 blocks with changes, joined
   const seen = new Uint8Array(gw * gh), regions: Box[] = [];
   for (let i = 0; i < grid.length; i++) {

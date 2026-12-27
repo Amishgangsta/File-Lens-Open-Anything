@@ -55,7 +55,7 @@ import { harnessOf, harnessStatus, type AiChoice, type HarnessId } from '../agen
 import { aiAsk, askHistory } from '../agent/ai/ask';
 import { aiJoint, jointHistory } from '../agent/ai/joint';
 import { startBuild, type BuildRequest, type RunningBuild } from './builder.js';
-import { inspectPath, inspectUrl, normaliseUrl } from './targets.js';
+import { inspectPath, inspectUrl, normaliseUrl, readOpened, readOpenedFile } from './targets.js';
 import { captureWebsite, siteHistory } from './website.js';
 import { FirefoxConnectError, captureWebsiteFirefox, FIREFOX_PORT, closeFirefox, firefoxAddress, firefoxAttached, firefoxOpen, firefoxPath, openFirefox, setupFirefox, useMyFirefox } from './firefoxCapture.js';
 import { launcherState, setUpLauncher } from './firefoxLauncher.js';
@@ -167,7 +167,7 @@ function createWindow() {
     minWidth: 960,
     minHeight: 640,
     title: 'File Lens: Open Anything',
-    backgroundColor: '#0b1728',
+    backgroundColor: '#04090c',
     webPreferences: {
       preload: join(__dirname, 'preload.mjs'),
       contextIsolation: true,
@@ -702,21 +702,15 @@ ipcMain.handle('target:inspectUrl', async (_e, url: string) => {
 });
 
 // Part of a file (model headers etc.). Length is capped at 256 MB.
-ipcMain.handle('target:readRange', (_e, path: string, start: number, length: number) => {
+ipcMain.handle('target:readRange', (_e, path: string, start: number, length: number, stamp?: string) => {
   if (typeof path !== 'string' || !isAbsolute(path) || !Number.isSafeInteger(start) || !Number.isSafeInteger(length) || start < 0 || length <= 0) return null;
-  const fd = openSync(path, 'r');
-  try {
-    const size = fstatSync(fd).size;
-    const n = Math.max(0, Math.min(length, 256 * 1024 * 1024, size - start));
-    const buf = Buffer.alloc(n);
-    readSync(fd, buf, 0, n, start);
-    return { size, bytes: new Uint8Array(buf.buffer, buf.byteOffset, n) };
-  } finally { closeSync(fd); }
+  return readOpened(path, start, length, typeof stamp === 'string' ? stamp : undefined);
 });
 
-ipcMain.handle('target:readFile', (_e, path: string) => {
+ipcMain.handle('target:readFile', (_e, path: string, stamp?: string) => {
   if (typeof path !== 'string' || !isAbsolute(path)) return null;
-  const buf = rawReadFileSync(path);
+  const buf = readOpenedFile(path, typeof stamp === 'string' ? stamp : undefined);
+  if (!buf) return null;
   return { name: basename(path), size: buf.byteLength, buffer: buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), path };
 });
 

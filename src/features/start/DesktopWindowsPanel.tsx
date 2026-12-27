@@ -14,6 +14,7 @@
 // ============================================================
 import { tr } from '../../locales/ui';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Card } from '../../components/Card';
 import { makeEvidence, type Evidence, type TargetRef } from '../../core/evidence';
 import type { compareWalkthroughs, listWalkthroughs, UiChange, UiTree, Walkthrough } from '../../../agent/desktopUi';
@@ -147,7 +148,7 @@ export function DesktopWindowsPanel({ target, onAddEvidence }: { target: TargetR
           <div className="mt-2"><TreeView tree={live.tree} /></div>
         </div>}
       </div>
-      {big && <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80" onClick={() => setBig(null)}><img src={big.data} alt={big.title} className="max-h-[90vh] max-w-[90vw] rounded border border-slate-600" /></div>}
+      {big && createPortal(<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80" onClick={() => setBig(null)}><img src={big.data} alt={big.title} className="max-h-[90vh] max-w-[90vw] rounded border border-slate-600" /></div>, document.body)}
     </Card>
   );
 }

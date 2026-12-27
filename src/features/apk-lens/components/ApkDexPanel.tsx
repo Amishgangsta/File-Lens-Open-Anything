@@ -41,7 +41,7 @@ function MethodRow({ m }: { m: DexClass['directMethods'][0] }) {
   return (
     <li className="font-mono text-xs">
       <div className="flex flex-wrap items-baseline gap-x-2">
-        {m.accessFlagsLabel && <span className="text-purple-400">{m.accessFlagsLabel}</span>}
+        {m.accessFlagsLabel && <span className="text-sky-400">{m.accessFlagsLabel}</span>}
         <span className="text-cyan-300">{m.returnType}</span>
         <span className="text-slate-100">{m.signature}</span>
         {hasCode ? (
@@ -119,7 +119,7 @@ function ClassRow({ cls, filter, jadxOutputDir }: ClassRowProps) {
           <span className="select-none text-slate-500">{open ? '▾' : '▸'}</span>
           <span className="flex-1 break-all font-mono text-xs text-slate-100">{cls.name}</span>
           {cls.accessFlagsLabel && (
-            <span className="shrink-0 rounded bg-slate-700/60 px-1.5 py-0.5 text-[10px] text-purple-300">
+            <span className="shrink-0 rounded bg-slate-700/60 px-1.5 py-0.5 text-[10px] text-sky-300">
               {cls.accessFlagsLabel}
             </span>
           )}

@@ -23,7 +23,7 @@ type Props = {
 
 const KIND_COLOR: Record<ResourceValueKind, string> = {
   string: 'text-emerald-300',
-  boolean: 'text-purple-300',
+  boolean: 'text-sky-300',
   integer: 'text-blue-300',
   color: 'text-pink-300',
   reference: 'text-amber-300',

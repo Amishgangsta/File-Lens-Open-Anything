@@ -454,7 +454,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: 'filelens_compare_screenshots', cli: 'screenshot-compare', title: 'Compare two screenshots pixel by pixel',
-    description: 'Compares two PNG pictures pixel by pixel (File Lens\'s own PNG reader: every colour type and bit depth, interlaced too): sizes, exactly how many pixels differ (optionally ignoring small colour differences), mean and largest change per channel, a box around all changes and boxes around each changed area, whether the lower part only moved up or down, and a saved difference picture (unchanged faded, changes red, area only one has magenta).',
+    description: 'Compares two PNG pictures pixel by pixel (File Lens\'s own PNG reader: every colour type and bit depth, interlaced too): sizes, exactly how many pixels differ (optionally ignoring small colour differences), mean and largest change per channel, a box around all changes and boxes around each changed area, whether the lower part only moved up or down, and a saved difference picture (unchanged faded, changes red, area only one has blue).',
     inputSchema: { type: 'object', properties: { a: str('Full path of the first PNG.'), b: str('Full path of the second PNG.'), tolerance: num('Colour difference (0–255) to ignore per channel (default 0).'), out: str('Folder for the difference picture.') }, required: ['a', 'b'] },
     run: (a) => E.screenshotsCompare(req(a, 'a'), req(a, 'b'), { tolerance: a.tolerance === undefined ? undefined : Number(a.tolerance), out: a.out as string | undefined }),
   },

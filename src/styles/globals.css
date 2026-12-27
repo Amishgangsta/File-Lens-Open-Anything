@@ -1,3 +1,19 @@
+/*
+============================================================
+ORIGINAL SOFTWARE
+
+Creator: Randy Vickers
+Software Architect: Randy Vickers
+Copyright (c) 2026 Randy Vickers
+
+License: MIT
+File Lens is distributed under the MIT License, permitting use,
+modification, redistribution, and commercial application, subject to
+preservation of the original copyright and license notices; attribution
+to File Lens by Randy Vickers is encouraged.
+See the LICENSE file.
+============================================================
+*/
 @import '@fontsource/ibm-plex-sans-condensed/400.css';
 @import '@fontsource/ibm-plex-sans-condensed/500.css';
 @import '@fontsource/ibm-plex-sans-condensed/600.css';
@@ -7,6 +23,10 @@
 @import '@fontsource/ibm-plex-mono/600.css';
 @import '@fontsource/instrument-serif/400.css';
 @import '@fontsource/instrument-serif/400-italic.css';
+@import '@fontsource/saira-semi-condensed/200.css';
+@import '@fontsource/saira-semi-condensed/300.css';
+@import '@fontsource/saira-semi-condensed/400.css';
+@import '@fontsource/saira-semi-condensed/600.css';
 @import './workbench.css';
 
 @tailwind base;
@@ -70,6 +90,17 @@
   --steel-800: 46 60 75;
   --steel-900: 27 35 44;
   --steel-950: 18 24 30;
+  --warn-50: var(--signal-50);
+  --warn-100: var(--signal-100);
+  --warn-200: var(--signal-200);
+  --warn-300: var(--signal-300);
+  --warn-400: var(--signal-400);
+  --warn-500: var(--signal-500);
+  --warn-600: var(--signal-600);
+  --warn-700: var(--signal-700);
+  --warn-800: var(--signal-800);
+  --warn-900: var(--signal-900);
+  --warn-950: var(--signal-950);
   --bg: #0e110f; --bg2: #131714; --bg3: #191e1a; --line: #29302a; --line2: #3a423b;
   --ink: #ebe6d6; --dim: #a3a08e; --faint: #646859;
   --amber: #f2a516; --amber-ink: #1a1405; --oxide: #e2633c; --verd: #74b9a5; --steel: #8fb0d8;
@@ -140,6 +171,82 @@
   --amber: #9c6200; --amber-ink: #fff6e2; --oxide: #b0391a; --verd: #2c7261; --steel: #2f5f93;
   --grid: rgba(28, 30, 26, 0.045);
   color-scheme: light;
+}
+
+/* The 3D workshop: ice light on near-black glass, gold for warnings, a little red. Never purple. */
+:root[data-look='3d'] {
+  --slate-50: 234 248 255;
+  --slate-100: 226 242 250;
+  --slate-200: 205 226 236;
+  --slate-300: 178 204 216;
+  --slate-400: 150 181 195;
+  --slate-500: 122 154 168;
+  --slate-600: 60 96 111;
+  --slate-700: 35 72 87;
+  --slate-800: 19 46 58;
+  --slate-900: 9 28 37;
+  --slate-950: 5 17 23;
+  --signal-50: 234 248 255;
+  --signal-100: 211 241 255;
+  --signal-200: 180 232 255;
+  --signal-300: 150 226 255;
+  --signal-400: 127 220 255;
+  --signal-500: 127 220 255;
+  --signal-600: 75 180 222;
+  --signal-700: 25 103 137;
+  --signal-800: 14 66 90;
+  --signal-900: 9 44 60;
+  --signal-950: 6 28 39;
+  --warn-50: 255 245 226;
+  --warn-100: 255 234 196;
+  --warn-200: 255 221 160;
+  --warn-300: 255 209 126;
+  --warn-400: 255 196 92;
+  --warn-500: 255 196 92;
+  --warn-600: 214 156 60;
+  --warn-700: 142 98 30;
+  --warn-800: 80 55 16;
+  --warn-900: 48 33 9;
+  --warn-950: 28 19 5;
+  --oxide-50: 255 226 220;
+  --oxide-100: 255 200 190;
+  --oxide-200: 255 168 153;
+  --oxide-300: 255 134 114;
+  --oxide-400: 255 98 74;
+  --oxide-500: 246 84 58;
+  --oxide-600: 208 50 30;
+  --oxide-700: 150 30 18;
+  --oxide-800: 88 20 12;
+  --oxide-900: 54 13 8;
+  --oxide-950: 33 8 5;
+  --verd-50: 220 250 243;
+  --verd-100: 190 244 231;
+  --verd-200: 156 237 218;
+  --verd-300: 122 232 209;
+  --verd-400: 88 230 192;
+  --verd-500: 88 230 192;
+  --verd-600: 52 176 145;
+  --verd-700: 28 112 92;
+  --verd-800: 16 68 56;
+  --verd-900: 10 44 36;
+  --verd-950: 6 28 23;
+  --steel-50: 226 243 253;
+  --steel-100: 200 231 251;
+  --steel-200: 164 215 247;
+  --steel-300: 126 199 243;
+  --steel-400: 90 180 236;
+  --steel-500: 62 168 232;
+  --steel-600: 43 130 188;
+  --steel-700: 24 86 128;
+  --steel-800: 14 54 82;
+  --steel-900: 9 36 55;
+  --steel-950: 6 23 35;
+  --bg: #04090c; --bg2: #0a1d27; --bg3: #0f2a37; --line: #1b3a48; --line2: #2c5669;
+  --ink: #eaf8ff; --dim: #b2ccd8; --faint: #86a6b4;
+  --amber: #7fdcff; --amber-ink: #04161e; --oxide: #ff4a30; --verd: #58e6c0; --steel: #5ab4ec;
+  --grid: transparent;
+  --sans: 'Saira Semi Condensed', 'IBM Plex Sans Condensed', 'Arial Narrow', sans-serif; --serif: var(--sans);
+  color-scheme: dark;
 }
 
 :root { color: var(--ink); background: var(--bg); font-family: var(--sans); }

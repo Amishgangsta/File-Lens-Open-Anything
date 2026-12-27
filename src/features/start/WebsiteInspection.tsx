@@ -12,6 +12,8 @@
 // to File Lens by Randy Vickers is encouraged.
 // See the LICENSE file.
 // ============================================================
+import { useHolo } from '../../workshop/holo';
+import type { HoloData } from '../../workshop/model';
 import { tr } from '../../locales/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { PlateTabs } from '../../app/Workbench';
@@ -68,6 +70,15 @@ export function WebsiteInspection({ target, onEvidence, onAddEvidence }: { targe
   const [tab, setTab] = useState<'assembly' | 'backend' | 'findings' | 'pages' | 'network' | 'scripts' | 'behaviour' | 'cookies' | 'compare' | 'offline' | 'ledger' | 'build'>('assembly');
   const findings = useMemo(() => (capture ? analyzeWebsite(capture) : []), [capture]);
   const hosts = useMemo(() => (capture ? summariseHosts(capture) : []), [capture]);
+  // 3D: the pages that were visited and the links between them.
+  useHolo('case-inspect', useMemo<HoloData | null>(() => {
+    if (!capture?.pages.length) return null;
+    const pages = capture.pages.slice(0, 16); const known = new Map(pages.map((p) => [p.url.split('#')[0], p.url]));
+    const label = (u: string) => { try { const x = new URL(u); return x.pathname === '/' ? x.host : decodeURI(x.pathname); } catch { return u; } };
+    const nodes = pages.map((p, i) => ({ id: p.url, label: label(p.url).slice(-30), level: p.depth, state: i === 0 ? 'focus' as const : undefined }));
+    const links = pages.flatMap((p) => [...new Set(p.links.map((l) => known.get(l.href.split('#')[0])))].filter((u): u is string => !!u && u !== p.url && (pages.find((q) => q.url === u)!.depth > p.depth)).map((u): [string, string] => [p.url, u]));
+    return { kind: 'graph', nodes, links };
+  }, [capture]), () => setTab('pages'));
   const brief = useMemo(() => (capture ? buildWebsiteBrief(capture) : null), [capture]);
   const briefMd = useMemo(() => (brief ? briefToMarkdown(brief) : ''), [brief]);
 

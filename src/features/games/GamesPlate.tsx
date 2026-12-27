@@ -20,6 +20,8 @@
  */
 import { tr } from '../../locales/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { setQuiet, useHolo } from '../../workshop/holo';
+import type { HoloData } from '../../workshop/model';
 import { Card } from '../../components/Card';
 
 type Report = NonNullable<Extract<Awaited<ReturnType<NonNullable<Window['electron']>['gamesList']>>, { ok: true }>['result']>;
@@ -59,6 +61,9 @@ export function GamesPlate() {
   }, [api, playing]);
 
   const games = useMemo(() => report?.games ?? [], [report]);
+  useHolo('games', useMemo<HoloData | null>(() => (games.length ? { kind: 'items', items: games.map((g) => ({ id: g.id, label: g.title, ok: g.present, picture: g.picture ?? undefined })) } : null), [games]),
+    (id) => { const i = games.findIndex((g) => g.id === id); if (i < 0) return; setSel(i); root.current?.querySelectorAll('[data-grid] > *')[i]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+  useEffect(() => { setQuiet(!!playing); return () => setQuiet(false); }, [playing]);
   const cols = () => { const el = root.current?.querySelector('[data-grid]') as HTMLElement | null; return el ? Math.max(1, getComputedStyle(el).gridTemplateColumns.split(' ').length) : 3; };
   const move = useCallback((dx: number, dy: number) => setSel((i) => Math.min(Math.max(0, i + dx + dy * cols()), Math.max(0, games.length - 1))), [games.length]);
 

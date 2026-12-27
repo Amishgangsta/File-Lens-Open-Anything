@@ -42,8 +42,8 @@ function CodeRow({ c, depth, q, open, setOpen }: { c: PyCode; depth: number; q: 
           <span className={KIND_COLOR[c.kind]}>{c.name}</span>
           {(c.kind === 'function' || c.kind === 'lambda') && <span className="text-slate-400">({args.join(', ')})</span>}
           <span className="text-slate-600">{" " + tr("line") + " "}{c.firstLine}</span>
-          {c.flags.includes('coroutine (async def)') && <span className="text-violet-300">{" " + tr("async")}</span>}
-          {c.flags.includes('generator') && <span className="text-violet-300">{" " + tr("generator")}</span>}
+          {c.flags.includes('coroutine (async def)') && <span className="text-sky-300">{" " + tr("async")}</span>}
+          {c.flags.includes('generator') && <span className="text-sky-300">{" " + tr("generator")}</span>}
         </button>
       </li>
       {c.children.filter((k) => k.kind !== 'comprehension').map((k, i) => <CodeRow key={i} c={k} depth={depth + 1} q={q} open={open} setOpen={setOpen} />)}

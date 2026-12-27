@@ -96,7 +96,7 @@ interface BuilderStartRequest {
 }
 
 type PathInspection =
-  | { kind: 'file'; path: string; name: string; size: number; sha256: string; head: Uint8Array; tail?: Uint8Array; zipEntries?: string[] }
+  | { kind: 'file'; path: string; name: string; size: number; sha256: string; stamp?: string; head: Uint8Array; tail?: Uint8Array; zipEntries?: string[] }
   | { kind: 'folder'; path: string; name: string; sha256: string; entries: string[]; truncated: boolean };
 
 interface UrlInspection {
@@ -130,8 +130,9 @@ interface ElectronApi {
   onToolsProgress: (cb: (runId: string, text: string) => void) => () => void;
   targetInspectPath: (path: string) => Promise<IpcResult<PathInspection>>;
   targetInspectUrl: (url: string) => Promise<IpcResult<UrlInspection>>;
-  targetReadFile: (path: string) => Promise<ElectronApkFile | null>;
-  targetReadRange: (path: string, start: number, length: number) => Promise<{ size: number; bytes: Uint8Array } | null>;
+  /** Both reads, with the stamp from targetInspectPath: null once the path no longer holds the file that was opened. */
+  targetReadFile: (path: string, stamp?: string) => Promise<ElectronApkFile | null>;
+  targetReadRange: (path: string, start: number, length: number, stamp?: string) => Promise<{ size: number; stamp: string; bytes: Uint8Array } | null>;
   pathForFile: (file: File) => string | null;
   websiteCapture: (url: string, maxPages: number, maxDepth: number, urls?: string[], engine?: 'chrome' | 'firefox', signedIn?: boolean, skipScanned?: boolean) => Promise<IpcResult<import('../core/website').WebsiteCapture>>;
   surveyRun: (url: string, level: number) => Promise<IpcResult<import('../core/survey').Survey>>;

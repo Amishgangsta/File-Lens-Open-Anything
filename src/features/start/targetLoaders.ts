@@ -28,6 +28,8 @@ export type OpenedTarget = {
   entriesTruncated?: boolean;
   /** A browser File for targets opened without the desktop app. */
   file?: File;
+  /** Which exact file was opened, so later reads notice when another one takes its place. */
+  stamp?: string;
 };
 
 const api = () => (typeof window !== 'undefined' ? window.electron : undefined);
@@ -50,7 +52,7 @@ export async function openPath(path: string): Promise<OpenedTarget> {
   const ref: TargetRef = { name: x.name, kind: 'file', sha256: x.sha256, size: x.size, path: x.path };
   const triage = identifyFile({ name: x.name, size: x.size, head: new Uint8Array(x.head), tail: x.tail && new Uint8Array(x.tail), zipEntries: x.zipEntries });
   const source = x.zipEntries ? 'file header and ZIP central directory' : 'file header (first 64 KiB)';
-  return { ref, triage, evidence: evidenceFromTriage(ref, triage, source) };
+  return { ref, triage, evidence: evidenceFromTriage(ref, triage, source), stamp: x.stamp };
 }
 
 export async function openUrl(address: string): Promise<OpenedTarget> {

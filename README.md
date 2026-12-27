@@ -65,6 +65,62 @@ English · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md) · [Por
 
 PlainSight is a separate download. On Linux, install [PlainSight 1.4.0 or newer](https://github.com/Amishgangsta/Plain-Sight/releases/latest) for **Explain this**. For the AppImage, make it executable and keep its original filename in `~/Applications`, `~/AppImages` or `~/.local/bin`.
 
+## What's new in 0.3.1
+
+Everything that changed since 0.3.0, and how to use it.
+
+- **3D look.** The open file stands on a table as a hologram you can turn, take apart into its real parts and look inside. Sizes and colours come from the file itself. See [how to use it](#how-to-use-the-3d-look). If 3D cannot run on a computer, File Lens opens in Normal and says so.
+- **AppImage updates.** The AppImage now names its version, home page and update address, and each release includes a `.zsync` file, so AppImage managers can find a new version and download only what changed. See [how to update](#how-to-update-the-appimage).
+- **Smaller changes** to the code view, picture comparisons and label colours. See [other changes](#other-changes-in-031).
+
+### How to use the 3D look
+
+1. **Start in 3D.** File Lens opens in 3D the first time you start 0.3.1. Select **Normal** or **3D** at the top right to switch at any time.
+2. **See a real file in 3D.** Choose **Open file…** in the panel on the right.
+3. **Keep your choice.** File Lens uses your normal settings and remembers the look you pick for the next start.
+
+| What you can do in 3D | How to use it |
+|:--|:--|
+| **Turn it and move closer** | Drag the hologram to turn it. Scroll to move closer or further away. |
+| **Take it apart** | Open **Overview**, then move the slider on the left between **Together** and **Apart**. A long list of files is grouped by top folder, with the biggest groups first and the smallest ones put together. |
+| **Look at one part** | Select a part in the hologram or in the list on the left. File Lens shows its size and its share of the file. For programs it also shows where the part starts. |
+| **Look at every slice of a file** | Open the file's own plate, for example **Linux program**. Each bar is a slice of the file, and a taller bar is more mixed up inside. Move the pointer over a bar to see its position and its bytes. For a file over 32 MB, File Lens reads evenly spread samples instead of every byte, and says so. |
+| **Follow the code** | Open **Code view** and choose a function. The hologram shows up to eight functions that call it and up to eight that it calls. Select a name to open that function. |
+| **See the pages of a scanned website** | Open the website's own plate after a scan. The hologram shows the first 16 visited pages and the links between them. The panel lists the whole scan. |
+| **See what changed between two versions** | Run **Compare versions**, then move the slider between **On top of each other** and **Side by side**. The hologram shows the first seven groups of parts. The panel has the full comparison. |
+| **Choose a game or check your helpers** | Open **Games** or **Tools & helpers** and select an item in the hologram or the list. |
+| **Go to another plate** | Select it on the ring at the bottom. **Show all** shows every plate, and Esc closes it. |
+| **Open the evidence, notebook or activity** | Use the tabs at the top left. **Study** brings the parts back. |
+| **Make the panel wider** | Select **‹** beside the panel. **›** makes it narrow again. |
+| **Type instead of clicking** | Type `3d`, `normal`, `take apart`, `put together`, `spin`, `reset view` or `show all` in the command line at the bottom. |
+| **Keep the inside of a file closed** | Select **Deep** at the top to change to **Clean room**. The hologram then shows nothing from inside the file. |
+| **Start 3D again after a problem** | Select **Try again** in the message at the top. |
+
+The switch and the 3D texts are in all ten languages. Deep Lens follows the look you choose. The 3D room stands still while you play a game, so the game gets the graphics chip.
+
+### How to update the AppImage
+
+1. **Download 0.3.1 yourself once.** Version 0.3.0 has no update address, so AppImage managers cannot update it.
+2. **For later versions, use an AppImage manager** such as AppImageUpdate. Open the File Lens AppImage in it and check for updates.
+3. **Let it download the changes.** It uses the `.zsync` file beside the new release to fetch only the parts that differ.
+
+File Lens itself does not check for updates.
+
+### Other changes in 0.3.1
+
+| Change | How to use it |
+|:--|:--|
+| **The window stays usable while code is analysed** | Open **Code view** and keep working. If you open another file, File Lens stops analysing the earlier one. |
+| **Blue instead of magenta in picture comparisons** | Compare two website captures or run `screenshot-compare`. Red marks what changed. Blue marks an area that only one picture has. |
+| **Blue, white or red labels instead of purple and pink** | Nothing to do. You see them in Android apps, Python files, program tracing and the firmware map. |
+| **A file that changed after you opened it** | 3D shows no bytes from the new file. Open the file again to see it. The full Android app inspection also tells you when this happened. |
+| **Daylight and Darkroom belong to the Normal look** | Select **◐** at the top in Normal, or type `theme`. Typing `theme` in 3D also changes to Normal. |
+| **The Manual explains the 3D look** | Open **Manual** and read “The 3D look”. |
+| **The window is darker for a moment while it starts** | Nothing to do. |
+| **New parts inside: three.js for the 3D view and the Saira lettering** | Nothing to do. Their licences are in [THIRD-PARTY.md](docs/THIRD-PARTY.md). |
+| **One command builds the Linux packages with their update file** | For developers: run `npm run dist:linux`. See [Build from Source](#build-from-source). |
+| **Every build starts clean** | For developers: nothing to do. The Linux, Windows and Mac builds first remove program files left from an earlier build. |
+
 ## What's new in 0.3.0
 
 - **Explain this** opens an Answers page in PlainSight on Linux. Open a supported Windows or Linux program or a web recording, then select the button to see what File Lens found and which evidence supports it. File Lens prepares these answers locally. A recording is copied alongside its answers, so treat the local copies as private.
@@ -563,7 +619,7 @@ An MCP-capable agent can be configured to call the available inspection tools. C
 "/opt/File Lens/resources/agent/filelens-agent" mcp
 
 # AppImage: extract it once, then run the agent from the extracted folder
-./FileLens-0.3.0-x86_64.AppImage --appimage-extract
+./FileLens-0.3.1-x86_64.AppImage --appimage-extract
 ./squashfs-root/resources/agent/filelens-agent help
 ./squashfs-root/resources/agent/filelens-agent mcp
 
@@ -603,10 +659,10 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 
 | Component | Current Documented State |
 |:--|:--|
-| File Lens desktop | 0.3.0 with English and nine language previews |
+| File Lens desktop | 0.3.1 with English and nine language previews |
 | Linux x86-64 | Debian package and AppImage. The PlainSight handoff requires a separate Linux installation of PlainSight. |
 | Windows x64 | Unsigned installer. Package contents verified on Linux. Native launch untested. |
-| macOS (experimental) | Unsigned and unnotarized. The 0.2.6 agent ran on Apple silicon. 0.3.0 has not been run on a Mac. Desktop launch untested. See the [0.2.6 release notes](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/tag/v0.2.6) for failures in the broader Mac test suite. |
+| macOS (experimental) | Unsigned and unnotarized. The 0.2.6 agent ran on Apple silicon. 0.3.1 has not been run on a Mac. Desktop launch untested. See the [0.2.6 release notes](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/tag/v0.2.6) for failures in the broader Mac test suite. |
 | Deep Lens | Built into File Lens: Deep Lens tab, `filelens deep` command line, MCP tools, and 22 forensic plug-ins |
 | Game Enhancement | Built into File Lens: Games tab, start-menu entry, 5 CLI/MCP tools; rendering enhancements working; experimental native recompilation; broader remastering under development |
 | Commercial case study | Lock Witness publicly listed on Google Play |
@@ -618,18 +674,18 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 
 **New to File Lens? Start with the [Getting Started Guide](docs/USER-GUIDE.md).** It covers installation, configuring AI provider integration (Claude, Codex, Grok, Gemini, OpenCode, or OpenRouter), target selection, analysis, and software reconstruction.
 
-[File Lens 0.3.0](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest) has all ten language choices. Choose the package for your system.
+[File Lens 0.3.1](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest) has all ten language choices. Choose the package for your system.
 
 | System | Download |
 |---|---|
-| Linux x86-64 | [AppImage](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.0/FileLens-0.3.0-x86_64.AppImage) or [Debian / Ubuntu](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.0/filelens_0.3.0_amd64.deb) |
-| Windows x64 | [Setup EXE](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.0/FileLens-Setup-0.3.0.exe) |
-| macOS (experimental) | [Apple silicon ZIP](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.0/FileLens-0.3.0-mac-arm64.zip) or [Intel ZIP](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.0/FileLens-0.3.0-mac-x64.zip) |
+| Linux x86-64 | [AppImage](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.1/FileLens-0.3.1-x86_64.AppImage) or [Debian / Ubuntu](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.1/filelens_0.3.1_amd64.deb) |
+| Windows x64 | [Setup EXE](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.1/FileLens-Setup-0.3.1.exe) |
+| macOS (experimental) | [Apple silicon ZIP](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.1/FileLens-0.3.1-mac-arm64.zip) or [Intel ZIP](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.1/FileLens-0.3.1-mac-x64.zip) |
 
-Download [SHA256SUMS.txt](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.0/SHA256SUMS.txt) alongside your package. On Linux, run `sha256sum --ignore-missing -c SHA256SUMS.txt` and confirm your filename shows OK before continuing.
+Download [SHA256SUMS.txt](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.1/SHA256SUMS.txt) alongside your package. On Linux, run `sha256sum --ignore-missing -c SHA256SUMS.txt` and confirm your filename shows OK before continuing.
 
-- AppImage — run `chmod +x FileLens-0.3.0-x86_64.AppImage`, then `./FileLens-0.3.0-x86_64.AppImage`.
-- Debian or Ubuntu — run `sudo apt install ./filelens_0.3.0_amd64.deb`.
+- AppImage — run `chmod +x FileLens-0.3.1-x86_64.AppImage`, then `./FileLens-0.3.1-x86_64.AppImage`.
+- Debian or Ubuntu — run `sudo apt install ./filelens_0.3.1_amd64.deb`.
 
 JADX and the Ghidra script are bundled. The command-line agent ships with every installation in `resources/agent/` and runs on File Lens's built-in Node.js, so a separate Node.js installation is not needed. The exact commands for Linux and Windows are under [Built for Analysts and AI Agents](#built-for-analysts-and-ai-agents); `mcp` starts the MCP server. Optional helpers are installed separately and accessible through the system PATH: rizin (code view), Ghidra (C-like decompilation), ILSpy `ilspycmd` (.NET source), Java, and bubblewrap and strace (Linux sandbox). For Java source, File Lens looks for a JAR named `vineflower*.jar` in `~/tools`, `~/.local/share`, or `/opt/re-tools`.
 
@@ -645,9 +701,11 @@ Maintainers can follow the [public release checklist](docs/RELEASE-CHECKLIST.md)
 
 ```bash
 npm ci
-npm run dist:linux     # release/File Lens-0.3.0.AppImage and filelens_0.3.0_amd64.deb
-npm run dist:win       # release/File Lens Setup 0.3.0.exe (works on Linux too)
+npm run dist:linux     # release/linux-<version>/: AppImage, its .zsync update file, .deb and SHA256SUMS.txt
+npm run dist:win       # release/File Lens Setup <version>.exe (works on Linux too)
 ```
+
+The Linux packages need Python 3.11 or newer, `binutils`, `squashfs-tools`, `dpkg` and `zsync` (for `zsyncmake`). `scripts/linux_release.py` adds the update address to the AppImage, makes the `.zsync` file and checks the result. `python3 scripts/linux_release.py verify` checks it again.
 
 JADX is downloaded automatically by the pre-build script if it is not already present in `vendor/jadx/`. `npm run electron:build` builds the app and the agent without packaging them.
 

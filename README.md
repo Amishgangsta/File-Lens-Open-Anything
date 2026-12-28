@@ -783,14 +783,6 @@ The core APK, DEX, binary XML, and resource-table parsers and the native code en
   Claude · GPT · Codex · Grok
 </p>
 
-<p align="center">
-  They are tools.<br>
-  Neither Claude, Codex, ChatGPT nor Grok, nor Anthropic, OpenAI or xAI, helped design what I have here.<br>
-  They barely put in the code I kept asking for.<br>
-  The only thing Claude, Codex and Grok continuously contributed was going off on their own and doing things I had to tell them to undo.<br>
-  Working with them was very frustrating.
-</p>
-
 ---
 
 ## License

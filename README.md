@@ -777,10 +777,10 @@ The core APK, DEX, binary XML, and resource-table parsers and the native code en
 
 <p align="center">Created and architected by <strong>Randy Vickers</strong>.</p>
 
-<h3 align="center">Tools I Used</h3>
+<h3 align="center">Coding agent / agentic coding tools utilized</h3>
 
 <p align="center">
-  Claude · GPT · Codex · Grok
+  Codex, Claude Code, Grok Build
 </p>
 
 ---

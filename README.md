@@ -71,7 +71,7 @@ Everything that changed since 0.3.0, and how to use it.
 
 <p align="center">
   <a href="docs/images/File-Lens-3D-APK-preview.jpg"><img src="docs/images/File-Lens-3D-APK-preview.jpg" alt="File Lens design preview showing the layers of an Android APK between two robotic arms, with file sizes on the left and a package overview on the right" width="100%"></a><br>
-  <sub><strong>3D inspection design preview.</strong> An Android app package (APK) shown in layers, with labels for folders, compiled code and resources. The screenshots below show the interface in version 0.3.1.</sub>
+  <sub><strong>3D inspection design preview.</strong> An Android app package (APK) shown in layers, with labels for folders, compiled code and resources.</sub>
 </p>
 
 - **3D look.** The open file stands on a table as a hologram you can turn, take apart into its real parts and look inside. Sizes and colours come from the file itself. See [how to use it](#how-to-use-the-3d-look). If 3D cannot run on a computer, File Lens opens in Normal and says so.
@@ -104,21 +104,21 @@ Everything that changed since 0.3.0, and how to use it.
 <table>
   <tr>
     <td width="33%" valign="top">
-      <a href="docs/images/3d-slices.jpg"><img src="docs/images/3d-slices.jpg" alt="Every slice of a Linux program as a ring of coloured bars, with the position and bytes of the slice under the pointer on the left" width="100%"></a><br>
-      <sub><strong>Every slice of a file.</strong> The bytes of the slice under the pointer are on the left.</sub>
+      <a href="docs/images/File-Lens-3D-inspection.jpg"><img src="docs/images/File-Lens-3D-inspection.jpg" alt="Two robotic arms flank a circular projection surrounded by code, graphs and waveforms" width="100%"></a><br>
+      <sub><strong>Inspection in progress.</strong> Code, graphs and waveforms surround the file under inspection.</sub>
     </td>
     <td width="33%" valign="top">
-      <a href="docs/images/3d-code.jpg"><img src="docs/images/3d-code.jpg" alt="The function main in the middle, with the function that calls it above and eight functions it calls below" width="100%"></a><br>
-      <sub><strong>Follow the code.</strong> What calls a function is above it. What it calls is below.</sub>
+      <a href="docs/images/File-Lens-3D-website.jpg"><img src="docs/images/File-Lens-3D-website.jpg" alt="Desktop, tablet and mobile layouts below panels for HTML, CSS, JavaScript and assets" width="100%"></a><br>
+      <sub><strong>Website inspection.</strong> Compare the same page at desktop, tablet and mobile widths.</sub>
     </td>
     <td width="33%" valign="top">
-      <a href="docs/images/3d-compare.jpg"><img src="docs/images/3d-compare.jpg" alt="Two versions of a small program side by side: parts with something removed are ringed in red on the older one, parts with something added are ringed in green on the newer one" width="100%"></a><br>
-      <sub><strong>Compare two versions.</strong> A red ring marks a part that lost something. A green ring marks a part that gained something.</sub>
+      <a href="docs/images/File-Lens-3D-layers.png"><img src="docs/images/File-Lens-3D-layers.png" alt="Stacked APK layers with META-INF highlighted in the file list and package details on the right" width="100%"></a><br>
+      <sub><strong>Android package layers.</strong> The file list highlights META-INF alongside a compact view of the APK layers.</sub>
     </td>
   </tr>
 </table>
 
-<sub>Captured December 27, 2026, with File Lens 0.3.1 on Linux at its finest 3D quality. A slower computer shows a coarser picture.</sub>
+<sub>3D interface design previews. Select an image to view it at full size.</sub>
 
 The switch and the 3D texts are in all ten languages. Deep Lens follows the look you choose. The 3D room stands still while you play a game, so the game gets the graphics chip.
 

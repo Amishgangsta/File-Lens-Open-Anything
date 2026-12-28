@@ -70,8 +70,8 @@ PlainSight is a separate download. On Linux, install [PlainSight 1.4.0 or newer]
 Everything that changed since 0.3.0, and how to use it.
 
 <p align="center">
-  <a href="docs/images/3d-parts.jpg"><img src="docs/images/3d-parts.jpg" alt="File Lens in the 3D look: the Linux program ssh taken apart into its named sections above a round table, with the size of each section on the left and the Overview on the right" width="100%"></a><br>
-  <sub>The 3D look with a Linux program taken apart. Each disc is a real part of the file, and the last one holds the smallest parts together.</sub>
+  <a href="docs/images/File-Lens-3D-APK-preview.jpg"><img src="docs/images/File-Lens-3D-APK-preview.jpg" alt="File Lens design preview showing the layers of an Android APK between two robotic arms, with file sizes on the left and a package overview on the right" width="100%"></a><br>
+  <sub><strong>3D inspection design preview.</strong> An Android app package (APK) shown in layers, with labels for folders, compiled code and resources. The screenshots below show the interface in version 0.3.1.</sub>
 </p>
 
 - **3D look.** The open file stands on a table as a hologram you can turn, take apart into its real parts and look inside. Sizes and colours come from the file itself. See [how to use it](#how-to-use-the-3d-look). If 3D cannot run on a computer, File Lens opens in Normal and says so.

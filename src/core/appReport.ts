@@ -19,6 +19,7 @@
  * to the requests it set off. Everything here is pure; the desktop side reads the files.
  */
 
+import { THEIRS } from './website';
 import { reportWords } from '../locales/reports';
 import type { Language } from '../locales/language';
 
@@ -129,7 +130,7 @@ export function harRequests(text: string, source: string): { requests: Request[]
   const log = j.log; if (!log || !Array.isArray(log.entries)) throw new Error(`${source}: not a HAR file (no log.entries).`);
   const pages = (log.pages ?? []).map((p) => ({ id: String(p.id ?? ''), title: String(p.title ?? ''), start: Date.parse(String(p.startedDateTime ?? '')) || undefined }));
   const pageUrl = new Map(pages.map((p) => [p.id, p.title]));
-  return { pages, requests: log.entries.map((e) => ({ method: String(e.request?.method ?? 'GET'), url: String(e.request?.url ?? ''), type: e._resourceType ? String(e._resourceType) : undefined,
+  return { pages, requests: log.entries.filter((e) => e.response?.content?.comment !== THEIRS).map((e) => ({ method: String(e.request?.method ?? 'GET'), url: String(e.request?.url ?? ''), type: e._resourceType ? String(e._resourceType) : undefined,
     status: Number(e.response?.status) || undefined, start: Date.parse(String(e.startedDateTime ?? '')) || undefined, page: e.pageref ? pageUrl.get(String(e.pageref)) || undefined : undefined,
     mime: e.response?.content?.mimeType ? String(e.response.content.mimeType).split(';')[0] : undefined, source })) };
 }

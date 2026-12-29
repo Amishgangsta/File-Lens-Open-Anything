@@ -62,7 +62,7 @@ describe('language packs', () => {
     const missing = new Set<string>();
     const root = join(process.cwd(), 'src');
     for (const f of readdirSync(root, { recursive: true, encoding: 'utf8' })) {
-      if (!f.endsWith('.tsx')) continue;
+      if (!/\.tsx?$/.test(f) || /\.test\.tsx?$|^locales\b/.test(f)) continue;
       const src = readFileSync(join(root, f), 'utf8');
       for (const m of src.matchAll(/\btr\(("([^"\\]|\\.)*"|'([^'\\]|\\.)*')\)/g)) {
         const key = m[1].startsWith('"') ? JSON.parse(m[1]) : m[1].slice(1,-1);

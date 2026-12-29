@@ -1,3 +1,17 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 /**
  * PDF inspection for risky content: JavaScript, actions that run when the file opens, launch
  * actions, embedded files, forms that send data, links, encryption and hidden object
@@ -26,16 +40,16 @@ export type PdfReport = {
   warnings: string[];
 };
 
+import { MB, room, streamWithin, type Room } from './inflate';
+
 const KEYS = ['/JS', '/JavaScript', '/OpenAction', '/AA', '/Launch', '/EmbeddedFile', '/RichMedia', '/XFA', '/AcroForm', '/SubmitForm', '/ImportData', '/GoToR', '/GoToE', '/URI', '/ObjStm', '/Encrypt'];
 
 const latin1 = (b: Uint8Array) => new TextDecoder('latin1').decode(b);
 
 /** Inflates a zlib (FlateDecode) stream; returns null if it is not valid zlib. */
-async function inflate(data: Uint8Array): Promise<Uint8Array | null> {
+async function inflate(data: Uint8Array, all: Room): Promise<Uint8Array | null> {
   try {
-    const ds = new DecompressionStream('deflate');
-    const out = new Response(new Blob([data as Uint8Array<ArrayBuffer>]).stream().pipeThrough(ds)).arrayBuffer();
-    return new Uint8Array(await Promise.race([out, new Promise<ArrayBuffer>((_, rej) => setTimeout(() => rej(new Error('timeout')), 5000))]));
+    return await Promise.race([streamWithin(data, 'deflate', all, { most: 20 * MB }), new Promise<Uint8Array>((_, no) => setTimeout(() => no(new Error('timeout')), 5000))]);
   } catch { return null; }
 }
 
@@ -106,7 +120,7 @@ export async function inspectPdf(file: Uint8Array): Promise<PdfReport> {
   // Objects: "n g obj … endobj". Streams are inflated so their text can be searched as well.
   const objects = new Map<string, string>();
   const objRe = /(\d+)\s+(\d+)\s+obj\b([\s\S]*?)\bendobj/g;
-  let streams = 0, objectStreams = 0;
+  let streams = 0, objectStreams = 0; const all = room(512 * MB);
   for (let m = objRe.exec(raw); m; m = objRe.exec(raw)) {
     const id = `${m[1]} ${m[2]}`;
     let body = m[3];
@@ -116,8 +130,8 @@ export async function inspectPdf(file: Uint8Array): Promise<PdfReport> {
       const dict = body.slice(0, s.index);
       if (/\/FlateDecode/.test(dict) && !/\/DecodeParms[\s\S]*\/Predictor\s+1[0-5]/.test(dict)) {
         const start = m.index + m[0].indexOf(s[1]);
-        const inflated = await inflate(file.subarray(start, start + s[1].length));
-        if (inflated && inflated.length < 20 * 1024 * 1024) {
+        const inflated = await inflate(file.subarray(start, start + s[1].length), all);
+        if (inflated) {
           const text = latin1(inflated);
           if (/\/Type\s*\/ObjStm/.test(dict)) {
             objectStreams++;

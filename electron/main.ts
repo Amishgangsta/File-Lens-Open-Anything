@@ -19,7 +19,7 @@ import { app, BrowserWindow, ipcMain, dialog, session, shell, Menu, clipboard, t
 app.commandLine.appendSwitch('js-flags', '--max-old-space-size=4096');
 import { exec } from 'child_process';
 import { promisify } from 'util';
-import { readFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, openSync, fstatSync, readSync, closeSync, statSync } from 'fs';
+import { readFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, openSync, fstatSync, readSync, closeSync, statSync, watchFile } from 'fs';
 import { randomUUID } from 'crypto';
 import { zstdDecompressSync } from 'zlib';
 import { nodeUnpack } from '../agent/unpack';
@@ -36,6 +36,7 @@ import { listRuntimeTargets, watchRuntime } from '../agent/jsRuntime';
 import { buildLedger, checkLedger, ledgerClaim, ledgerShow, listLedgers } from '../agent/ledger';
 import { exportBundle } from '../agent/envBundle';
 import { collectJs } from '../agent/jsfiles';
+import { named } from '../src/core/zip';
 import { compareEndpoints, matchRuntimeCode, summariseWatch } from '../src/core/jsRuntime';
 import { buildGraph, compareGraphs } from '../src/core/jsapp';
 import { createHash as sha } from 'crypto';
@@ -49,8 +50,9 @@ import { listSurveys, loadSurvey, runSurvey } from './survey';
 import { dialogTitle, supported } from '../src/locales/language';
 import { makeAppReport } from './appReport';
 import { fileURLToPath } from 'url';
-import { readSettings, writeSettings, assetKeyStatus, setAssetKey, assetKeys, setExtraKey, extraKey } from './settings.js';
-import { aiChoice, aiModels, aiModelSet, extraSlot, settingsSet } from '../agent/settingsStore';
+import { readSettings, settingsFile, writeSettings, assetKeyStatus, setAssetKey, assetKeys, setExtraKey, extraKey } from './settings.js';
+import { aiChoice, aiModels, aiModelSet, extraSlot, readModeIn, settingsIn, settingsSet } from '../agent/settingsStore';
+import { captureFolderFromOutside, runTool } from '../agent/cleanRoom';
 import { harnessOf, harnessStatus, type AiChoice, type HarnessId } from '../agent/ai/harness';
 import { aiAsk, askHistory } from '../agent/ai/ask';
 import { aiJoint, jointHistory } from '../agent/ai/joint';
@@ -65,7 +67,8 @@ import { compareFunctionSets } from '../src/core/fnCompare';
 import { RizinSession, openCodeSession, runGhidra, readDecompileCache, stopGhidra, type CodeSession } from './codeview.js';
 import { findCallPath, findFeature } from './featureFind.js';
 import { loadCodeNotes, setBookmark, setComment, setNames } from './codeNotes.js';
-import { readNotebook, writeNotebook } from './notebookStore.js';
+import { addToNotebook, DamagedNotebook, earlierNotebooks, goOnWith, readNotebook, setAside, watchNotebooks } from './notebookStore.js';
+import { stillWriting } from './fileLock.js';
 import { keepEvidence } from './evidenceStore.js';
 import { projectAdd } from './projects.js';
 import { keysFromEnvironment } from './assetGen.js';
@@ -87,7 +90,7 @@ import { runSandboxed, sandboxTools } from './sandboxRun.js';
 import * as Adb from './adb.js';
 import { fridaScriptPaths, fridaTools, makeTraceableCopy, setFridaDir } from './fridaGadget.js';
 import { readFileSync as rawReadFileSync, existsSync as rawExistsSync } from './rawFs.js';
-import { guardReadMode, type ReadMode } from './readMode.js';
+import { guardReadMode, takePutBy, type ReadMode } from './readMode.js';
 import { defaultExtractFolder, xrayExtract, xrayRead } from './xray.js';
 import { convertExtracted, ffmpegVersion } from './xrayConvert.js';
 import { identifyRom } from '../src/core/roms.js';
@@ -201,7 +204,7 @@ app.whenReady().then(async () => {
   const settings = readSettings();
   if (!settings.jadxPath) {
     const bundled = bundledJadxPath();
-    if (bundled) writeSettings({ jadxPath: bundled });
+    if (bundled) await writeSettings({ jadxPath: bundled }).catch(() => {}); // settings that can't be read stay as they are
   }
 
   // Prime the Java check so it's ready before the window asks
@@ -218,8 +221,10 @@ app.on('window-all-closed', () => {
 });
 
 // ── Deep / Clean room: refuses actions that read inside a target while Clean room is on ──
-const readMode = (): ReadMode => (readSettings().readMode === 'clean' ? 'clean' : 'deep');
+const readMode = (): ReadMode => readModeIn(settingsFile());
 guardReadMode(ipcMain as unknown as Parameters<typeof guardReadMode>[0], readMode);
+// An AI tool, the command line or another window can switch Clean room on: every window is told, not only when it comes to the front.
+watchFile(settingsFile(), { interval: 1000, persistent: false }, () => { for (const w of BrowserWindow.getAllWindows()) w.webContents.send('settings:changed'); });
 
 // ── Shell ──────────────────────────────────────────────────────────────────
 
@@ -246,23 +251,25 @@ ipcMain.handle('dialog:openApk', async (_event, language?: unknown) => {
 // ── Settings ───────────────────────────────────────────────────────────────
 
 ipcMain.handle('settings:get', async () => ({
-  ...readSettings(), aiExtraKey: undefined,
+  ...readSettings(), readMode: readMode(), aiExtraKey: undefined,
   bundledJadxPath: bundledJadxPath(),
   javaVersion: await checkJava(),
 }));
 
 ipcMain.handle('assets:keys', () => assetKeyStatus());
-ipcMain.handle('assets:setKey', (_e, provider: string, key: string | null) => {
+ipcMain.handle('assets:setKey', async (_e, provider: string, key: string | null) => {
   if (!['fal', 'openai', 'meshy', 'openrouter', 'xai'].includes(provider)) return { ok: false, error: 'Unknown provider.' };
   if (key !== null && (typeof key !== 'string' || key.trim().length < 8 || key.length > 400)) return { ok: false, error: 'That does not look like an API key.' };
-  try { return { ok: true, result: setAssetKey(provider as 'fal' | 'openai' | 'meshy' | 'openrouter' | 'xai', key) }; } catch (err) { return { ok: false, error: errText(err) }; }
+  try { return { ok: true, result: await setAssetKey(provider as 'fal' | 'openai' | 'meshy' | 'openrouter' | 'xai', key) }; } catch (err) { return { ok: false, error: errText(err) }; }
 });
 
-ipcMain.handle('settings:set', (_e, patch: { jadxPath?: string | null; readMode?: string }) => {
+/** The switch, and whether it is on Clean room only because the settings can't be read. */
+ipcMain.handle('settings:readMode', () => ({ mode: readMode(), damaged: !settingsIn(settingsFile()) }));
+ipcMain.handle('settings:set', async (_e, patch: { jadxPath?: string | null; readMode?: string }) => {
   const clean: { jadxPath?: string | null; readMode?: ReadMode } = {};
   if (patch && 'jadxPath' in patch) clean.jadxPath = patch.jadxPath ?? null;
   if (patch && (patch.readMode === 'deep' || patch.readMode === 'clean')) clean.readMode = patch.readMode;
-  return writeSettings(clean);
+  return { ...await writeSettings(clean, !!clean.readMode), readMode: readMode() };
 });
 
 // ── AI: which AI tears down and inspects, which puts it back together, and the extra slot ───────
@@ -273,13 +280,13 @@ function fileLensMcp() {
   return { command: process.execPath, args: [agent, 'mcp'], env: { ELECTRON_RUN_AS_NODE: '1' } };
 }
 ipcMain.handle('ai:status', () => { try { return { ok: true, result: aiModels(extraKey()) }; } catch (err) { return { ok: false, error: errText(err) }; } });
-ipcMain.handle('ai:set', (_e, role: string, harness: string, model: string | null) => { try { return { ok: true, result: aiModelSet(String(role), String(harness), model ? String(model).slice(0, 200) : null) }; } catch (err) { return { ok: false, error: errText(err) }; } });
-ipcMain.handle('ai:extra', (_e, patch: { name?: string | null; address?: string | null; model?: string | null; key?: string | null }) => {
+ipcMain.handle('ai:set', async (_e, role: string, harness: string, model: string | null) => { try { return { ok: true, result: await aiModelSet(String(role), String(harness), model ? String(model).slice(0, 200) : null) }; } catch (err) { return { ok: false, error: errText(err) }; } });
+ipcMain.handle('ai:extra', async (_e, patch: { name?: string | null; address?: string | null; model?: string | null; key?: string | null }) => {
   try {
-    if (patch && 'name' in patch) settingsSet('aiExtraName', patch.name ?? null);
-    if (patch && 'address' in patch) settingsSet('aiExtraAddress', patch.address ?? null);
-    if (patch && 'model' in patch) settingsSet('aiExtraModel', patch.model ?? null);
-    if (patch && 'key' in patch) { const k = patch.key; if (k !== null && (typeof k !== 'string' || k.trim().length < 8 || k.length > 400)) return { ok: false, error: 'That does not look like a key.' }; setExtraKey(k); }
+    if (patch && 'name' in patch) await settingsSet('aiExtraName', patch.name ?? null);
+    if (patch && 'address' in patch) await settingsSet('aiExtraAddress', patch.address ?? null);
+    if (patch && 'model' in patch) await settingsSet('aiExtraModel', patch.model ?? null);
+    if (patch && 'key' in patch) { const k = patch.key; if (k !== null && (typeof k !== 'string' || k.trim().length < 8 || k.length > 400)) return { ok: false, error: 'That does not look like a key.' }; await setExtraKey(k); }
     return { ok: true, result: aiModels(extraKey()) };
   } catch (err) { return { ok: false, error: errText(err) }; }
 });
@@ -486,7 +493,8 @@ ipcMain.handle('builder:start', (e, req: BuildRequest) => {
       sourceKind: typeof req.sourceKind === 'string' ? req.sourceKind.slice(0, 40) : undefined,
       // Only pictures File Lens itself saved (website captures) may be copied into a build.
       references: Array.isArray(req.references)
-        ? req.references.filter((r) => typeof r?.from === 'string' && typeof r?.name === 'string' && isAbsolute(r.from) && resolve(r.from) === r.from && r.from.startsWith(join(app.getPath('userData'), 'website-captures') + '/'))
+        ? req.references.filter((r) => typeof r?.from === 'string' && typeof r?.name === 'string' && isAbsolute(r.from) && resolve(r.from) === r.from && r.from.startsWith(join(app.getPath('userData'), 'website-captures') + '/')
+          && (readMode() !== 'clean' || captureFolderFromOutside(dirname(r.from))))
         : undefined,
     }, (ev) => {
       if (!sender.isDestroyed()) sender.send('builder:event', ev);
@@ -539,12 +547,12 @@ ipcMain.handle('tools:list', async () => {
 });
 ipcMain.handle('tools:run', async (e, runId: string, name: string, args: Record<string, unknown>) => {
   try {
-    const { TOOLS } = await import('../agent/tools'); const tool = TOOLS.find((t) => t.name === name); if (!tool) return { ok: false, error: `No tool ${name}` };
-    const result = await tool.run(args && typeof args === 'object' ? args : {}, (text) => { if (!e.sender.isDestroyed()) e.sender.send('tools:progress', runId, text); }) as { images?: { path: string; mimeType: string }[] } | null;
+    const { TOOLS } = await import('../agent/tools'); const tool = TOOLS.find((t) => t.name === name), clean = readMode() === 'clean'; if (!tool) return { ok: false, error: `No tool ${name}` };
+    const result = await runTool(tool, args && typeof args === 'object' ? args : {}, (text) => { if (!e.sender.isDestroyed()) e.sender.send('tools:progress', runId, text); }, clean) as { images?: { path: string; mimeType: string }[] } | null;
     const images = (result?.images ?? []).filter((im) => im && rawExistsSync(im.path)).map((im) => ({ path: im.path, dataUrl: `data:${im.mimeType};base64,${rawReadFileSync(im.path).toString('base64')}` }));
     const text = JSON.stringify(result, null, 1); let plain = '';
     try { const { summary } = await import('../agent/cli'); plain = summary(tool.cli, result as Record<string, unknown>); } catch { /* the JSON is enough */ }
-    return { ok: true, result: { text: text.length > 400_000 ? `${text.slice(0, 400_000)}\n… cut` : text, plain, images } };
+    return { ok: true, result: { text: text.length > 400_000 ? `${text.slice(0, 400_000)}\n… cut` : text, plain, images, clean } };
   } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) }; }
 });
 
@@ -561,10 +569,8 @@ ipcMain.handle('target:pickFolder', async (_event, language?: unknown) => {
 ipcMain.handle('target:inspectPath', async (_e, path: string) => {
   try {
     if (typeof path !== 'string' || !isAbsolute(path)) throw new Error('Choose a file or folder.');
-    const r = await inspectPath(path);
-    // Clean room: the file's kind (from its first bytes), size and hash only; not what is inside an archive.
-    if (readMode() === 'clean' && r.kind === 'file') delete r.zipEntries;
-    return { ok: true, result: r };
+    // Clean room: the file's kind (from its first bytes), size and hash only.
+    return { ok: true, result: await inspectPath(path, readMode() === 'clean') };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
@@ -692,10 +698,8 @@ ipcMain.handle('xray:convert', async (e, discPath: string) => {
 
 ipcMain.handle('target:inspectUrl', async (_e, url: string) => {
   try {
-    const r = await inspectUrl(String(url ?? ''));
     // Clean room: not the page's source.
-    if (readMode() === 'clean') delete r.html;
-    return { ok: true, result: r };
+    return { ok: true, result: await inspectUrl(String(url ?? ''), { clean: readMode() === 'clean' }) };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
@@ -730,7 +734,8 @@ ipcMain.handle('appreport:build', async (_e, captureFolder: string | null, files
     if (captureFolder && !isSavedCapture(String(captureFolder))) return { ok: false, error: 'Not a saved website scan.' };
     const list = Array.isArray(files) ? files.map(String).filter((f) => isAbsolute(f)) : [];
     if (!captureFolder && !list.length) return { ok: false, error: 'Choose a saved scan or add some files first.' };
-    return { ok: true, result: await makeAppReport(join(app.getPath('userData'), 'app-reports'), captureFolder ? resolve(String(captureFolder)) : null, list, supported(language) ? language : 'en') };
+    const clean = readMode() === 'clean';
+    return { ok: true, result: { ...await makeAppReport(join(app.getPath('userData'), 'app-reports'), captureFolder ? resolve(String(captureFolder)) : null, list, supported(language) ? language : 'en'), clean } };
   } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) }; }
 });
 ipcMain.handle('appreport:show', async (_e, folder: string) => { const root = join(app.getPath('userData'), 'app-reports'); if (resolve(String(folder)).startsWith(root + sep)) void shell.openPath(resolve(String(folder))); });
@@ -760,13 +765,13 @@ ipcMain.handle('js:watch', async (_e, endpoint: string, target: string, seconds:
   jsWatchRunning = true;
   try {
     const w = await watchRuntime(String(endpoint || '9229'), { target: String(target || '') || undefined, seconds: Number(seconds) || 10, coverage: !!coverage });
-    let match, endpoints;
+    let match, endpoints, unread: string[] = [];
     if (appPath && existsSync(String(appPath))) {
-      const files = await collectJs(String(appPath));
+      const files = await collectJs(String(appPath)); unread = files.unread ?? [];
       match = matchRuntimeCode(w, files.scripts.map((f) => ({ path: f.path, sha256: sha('sha256').update(f.text).digest('hex') })));
       endpoints = compareEndpoints(buildGraph(files.scripts).endpoints, w.requests);
     }
-    return { ok: true, result: { watch: w, summary: summariseWatch(w), match, endpoints } };
+    return { ok: true, result: { watch: w, summary: [...unread, ...summariseWatch(w)], match, endpoints } };
   } catch (err) { return fail(err); } finally { jsWatchRunning = false; }
 });
 // Stand-in: play a saved capture back from this computer. Its window can only reach the stand-in, never the internet.
@@ -801,7 +806,7 @@ ipcMain.handle('survey:run', async (e, url: string, level: number) => {
   surveyRunning = true; const sender = e.sender;
   try {
     const lv = Math.max(1, Math.min(4, Math.round(Number(level) || 1))) as 1 | 2 | 3 | 4;
-    return { ok: true, result: await runSurvey(normaliseUrl(String(url ?? '')), lv, surveyRoot(), (p) => { if (!sender.isDestroyed()) sender.send('survey:progress', p); }) };
+    return { ok: true, result: await runSurvey(normaliseUrl(String(url ?? '')), lv, surveyRoot(), (p) => { if (!sender.isDestroyed()) sender.send('survey:progress', p); }, readMode() === 'clean') };
   } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) }; } finally { surveyRunning = false; }
 });
 ipcMain.handle('survey:list', async () => { try { return { ok: true, result: listSurveys(surveyRoot()) }; } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) }; } });
@@ -811,7 +816,7 @@ ipcMain.handle('survey:load', async (_e, folder: string) => {
 const firefoxProfile = () => join(app.getPath('userData'), 'firefox-profile');
 const ffResult = async <T,>(f: () => Promise<T> | T) => { try { return { ok: true, result: await f() }; } catch (err) { return { ok: false, error: err instanceof Error ? err.message : String(err) }; } };
 ipcMain.handle('firefox:status', () => ffResult(() => ({ installed: !!firefoxPath(), open: firefoxOpen(), mine: firefoxAttached(), profile: firefoxProfile() })));
-ipcMain.handle('website:history', (_e, url: string) => ffResult(() => { const h = siteHistory(join(app.getPath('userData'), 'website-captures'), new URL(normaliseUrl(String(url ?? ''))).hostname); return { scans: h.scans, done: h.done.length, next: h.next.length }; }));
+ipcMain.handle('website:history', (_e, url: string) => ffResult(() => { const h = siteHistory(join(app.getPath('userData'), 'website-captures'), new URL(normaliseUrl(String(url ?? ''))).hostname, readMode() === 'clean'); return { scans: h.scans, done: h.done.length, next: h.next.length }; }));
 ipcMain.handle('firefox:mine', (e) => ffResult(async () => {
   try { await useMyFirefox(); return { open: firefoxOpen() }; } catch (err) {
     // Only a missing control switch is about the launcher. Any other reason is shown as it is.
@@ -851,6 +856,8 @@ app.on('before-quit', (e) => {
   e.preventDefault(); firefoxLetGo = true;
   void Promise.race([closeFirefox(), new Promise((r) => setTimeout(r, 3000))]).finally(() => app.quit());
 });
+// A scan begun in Deep that ended while Clean room was on (electron/readMode.ts keeps it).
+ipcMain.handle('website:held', () => takePutBy('website:capture'));
 ipcMain.handle('website:capture', async (e, url: string, maxPages: number, maxDepth: number, urls?: string[], engine?: string, signedIn?: boolean, skipScanned?: boolean) => {
   if (websiteCaptureRunning) return { ok: false, error: 'A website inspection is already running.' };
   websiteCaptureRunning = true;
@@ -864,7 +871,7 @@ ipcMain.handle('website:capture', async (e, url: string, maxPages: number, maxDe
       outRoot: join(app.getPath('userData'), 'website-captures'),
       clean: readMode() === 'clean',
       signedIn: engine === 'firefox' && signedIn === true,
-      skipScanned: skipScanned === true,
+      skipScanned: skipScanned === true, tablet: true,
       urls: Array.isArray(urls) ? urls.filter((u) => typeof u === 'string' && /^https?:\/\//.test(u)) : undefined,
     }, (p) => { if (!sender.isDestroyed()) sender.send('website:progress', p); }, (f) => { if (!sender.isDestroyed()) sender.send('website:frame', f); });
     return { ok: true, result: capture };
@@ -946,17 +953,26 @@ ipcMain.handle('code:name', async (_e, addr: number, name: string) => {
   const cs = codeSession; if (!cs?.overview) return { ok: false, error: 'No program is open in the code view.' };
   try {
     const was = cs.overview.functions.find((f) => f.addr === addr)?.name;
-    const r = setNames(cs.sha256, cs.path, [{ addr, name: String(name ?? ''), was }]);
+    const r = await setNames(cs.sha256, cs.path, [{ addr, name: String(name ?? ''), was }]);
     await cs.session.applyNames(r.changed.map((c) => ({ addr, name: c.name ?? c.was ?? null })));
     return { ok: true, result: { notes: r.notes, functions: cs.overview.functions } };
   } catch (err) { return { ok: false, error: errText(err) }; }
 });
-ipcMain.handle('code:comment', (_e, addr: number, text: string, inline: boolean) => { const cs = codeSession; if (!cs) return { ok: false, error: 'No program is open in the code view.' }; try { setComment(cs.sha256, cs.path, addr, String(text ?? ''), inline === true); return { ok: true, result: loadCodeNotes(cs.sha256, cs.path) }; } catch (err) { return { ok: false, error: errText(err) }; } });
-ipcMain.handle('code:bookmark', (_e, addr: number, label: string | null) => { const cs = codeSession; if (!cs) return { ok: false, error: 'No program is open in the code view.' }; try { setBookmark(cs.sha256, cs.path, addr, label === null ? null : String(label)); return { ok: true, result: loadCodeNotes(cs.sha256, cs.path) }; } catch (err) { return { ok: false, error: errText(err) }; } });
+ipcMain.handle('code:comment', async (_e, addr: number, text: string, inline: boolean) => { const cs = codeSession; if (!cs) return { ok: false, error: 'No program is open in the code view.' }; try { return { ok: true, result: (await setComment(cs.sha256, cs.path, addr, String(text ?? ''), inline === true)).notes }; } catch (err) { return { ok: false, error: errText(err) }; } });
+ipcMain.handle('code:bookmark', async (_e, addr: number, label: string | null) => { const cs = codeSession; if (!cs) return { ok: false, error: 'No program is open in the code view.' }; try { return { ok: true, result: (await setBookmark(cs.sha256, cs.path, addr, label === null ? null : String(label))).notes }; } catch (err) { return { ok: false, error: errText(err) }; } });
 
 // The investigation notebook on disk, shared with the command line / AI tools (electron/notebookStore.ts).
-ipcMain.handle('notebook:load', (_e, key: string) => { try { return { ok: true, result: readNotebook(String(key)) }; } catch (err) { return { ok: false, error: errText(err) }; } });
-ipcMain.handle('notebook:save', (_e, n: Notebook) => { try { writeNotebook(n); return { ok: true, result: true }; } catch (err) { return { ok: false, error: errText(err) }; } });
+const notebookError = (err: unknown) => ({ ok: false, error: errText(err), damaged: err instanceof DamagedNotebook });
+ipcMain.handle('notebook:load', (_e, key: string) => { try { return { ok: true, result: readNotebook(String(key)) }; } catch (err) { return notebookError(err); } });
+ipcMain.handle('notebook:save', async (_e, base: Notebook, mine: Notebook) => { try { return { ok: true, result: await addToNotebook(base, mine) }; } catch (err) { return notebookError(err); } });
+ipcMain.handle('notebook:earlier', (_e, key: string, url: string) => { try { return { ok: true, result: earlierNotebooks(String(key), String(url)) }; } catch (err) { return notebookError(err); } });
+ipcMain.handle('notebook:goOn', async (_e, key: string, earlier: string, target: NonNullable<Notebook['target']>) => { try { return { ok: true, result: await goOnWith(String(key), String(earlier), target) }; } catch (err) { return notebookError(err); } });
+ipcMain.handle('notebook:setAside', async (_e, key: string) => { try { return { ok: true, result: await setAside(String(key)) }; } catch (err) { return notebookError(err); } });
+// Notes that are still being written when File Lens is closed, and a Ghidra that is being ended: it waits for them.
+let notesWaited = false; // 20 seconds at most; what isn't on the disk then gets there at the next start
+app.on('will-quit', (e) => { const rest = notesWaited ? [] : [stillWriting(), stopGhidra()].filter(Boolean); if (rest.length) { e.preventDefault(); notesWaited = true; void Promise.race([Promise.allSettled(rest), new Promise((r) => setTimeout(r, 20_000))]).finally(() => app.quit()); } });
+// Without the watching (a full list of watched folders, a missing drive), a window still looks again whenever it comes to the front.
+void app.whenReady().then(() => { try { watchNotebooks((key) => { for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send('notebook:written', key); }); } catch (err) { console.warn('Notebooks are not watched:', errText(err)); } });
 
 // Getting around: an address, name or "offset:0x…" → address; where an address is; bytes.
 ipcMain.handle('code:place', async (_e, where: string) => {
@@ -1017,11 +1033,11 @@ ipcMain.handle('code:builtinC', (_e, addr: number) => {
   if (cs.session.engine !== 'built-in') return { ok: false, error: 'File Lens\'s own decompiler works with File Lens\'s own engine; choose it in the Engine menu.' };
   try { return { ok: true, result: cs.session.decompile(Number(addr)) }; } catch (err) { return { ok: false, error: errText(err) }; }
 });
-ipcMain.handle('code:stopGhidra', () => { stopGhidra(); return { ok: true }; });
+ipcMain.handle('code:stopGhidra', async () => { await stopGhidra(); return { ok: true }; });
 
-ipcMain.handle('code:close', () => { codeSession?.session.close(); codeSession = null; stopGhidra(); return { ok: true }; });
+ipcMain.handle('code:close', () => { codeSession?.session.close(); codeSession = null; void stopGhidra(); return { ok: true }; });
 
-app.on('before-quit', () => { codeSession?.session.close(); stopGhidra(); });
+app.on('before-quit', () => { codeSession?.session.close(); void stopGhidra(); });
 
 // ── Check a rebuilt app ─────────────────────────────────────────────────────
 
@@ -1032,12 +1048,12 @@ ipcMain.handle('rebuild:check', async (e, projectDir: string) => {
   if (rebuildCheckRunning || websiteCaptureRunning) return { ok: false, error: 'A check or website inspection is already running.' };
   if (runningBuild) return { ok: false, error: 'A build is still running. Wait for it to finish.' };
   rebuildCheckRunning = true;
-  const sender = e.sender;
+  const sender = e.sender, clean = readMode() === 'clean';
   const say = (stage: string) => { if (!sender.isDestroyed()) sender.send('rebuild:progress', { stage }); };
   try {
     const result = await checkBuild(projectDir, {
       onProgress: say,
-      capture: (url, outRoot) => captureWebsite({ url, maxPages: 30, maxDepth: 2, outRoot }, (p) => say(`Screenshots: ${p.stage}${p.page ? ` ${p.page}` : ''}`)),
+      capture: (url, outRoot) => captureWebsite({ url, maxPages: 30, maxDepth: 2, outRoot, clean, press: false }, (p) => say(`Screenshots: ${p.stage}${p.page ? ` ${p.page}` : ''}`)),
       images: electronImageTools,
     });
     return { ok: true, result };
@@ -1057,7 +1073,7 @@ ipcMain.handle('rebuild:matchRounds', async (e, projectDir: string, limits: Part
   if (rebuildCheckRunning || websiteCaptureRunning || runningBuild) return { ok: false, error: 'A build, check or website inspection is already running.' };
   let saved: Partial<BuildRequest>;
   try { saved = JSON.parse(readFileSync(join(projectDir, 'REQUEST.json'), 'utf8')) as Partial<BuildRequest>; } catch { return { ok: false, error: 'REQUEST.json could not be read.' }; }
-  const sender = e.sender;
+  const sender = e.sender, clean = readMode() === 'clean'; // for all rounds: work begun in Deep isn't marked as Clean room later
   const send = (ch: string, v: unknown) => { if (!sender.isDestroyed()) sender.send(ch, v); };
   rebuildCheckRunning = true;
   matchStop = false;
@@ -1072,7 +1088,7 @@ ipcMain.handle('rebuild:matchRounds', async (e, projectDir: string, limits: Part
       check: async () => {
         lastCheck = await checkBuild(projectDir, {
           onProgress: (stage) => send('rebuild:progress', { stage }),
-          capture: (url, outRoot) => captureWebsite({ url, maxPages: 30, maxDepth: 2, outRoot }, (p) => send('rebuild:progress', { stage: `Screenshots: ${p.stage}${p.page ? ` ${p.page}` : ''}` })),
+          capture: (url, outRoot) => captureWebsite({ url, maxPages: 30, maxDepth: 2, outRoot, clean, press: false }, (p) => send('rebuild:progress', { stage: `Screenshots: ${p.stage}${p.page ? ` ${p.page}` : ''}` })),
           images: electronImageTools,
         });
         return lastCheck.layout ? lastCheck.layout.average : null;
@@ -1084,7 +1100,7 @@ ipcMain.handle('rebuild:matchRounds', async (e, projectDir: string, limits: Part
         try {
           runningBuild = startBuild({
             projectDir, refine: true, appName: String(saved.appName ?? 'App'), stack: (['apple', 'rust', 'godot', 'unity', 'unreal'] as const).find((x) => x === saved.stack) ?? 'web',
-            fidelity: saved.fidelity === 'own' ? 'own' : 'close', cleanRoom: readMode() === 'clean', permission: saved.permission === true, briefMarkdown: '', sourceKind: saved.sourceKind,
+            fidelity: saved.fidelity === 'own' ? 'own' : 'close', cleanRoom: clean, permission: saved.permission === true, briefMarkdown: '', sourceKind: saved.sourceKind,
             ai: buildChoice(saved.ai, saved.model), extra: extraSlot(extraKey()),
           }, (ev) => {
             send('builder:event', ev);
@@ -1489,7 +1505,8 @@ ipcMain.handle('compare:apps', async (_e, oldPath: string, newPath: string) => {
   try {
     const [a, b] = await Promise.all([collectJs(oldPath), collectJs(newPath)]);
     if (!a.scripts.length || !b.scripts.length) return { ok: false, error: 'No JavaScript found in one of them.' };
-    return { ok: true, result: compareGraphs(buildGraph(a.scripts), buildGraph(b.scripts)) };
+    const r = compareGraphs(buildGraph(a.scripts), buildGraph(b.scripts)), unread = [...(a.unread ?? []), ...(b.unread ?? [])];
+    return { ok: true, result: unread.length ? { ...r, summary: `Not everything was compared: ${named(unread, 3).join(' ')} ${r.summary}` } : r };
   } catch (err) { return { ok: false, error: errText(err) }; }
 });
 
@@ -1535,7 +1552,7 @@ ipcMain.handle('device:makeTraceable', async (e, req: { serial: string; pkg?: st
 ipcMain.handle('device:installReplacing', async (_e, req: { serial: string; pkg: string; files: string[]; replace?: boolean; confirmed?: boolean }) => {
   if (!req || req.confirmed !== true) return { ok: false, error: 'Installing needs explicit confirmation.' };
   if (!serialOk(req.serial) || !pkgOk(req.pkg) || !Array.isArray(req.files) || !req.files.length || !req.files.every((f) => typeof f === 'string' && isAbsolute(f) && f.endsWith('.apk') && existsSync(f))) return { ok: false, error: 'Choose APK files on disk.' };
-  return deviceCall(async () => ({ ...(await Adb.installReplacing(req.serial, req.pkg, req.files, req.replace === true)), traceable: await Adb.hasGadget(req.serial, req.pkg) }));
+  return deviceCall(async () => ({ ...(await Adb.installReplacing(req.serial, req.pkg, req.files, req.replace === true)), traceable: readMode() !== 'clean' && await Adb.hasGadget(req.serial, req.pkg) }));
 });
 ipcMain.handle('device:observe', async (e, req: { serial: string; pkg: string; seconds?: number; explore?: number; trace?: boolean; confirmed?: boolean }) => {
   if (!req || req.confirmed !== true) return { ok: false, error: 'Starting an app on the phone needs explicit confirmation.' };

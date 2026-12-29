@@ -23,7 +23,7 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { startBuild, type BuilderEvent, type BuildRequest, type BuildStack, type RunningBuild } from '../electron/builder';
 import { checkBuild } from '../electron/rebuildCheck';
 import { projectAdd } from '../electron/projects';
-import { aiChoice, extraSlot } from './settingsStore';
+import { aiChoice, cleanRoomOn, extraSlot } from './settingsStore';
 import type { HarnessId } from './ai/harness';
 
 const STACKS: BuildStack[] = ['web', 'apple', 'rust', 'godot', 'unity', 'unreal'];
@@ -48,7 +48,7 @@ export async function rebuildStart(o: StartOptions) {
   const appName = String(o.appName ?? saved.appName ?? '').trim(); if (!appName) throw new Error('Give the app\'s name (appName).');
   const notes = readNotes(dir).filter((n) => !n.used); const chosen = aiChoice('build');
   const harness = (o.ai ?? saved.ai?.harness ?? chosen.harness) as HarnessId; const model = o.model ?? (o.ai ? undefined : saved.ai?.model ?? saved.model ?? chosen.model);
-  const req: BuildRequest = { projectDir: dir, appName, stack, briefMarkdown: o.refine ? '' : brief, refine: !!o.refine, sourceKind: o.sourceKind ?? saved.sourceKind, fidelity: saved.fidelity === 'own' ? 'own' : 'close',
+  const req: BuildRequest = { projectDir: dir, appName, stack, briefMarkdown: o.refine ? '' : brief, refine: !!o.refine, sourceKind: o.sourceKind ?? saved.sourceKind, fidelity: saved.fidelity === 'own' ? 'own' : 'close', cleanRoom: cleanRoomOn(),
     notes: notes.length ? notes.map((n) => n.text).join('\n').slice(0, 2000) : undefined, ai: { harness, ...(model ? { model } : {}) }, extra: harness === 'extra' ? extraSlot() : undefined };
   if (!o.refine) mkdirSync(dir, { recursive: true });
   let resolveDone!: () => void; const done = new Promise<void>((r) => { resolveDone = r; });

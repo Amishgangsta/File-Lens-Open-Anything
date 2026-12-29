@@ -17,9 +17,13 @@
  * the findings worked out from it. The capture itself runs in the desktop app (a hidden
  * browser window); everything here is pure, so it is tested without a browser.
  */
+import { getDomain } from 'tldts';
 import { scanSecrets } from './secrets';
 
 import type { PageRuntime } from './webRuntime';
+
+/** What network.har says when nothing of a request was kept. Used by both browsers. */
+export const THEIRS = 'not saved: asked for inside a frame of another site, or of one nobody can name';
 
 export type CapturedRequest = {
   url: string;
@@ -30,9 +34,18 @@ export type CapturedRequest = {
   mimeType?: string;
   bytes?: number;
   failed?: string;
+  /** File Lens held it back, while it pressed a control: it never left. */
+  held?: true;
   /** The page that made the request. */
   pageUrl: string;
+  /** Asked for inside a frame of another site (an advert, a player): what runs there can't reach the page itself. The frame's own address was asked for by the page.
+   *  'unknown': nobody can say which frame it was. It counts as another site's then: it is only listed. */
+  otherFrame?: boolean | 'unknown';
 };
+/** What the site's own pages asked for. What frames of other sites loaded inside themselves is listed too, but it says nothing about the site. */
+export const askedByTheSite = <R extends { otherFrame?: CapturedRequest['otherFrame'] }>(requests: readonly R[]): R[] => requests.filter((r) => !r.otherFrame);
+/** The page asked for this and never got it: the site said no, or no answer came. */
+export const undelivered = (url: string, requests: CapturedRequest[]): boolean => { const rows = requests.filter((r) => r.url === url); return rows.length > 0 && rows.every((r) => !!r.failed || (r.status ?? 0) >= 400); };
 
 export type CapturedForm = { action: string; method: string; inputs: Array<{ type: string; name: string; autocomplete?: string }> };
 
@@ -53,20 +66,50 @@ export type CapturedPage = {
   text: string;
   colours: Record<string, string>;
   fonts: Record<string, string>;
-  inlineScripts: number;
-  inlineScriptBytes: number;
+  /** Not there in Clean room. */
+  inlineScripts?: number;
+  inlineScriptBytes?: number;
   /** Response headers of the page's own document. */
   headers: Record<string, string>;
-  screenshots: Array<{ view: 'desktop' | 'phone'; width: number; height: number; file: string; layoutFile?: string; /** Same view with pictures hidden and movement stopped, full page. */ plainFile?: string; /** The screenshot in sections, top to bottom. */ parts?: string[]; dataUrl?: string }>;
+  screenshots: Array<{ view: 'desktop' | 'phone'; width: number; height: number; file: string; /** Of the picture. Its measurements name the same one. */ sha256?: string; layoutFile?: string; /** Same view with pictures hidden and movement stopped, full page. */ plainFile?: string; /** The screenshot in sections, top to bottom. */ parts?: string[]; dataUrl?: string }>;
+  /** The first screen at tablet width: a picture to look at. Nothing is measured on it and nothing is compared with it. */
+  tablet?: { width: number; height: number; file: string; dataUrl?: string };
+  /** Why there is no picture at tablet width. The rest of the page is complete without it. */
+  tabletError?: string;
   error?: string;
   /** What the page did while it ran: listeners, WebMCP tools (recorded, never called), coverage. Not in Clean room. */
   runtime?: PageRuntime;
   /** What each control did when File Lens pressed it (one at a time, the page put back after each). */
   interactions?: PageInteraction[];
+  /** Steps of the scan that gave no result on this page, or only a part. */
+  missed?: MissedStep[];
 };
 
+/** What a scan does with a page, and at the end with all of them, that can go wrong while the rest goes on. */
+export type ScanStep = 'consent boxes' | 'movement' | 'moving rows' | 'standstill' | 'sections' | 'layout' | 'text lines' | 'plain picture' | 'tablet picture' | 'while it ran' | 'scripts used' | 'styles used' | 'fonts' | 'controls' | 'scripts' | 'source maps' | 'cookies' | 'network file' | 'summary' | 'back end';
+/** A step without a result, and why. What it would have shown is not known, which is something else than that there is nothing. */
+export type MissedStep = { step: ScanStep; view?: 'desktop' | 'phone'; why: string };
+/** All of a page's, the picture at tablet width included. */
+export const missedOn = (p: Pick<CapturedPage, 'missed' | 'tabletError'>): MissedStep[] => [...(p.missed ?? []), ...(p.tabletError ? [{ step: 'tablet picture' as const, why: p.tabletError }] : [])];
+export const reason = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+/** Does one step. When it goes wrong that is written down in `missed`, and the scan goes on without its result. */
+export const stepsInto = (missed: MissedStep[], view?: MissedStep['view']) => async <T>(step: ScanStep, work: () => T | Promise<T>): Promise<T | undefined> => {
+  try { return await work(); } catch (e) { missed.push({ step, ...(view ? { view } : {}), why: reason(e) }); return undefined; }
+};
+
+/** Everything a scan did not get, or only a part of, in words. Pages that could not be read at all say so themselves. */
+export const gaps = (c: Pick<WebsiteCapture, 'pages' | 'missed'>): string[] => {
+  const say = (where: string, m: MissedStep) => `${where}, ${m.step}${m.view ? ` (${m.view})` : ''}: ${m.why}`;
+  const path = (u: string) => { try { const x = new URL(u); return x.pathname + x.search; } catch { return u; } };
+  return [...c.pages.filter((p) => !p.error).flatMap((p) => missedOn(p).map((m) => say(`page ${path(p.url)}`, m))), ...(c.missed ?? []).map((m) => say('the whole scan', m))];
+};
+
+/** The pages as they are written to disk: the pictures are files there already. */
+export const withoutPictures = (pages: CapturedPage[]): CapturedPage[] => pages.map((p) => ({ ...p,
+  screenshots: p.screenshots.map((s) => ({ ...s, dataUrl: undefined })), ...(p.tablet ? { tablet: { ...p.tablet, dataUrl: undefined } } : {}) }));
+
 /** One control pressed during the scan and what was seen to happen. */
-export type PageInteraction = { label: string; kind: string; result: 'opened' | 'closed' | 'changed' | 'went to' | 'jumped to' | 'new window' | 'scrolled' | 'nothing seen'; appeared: string[]; disappeared: string[]; to?: string };
+export type PageInteraction = { label: string; /** Which one it is, when others on the page have the same label and kind: the text around it, its id, or which of how many. */ near?: string; kind: string; result: 'opened' | 'closed' | 'changed' | 'went to' | 'jumped to' | 'new window' | 'scrolled' | 'nothing seen'; appeared: string[]; disappeared: string[]; to?: string; /** What it wanted to send, like "POST /api/like". File Lens held that back. */ held?: string[] };
 
 export type CapturedScript = {
   /** Script address. Its contents were downloaded again through the inspection session. */
@@ -79,6 +122,8 @@ export type CapturedScript = {
   secrets: Array<{ label: string; severity: 'high' | 'medium'; match: string; index: number }>;
   /** Saved copy, relative to the capture folder (scripts/...), its SHA-256, and the saved source map next to it. */
   file?: string; sha256?: string; mapFile?: string;
+  /** Why its text could not be read. Then it was not looked through for secrets either. */
+  unread?: string;
 };
 
 export type CapturedCookie = {
@@ -87,6 +132,8 @@ export type CapturedCookie = {
 };
 
 export type WebsiteCapture = {
+  /** Made in Clean room (nothing read inside) or in Deep. Captures from before 0.3.2 don't say. */
+  clean?: boolean;
   /** Which browser made the capture (older captures: Chrome). */
   engine?: 'chrome' | 'firefox';
   /** Firefox scans: the public address the scan used (to check a VPN was on). */
@@ -114,18 +161,24 @@ export type WebsiteCapture = {
   /** Web fonts the pages loaded, with a saved copy of each file (fonts/ in the capture folder). */
   fonts?: Array<{ family: string; weight: string; style: string; url: string; file: string }>;
   /** Every request and answer with bodies (HAR, relative to the folder); the stand-in plays it back. Not in Clean room. */
-  network?: { file: string; entries: number; bodies: number; notSaved: number; refetched?: number; additionalEntries?: number };
+  network?: { file: string; entries: number; bodies: number; notSaved: number; refetched?: number; additionalEntries?: number; /** Entries of others, of which only the fact is noted. */ theirs?: number };
+  /** Steps for the whole capture that gave no result, or only a part. */
+  missed?: MissedStep[];
 };
+
+/** Holds nothing that was read inside the site. What is in it decides, also when it says it was made in Clean room: it can come from somebody else. */
+export const madeInCleanRoom = (c: { clean?: boolean; network?: unknown; scripts?: readonly unknown[]; fonts?: readonly unknown[]; pages?: ReadonlyArray<{ runtime?: unknown; inlineScripts?: number }> }): boolean =>
+  c.clean !== false && !c.network && !c.scripts?.length && !c.fonts?.length && !c.pages?.some((p) => p.runtime || p.inlineScripts);
 
 // ── Hosts and trackers ──────────────────────────────────────────────────────
 
-/** Approximate "same site": the last two labels, or three for two-part country domains. */
+/**
+ * The site a host belongs to: the name somebody registered, by the public list of endings under which names are given out (Mozilla's Public Suffix List, which
+ * comes with the package "tldts"). Providers who give names to their customers are in it too: one.github.io and two.github.io are two sites.
+ */
 export function siteOf(host: string): string {
   const h = host.toLowerCase().replace(/\.$/, '');
-  if (/^\d+\.\d+\.\d+\.\d+$/.test(h) || h === 'localhost' || h.includes(':')) return h;
-  const parts = h.split('.');
-  const twoPart = /^(co|com|org|net|gov|ac|edu)\.[a-z]{2}$/.test(parts.slice(-2).join('.'));
-  return parts.slice(twoPart ? -3 : -2).join('.');
+  return getDomain(h, { allowPrivateDomains: true }) ?? h; // an address or a name inside the house is a site of its own
 }
 
 export const TRACKERS: Array<{ host: RegExp; name: string; category: 'analytics' | 'advertising' | 'session replay' | 'tag manager' | 'social' | 'marketing' | 'error tracking' }> = [
@@ -168,7 +221,7 @@ export type HostSummary = { host: string; firstParty: boolean; requests: number;
 export function summariseHosts(capture: Pick<WebsiteCapture, 'startUrl' | 'requests'>): HostSummary[] {
   const site = siteOf(new URL(capture.startUrl).hostname);
   const map = new Map<string, HostSummary>();
-  for (const r of capture.requests) {
+  for (const r of askedByTheSite(capture.requests)) {
     let host: string;
     try { host = new URL(r.url).hostname; } catch { continue; }
     if (!host) continue;
@@ -248,7 +301,7 @@ const SECURITY_HEADERS: Array<[string, string]> = [
 export function analyzeWebsite(c: WebsiteCapture): WebsiteFinding[] {
   const out: WebsiteFinding[] = [];
   const start = new URL(c.startUrl);
-  const first = c.pages[0];
+  const first = c.pages[0], requests = askedByTheSite(c.requests);
   const https = (first?.url ?? c.startUrl).startsWith('https:');
 
   if (!https) {
@@ -262,6 +315,10 @@ export function analyzeWebsite(c: WebsiteCapture): WebsiteFinding[] {
     }
   }
 
+  // What could not be read was not looked through: that must not look like nothing was found
+  const unread = c.scripts.filter((s) => s.unread);
+  if (unread.length) out.push({ id: 'scripts-unread', severity: 'info', title: `Scripts that could not be read (${unread.length})`, detail: 'They were not looked through, so it is not known whether they hold secrets or point to source maps.', locations: unread.map((s) => `${s.url}: ${s.unread}`) });
+
   // Public source maps
   const maps = c.scripts.filter((s) => s.sourceMap && s.sourceMap.status === 200 && s.sourceMap.sources > 0);
   if (maps.length) {
@@ -269,7 +326,7 @@ export function analyzeWebsite(c: WebsiteCapture): WebsiteFinding[] {
   }
 
   // Mixed content
-  const mixed = https ? c.requests.filter((r) => r.url.startsWith('http:') && r.pageUrl.startsWith('https:')) : [];
+  const mixed = https ? requests.filter((r) => r.url.startsWith('http:') && r.pageUrl.startsWith('https:')) : [];
   if (mixed.length) {
     const active = mixed.filter((r) => ['Script', 'Stylesheet', 'XHR', 'Fetch', 'Document', 'WebSocket'].includes(r.type));
     out.push({ id: 'mixed-content', severity: active.length ? 'high' : 'medium', title: `Insecure (http) requests from secure pages (${mixed.length})`, detail: active.length ? 'Scripts or data are loaded over plain HTTP, so someone on the network could change them and take over the page.' : 'Images or media are loaded over plain HTTP; they can be seen or swapped on the network.', locations: mixed.slice(0, 20).map((r) => `${r.type}: ${r.url} (from ${r.pageUrl})`) });
@@ -290,7 +347,8 @@ export function analyzeWebsite(c: WebsiteCapture): WebsiteFinding[] {
   }
 
   // Security headers on the first page
-  if (first) {
+  if (first && !Object.keys(first.headers).length) out.push({ id: 'headers-unread', severity: 'info', title: 'The headers of the first page were not recorded', detail: 'So it is not known which security headers the site sends.', locations: [first.url] });
+  else if (first) {
     const missing = SECURITY_HEADERS.filter(([h]) => !(h in first.headers));
     if (missing.length) {
       out.push({ id: 'security-headers', severity: missing.some(([h]) => h === 'content-security-policy' || h === 'strict-transport-security') ? 'low' : 'info', title: `Missing security headers (${missing.length} of ${SECURITY_HEADERS.length})`, detail: missing.map(([h, why]) => `${h}: ${why}`).join('; ') + '.', locations: [first.url] });
@@ -316,13 +374,13 @@ export function analyzeWebsite(c: WebsiteCapture): WebsiteFinding[] {
   if (trackers.length) {
     out.push({ id: 'trackers', severity: 'info', title: `Trackers (${new Set(trackers.map((t) => t.tracker)).size})`, detail: 'Known analytics, advertising and session-replay services the site loads. Session replay records what visitors do on the page.', locations: trackers.map((t) => `${t.tracker} — ${t.trackerCategory} (${t.host}, ${t.requests} requests)`) });
   }
-  const thirdPartyScripts = c.requests.filter((r) => r.type === 'Script' && (() => { try { return siteOf(new URL(r.url).hostname) !== site; } catch { return false; } })());
+  const thirdPartyScripts = requests.filter((r) => r.type === 'Script' && (() => { try { return siteOf(new URL(r.url).hostname) !== site; } catch { return false; } })());
   if (thirdPartyScripts.length) {
     out.push({ id: 'third-party-scripts', severity: 'info', title: `Scripts from other sites (${thirdPartyScripts.length})`, detail: 'Each of these runs with full access to the page. If one of those sites is compromised, so is this one. Subresource Integrity (integrity="...") can pin them.', locations: [...new Set(thirdPartyScripts.map((r) => new URL(r.url).hostname))] });
   }
 
   // Failures
-  const failed = c.requests.filter((r) => r.failed || (r.status !== undefined && r.status >= 400));
+  const failed = requests.filter((r) => r.failed || (r.status !== undefined && r.status >= 400));
   if (failed.length) out.push({ id: 'failed-requests', severity: 'info', title: `Failed or error requests (${failed.length})`, detail: 'Requests that failed or returned an error status.', locations: failed.slice(0, 20).map((r) => `${r.status ?? r.failed} ${r.url}`) });
 
   const order = { high: 0, medium: 1, low: 2, info: 3 } as const;

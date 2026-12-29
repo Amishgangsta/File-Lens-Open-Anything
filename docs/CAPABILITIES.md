@@ -20,7 +20,7 @@ See the LICENSE file.
 Everything File Lens does, area by area, in the current build (Deep Lens included). The overview is in the [README](../README.md); every tool, with its command-line form, is listed by `filelens help` and served to AI agents by `filelens mcp`.
 
 ### Websites
-Visits pages in an off-screen, sandboxed browser with a temporary session: desktop and phone screenshots, exact
+Visits pages in an off-screen, sandboxed browser with a temporary session: desktop, tablet and phone screenshots, exact
 layout measurements, structure, every network request, scripts scanned for secrets, public source maps, cookies,
 trackers, security headers, mixed content and insecure forms.
 - **No page or depth limit**: scans as many pages and links deep as chosen, with a time estimate shown.
@@ -65,7 +65,8 @@ trackers, security headers, mixed content and insecure forms.
   shown in the disassembly, the function list and feature find; shared with the command line.
 - **Notebook** for each file or site: brief, findings with evidence, open questions with what would settle them,
   ideas being tested (settled only with evidence), plan, handoff note and a journal. Shared by the app and the
-  command line / AI tools (`filelens notebook <file>`), saved in ~/.config/filelens/notebooks.
+  command line / AI tools (`filelens notebook <file>`), saved in ~/.config/filelens/notebooks. Both can write at the
+  same time: the changes are put together, and nothing is lost.
 - **Getting around the code**: Go to an address, a name or a place in the file (offset:0x…), Back and Forward,
   file offsets and sections, a Bytes tab, finding bytes (with ?? wildcards) or text, and one read-only rizin
   command for anything else (`filelens goto`, `cursor`, `address`, `bytes`, `bytes-find`, `rizin`).
@@ -160,7 +161,7 @@ trackers, security headers, mixed content and insecure forms.
 
 ### Game engines
 - **Unity**: version, scenes, assets (pictures, sounds, models, text) exported, IL2CPP classes with method addresses,
-  Mono games' C# source.
+  Mono games' C# source; from the game's folder or straight from an Android app file (`.apk`).
 - **Unreal Engine**: `.pak` files and IoStore containers listed and extracted; textures to pictures.
 - **Godot**: package files, scripts back to GDScript, textures to pictures, extract.
 - Install checks for Unity, Unreal, Godot and Rust.
@@ -179,7 +180,7 @@ trackers, security headers, mixed content and insecure forms.
 
 ### Android
 - **APKs**: manifest, permissions, components, resources, every DEX class, smali, certificates and a security
-  risk score.
+  risk score; the Java source of one class straight from the app file.
 - **Phones (no root needed)**: installed apps, pull and inspect, and run-and-watch (windows, network, processes,
   crashes).
 - **Frida tracing** on unrooted phones through a traceable copy of the app.

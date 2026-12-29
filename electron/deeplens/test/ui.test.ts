@@ -17,10 +17,10 @@ import { test, vi } from 'vitest';
 // Drive images, unpacking and virus scans are slow when the whole suite runs at once.
 vi.setConfig({ testTimeout: 300_000 });
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startUi } from '../ui/server';
+import { DEEP_LENS_REFUSED, startUi } from '../ui/server';
 import { registerBuiltins } from '../plugins/index';
 registerBuiltins();
 
@@ -39,6 +39,19 @@ test('desktop app: needs its key, refuses path tricks, creates a case', async ()
   assert.match(page, /Deep <b>Lens<\/b>/);
   assert.ok(!page.includes('__KEY__'));
   close();
+});
+
+test('in Clean room it answers nothing but its page, also when it is already open, and goes on in Deep', async () => {
+  const was = process.env.XDG_CONFIG_HOME, cfg = mkdtempSync(join(tmpdir(), 'dl-clean-')), mode = (m: string) => writeFileSync(join(cfg, 'filelens', 'filelens-settings.json'), JSON.stringify({ readMode: m }));
+  process.env.XDG_CONFIG_HOME = cfg; mkdirSync(join(cfg, 'filelens')); mode('deep');
+  const { link, close } = await startUi({ root: mkdtempSync(join(tmpdir(), 'dl-ui3-')), open: false });
+  try {
+    const base = link.split('/?')[0] + '/api', h = { 'x-deeplens-key': new URL(link).searchParams.get('key')! }, get = (p: string) => fetch(`${base}/${p}`, { headers: h });
+    assert.equal((await get('cases')).status, 200); mode('clean');
+    for (const p of ['cases', 'meta', 'case?case=x', 'jobs', 'drives', 'nothing-of-the-kind']) { const r = await get(p); assert.equal(r.status, 403, p); assert.equal((await r.json()).error, DEEP_LENS_REFUSED); }
+    assert.equal((await fetch(link)).status, 200);
+    mode('deep'); assert.equal((await get('cases')).status, 200);
+  } finally { close(); if (was === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = was; }
 });
 
 test('desktop app drive copying: lists drives, refuses the system drive, non-drives and requests without the key', async () => {

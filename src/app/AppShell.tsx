@@ -14,7 +14,7 @@
 // ============================================================
 import { currentLanguage, tr } from '../locales/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useHolo, useStudy } from '../workshop/holo';
+import { useHolo } from '../workshop/holo';
 import type { HoloData } from '../workshop/model';
 import { ApkLensPage } from '../features/apk-lens/ApkLensPage';
 import { StartPage } from '../features/start/StartPage';
@@ -31,6 +31,7 @@ import zhGuide from '../../docs/README.zh-CN.md?raw';
 import jaGuide from '../../docs/README.ja.md?raw';
 import ruGuide from '../../docs/README.ru.md?raw';
 import manual from '../../docs/MANUAL.md?raw';
+import { FromInside } from './CleanRoom';
 import { Plate, Workbench, useWorkbench, GROUP_TITLE, type PlateGroup } from './Workbench';
 
 const guides = { en: '', 'de': deGuide, 'es': esGuide, 'pt-BR': pbGuide, 'fr': frGuide, 'it': itGuide, 'pl': plGuide, 'zh-CN': zhGuide, 'ja': jaGuide, 'ru': ruGuide };
@@ -44,7 +45,7 @@ export function AppShell() {
     <Workbench>
       <Cases />
       <Plate id="deeplens" title="Deep Lens" group="workbench" order={9} intro={tr("Forensic studies: targets copied read-only and fingerprinted, every action in a custody log that shows any later edit; drives, deleted files, hidden data, malware leads, a timeline and reports. Studies are kept in ~/DeepLens-cases.")}>
-        <DeepLensPlate />
+        <FromInside><DeepLensPlate /></FromInside>
       </Plate>
       <Plate id="games" title={tr("Games")} group="workbench" order={10} intro={tr("Game Enhancement: play your GameCube, Wii, Super Nintendo and PlayStation games remastered (sharper resolution, texture filtering, edge smoothing) or in their original look, with your controller found by itself. Everything stays on this computer.")}>
         <GamesPlate />
@@ -70,18 +71,13 @@ export function AppShell() {
 function Cases() {
   const wb = useWorkbench();
   const [apk, setApk] = useState<Apk | null>(null);
-  // 3D draws the very copy the report was made from, whatever happens to the file on disk meanwhile.
-  const [inside, setInside] = useState<{ id: string; file: File } | null>(null); const open = useRef(0); const copies = useRef(0);
-  const study = useStudy(inside ? { key: `apk:${inside.id}`, file: inside.file } : null, wb?.look === '3d' && wb.readMode === 'deep');
-  useHolo('apk', useMemo<HoloData | null>(() => (study ? { kind: 'parts', parts: study.parts } : null), [study]), undefined, study);
   useEffect(() => { if (apk) wb?.show('apk'); }, [apk?.key]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
-      <StartPage onOpenApk={(t) => { const key = Date.now(); open.current = key; setInside(null); setApk({ ...t, key }); wb?.log(`Opened the APK inspection${t.path ? ` for ${t.path}` : ''}`); }} />
+      <StartPage onOpenApk={(t) => { const key = Date.now(); setApk({ ...t, key }); wb?.log(`Opened the APK inspection${t.path ? ` for ${t.path}` : ''}`); }} />
       {apk && (
         <Plate id="apk" title={tr("Android app")} group="case" order={4} intro={tr("The full APK inspection: manifest, permissions, components, resources, files, DEX and Smali, native libraries, certificates, network trust, security, size and the Build Brief.")}>
-          <ApkLensPage key={apk.key} initial={{ path: apk.path, file: apk.file, stamp: apk.stamp }}
-            onFile={(file) => { if (open.current === apk.key) setInside(file && { id: `${apk.key}.${++copies.current}`, file }); }} />
+          <FromInside key={apk.key}><ApkLensPage initial={{ path: apk.path, file: apk.file, stamp: apk.stamp }} /></FromInside>
         </Plate>
       )}
     </>

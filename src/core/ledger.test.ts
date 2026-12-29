@@ -39,6 +39,19 @@ describe('rebuild ledger', () => {
     checkWithCapture(l, worse, { path: '/rebuild2/capture.json', sha256: 'bb' });
     expect(l.expectations.find((x) => x.layer === 'button')).toMatchObject({ status: 'failed' });
   });
+  it('asks a rebuild only for what the site itself does, not for what adverts in its frames do', () => {
+    const c = cap([page('https://shop.example/')], [{ url: 'https://shop.example/api/count', type: 'Fetch' }]); c.requests = c.requests.map((r) => ({ ...r, otherFrame: true }));
+    expect(ledgerFromCapture(c).some((e) => e.layer === 'api call')).toBe(false);
+  });
+  it('leaves an item as it was when the capture of the rebuild could not measure it', () => {
+    const l = ledger(), rebuilt = cap([page('http://localhost:3000/', { runtime: undefined, missed: [{ step: 'while it ran', why: 'timed out' }] })]); rebuilt.startUrl = 'http://localhost:3000/'; rebuilt.fonts = []; rebuilt.missed = [{ step: 'fonts', why: 'timed out' }];
+    expect(checkWithCapture(l, rebuilt, { path: '/rebuild/capture.json' })).toMatchObject({ unknown: 2 }); const of = (layer: string) => l.expectations.find((e) => e.layer === layer);
+    for (const layer of ['ai agent tool', 'font']) expect(of(layer)).toMatchObject({ status: 'open', note: expect.stringMatching(/^Not measured in the capture/) });
+    expect(l.checks[0]).toMatchObject({ unknown: 2 });
+    // measured and not there: that is missing
+    const seen = cap([page('http://localhost:3000/', { runtime: { listeners: [], tools: [], toolsFrom: 'File Lens recorder', notes: [] } })]); seen.startUrl = 'http://localhost:3000/'; seen.fonts = [];
+    checkWithCapture(l, seen, { path: '/rebuild2/capture.json' }); for (const layer of ['ai agent tool', 'font']) expect(of(layer)).toMatchObject({ status: 'failed' });
+  });
   it('builds from code and checks rebuilt code', () => {
     const g = { endpoints: [{ url: '${base}/api/items/${id}', via: 'fetch', file: 'a.js', line: 3 }], routes: ['/cart'], env: ['API_URL'], webmcp: [] } as unknown as JsGraph;
     const l: Ledger = { kind: 'filelens-ledger', version: 1, name: 'c', created: '', source: { kind: 'javascript app', ref: '/a', label: 'a' }, expectations: ledgerFromGraph(g), checks: [] };

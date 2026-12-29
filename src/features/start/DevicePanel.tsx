@@ -15,6 +15,7 @@
 import { tr } from '../../locales/ui';
 import { useEffect, useState } from 'react';
 import { Card } from '../../components/Card';
+import { FromInside, useCleanRoom } from '../../app/CleanRoom';
 import { makeEvidence, type Evidence, type TargetRef } from '../../core/evidence';
 import type { AdbDevice, AppRecord, DeviceInfo, InstalledApp } from '../../core/androidDevice';
 import type { DeviceRun } from '../../../electron/adb';
@@ -24,6 +25,9 @@ const btn = 'rounded border border-slate-600 px-2 py-1 text-[11px] font-medium t
 const warnBtn = 'rounded bg-amber-700 px-3 py-1 text-xs font-semibold text-white hover:bg-amber-600 disabled:opacity-40';
 const sev: Record<string, string> = { high: 'text-red-300', medium: 'text-amber-300', low: 'text-yellow-200', info: 'text-slate-400' };
 
+/** Seen inside the app while it ran, so not shown in Clean room. */
+const TRACED = 'Frida trace';
+
 /** The evidence target for an app on a phone: package name and version stand in for a file hash. */
 function appRef(pkg: string, version: string | undefined, serial: string): TargetRef {
   return { name: pkg, kind: 'file', sha256: `android-app:${pkg}@${version ?? '?'}`, path: `adb://${serial}/${pkg}` };
@@ -32,7 +36,8 @@ function appRef(pkg: string, version: string | undefined, serial: string): Targe
 /** A connected Android phone: details, installed apps, copying an app to inspect it, and "run and watch". */
 export function DevicePanel({ onOpenApk }: { onOpenApk: (t: { path: string }) => void }) {
   const api = window.electron;
-  const [evidence, setEvidence] = useState<Evidence[]>([]);
+  const [found, setEvidence] = useState<Evidence[]>([]);
+  const evidence = useCleanRoom() ? found.filter((e) => !e.source.endsWith(TRACED)) : found;
   const onAddEvidence = (e: Evidence[]) => setEvidence((prev) => [...prev, ...e.filter((x) => !prev.some((p) => p.id === x.id))]);
   const [open, setOpen] = useState(false);
   const [devices, setDevices] = useState<AdbDevice[] | null>(null);
@@ -145,7 +150,7 @@ export function DevicePanel({ onOpenApk }: { onOpenApk: (t: { path: string }) =>
     for (const c of r.crashes) ev.push(makeEvidence(ref, 'runtime', `Crash: ${c.split('\n').slice(0, 3).join(' | ')}`, `${src}; logcat`));
     for (const e of r.trace?.events ?? []) {
       const where = e.stack[0] ? ` from ${e.stack[0]}` : e.caller ? ` (called from ${e.caller})` : '';
-      ev.push(makeEvidence(ref, 'runtime', `${e.kind}: ${e.api} ${e.detail}${e.value ? ` [${e.value}]` : ''} ×${e.count}, first at ${(e.first / 1000).toFixed(1)} s${where}`, `${src}; Frida trace`));
+      ev.push(makeEvidence(ref, 'runtime', `${e.kind}: ${e.api} ${e.detail}${e.value ? ` [${e.value}]` : ''} ×${e.count}, first at ${(e.first / 1000).toFixed(1)} s${where}`, `${src}; ${TRACED}`));
     }
     onAddEvidence(ev);
   };
@@ -272,7 +277,7 @@ function RunReport({ run }: { run: DeviceRun }) {
         {list('Listening sockets', run.listening)}
         {list(`Warnings and errors in its log (of ${run.appLog.length} lines from the app)`, run.warnings.map((l) => `${l.time} ${l.level} ${l.tag}: ${l.message.split('\n')[0]}`))}
       </div>
-      {run.trace && <TraceReport events={run.trace.events} errors={run.trace.errors} />}
+      {run.trace && <FromInside><TraceReport events={run.trace.events} errors={run.trace.errors} /></FromInside>}
     </div>
   );
 }

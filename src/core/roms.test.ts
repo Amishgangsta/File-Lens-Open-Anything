@@ -1,6 +1,20 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 import { describe, expect, it } from 'vitest';
 import { identifyRom } from './roms';
-import { identifyFile } from './triage';
+import { fromOutside, identifyFile } from './triage';
 
 const put = (b: Uint8Array, o: number, bytes: number[] | string) => { const a = typeof bytes === 'string' ? [...bytes].map((c) => c.charCodeAt(0)) : bytes; b.set(a, o); };
 
@@ -99,5 +113,6 @@ describe('Sega Dreamcast discs', () => {
     ip(0, 'SEGA SEGAKATANA '); ip(0x10, 'SEGA ENTERPRISES'); ip(0x20, '2F0A GD-ROM1/1  '); ip(0x30, ' U      '); ip(0x40, 'T-9701N   '); ip(0x4a, 'V1.006'); ip(0x50, '19990909'); ip(0x60, '1ST_READ.BIN    '); ip(0x70, 'MIDWAY          '); ip(0x80, 'MORTAL KOMBAT GOLD');
     expect(readDreamcastHeader(raw)).toMatchObject({ title: 'MORTAL KOMBAT GOLD', maker: 'MIDWAY', product: 'T-9701N', version: 'V1.006', releaseDate: '1999-09-09', regions: 'USA', bootFile: '1ST_READ.BIN', sectorSize: 2352 });
     expect(identifyFile({ name: 'Game (Track 03).bin', size: raw.length, head: raw })).toMatchObject({ kind: 'dc-track' });
+    for (const f of [{ name: 'Game.gdi', size: gdi.length, head: new TextEncoder().encode(gdi) }, { name: 'Game (Track 03).bin', size: raw.length, head: raw }]) { const t = identifyFile(f); expect(t.plainEnglish).toMatch(/tracks, each|boot header/); expect(fromOutside(t, 'file').plainEnglish).not.toMatch(/\d|boot|program/); }
   });
 });

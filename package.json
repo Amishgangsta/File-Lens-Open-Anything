@@ -1,6 +1,6 @@
 {
   "name": "filelens",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "type": "module",
   "main": "dist-electron/main.js",
@@ -138,7 +138,8 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-i18next": "^18.0.4",
-    "three": "^0.180.0"
+    "three": "^0.180.0",
+    "tldts": "^7.6.10"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",

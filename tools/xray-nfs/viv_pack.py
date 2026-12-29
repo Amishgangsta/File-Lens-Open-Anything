@@ -1,3 +1,17 @@
+# ============================================================
+# ORIGINAL SOFTWARE
+#
+# Creator: Randy Vickers
+# Software Architect: Randy Vickers
+# Copyright (c) 2026 Randy Vickers
+#
+# License: MIT
+# File Lens is distributed under the MIT License, permitting use,
+# modification, redistribution, and commercial application, subject to
+# preservation of the original copyright and license notices; attribution
+# to File Lens by Randy Vickers is encouraged.
+# See the LICENSE file.
+# ============================================================
 # NFS Most Wanted 5-1-0 (PSP) car .viv: BIG4 archive -> zlib level 9 -> 4-byte little-endian size header.
 # BIG4: "BIG4", total size (LE), count (BE), header size (BE); directory of offset, size (BE) and name; files on 128-byte boundaries.
 import struct, zlib

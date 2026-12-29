@@ -54,6 +54,11 @@ describe('back-end map', () => {
     expect(profile.sample).not.toContain('a@b.co');
     expect(m.api.find((a) => a.name === 'payment.getPromoInfo')!.answerShape).toContain('isActive: boolean');
   });
+  it('leaves out what an advert or a player in a frame of its own asks for', () => {
+    const theirs = { url: 'https://api.example.ai/api/advert/count', method: 'POST', type: 'Fetch', status: 200, pageUrl: 'https://example.ai/' };
+    const names = (more: object[]) => mapBackend({ ...input, requests: [...input.requests, ...more] as typeof input.requests }).api.map((a) => a.name);
+    expect(names([theirs])).toContain('POST /api/advert/count'); expect(names([{ ...theirs, otherFrame: true }])).toEqual(names([]));
+  });
   it('finds AI models with providers, routes and costs', () => {
     expect(m.aiModels.find((x) => x.id === 'flux-2-pro')).toMatchObject({ provider: 'wavespeed', model: 'wavespeed-ai/flux-2-pro/text-to-image', cost: 'coinCost 15', enabled: false });
     expect(m.aiModels.find((x) => x.id === 'wan-3.0')).toMatchObject({ route: 'mulerouter', cost: 'costMultiplier 2.5' });

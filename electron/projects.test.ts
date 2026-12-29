@@ -34,6 +34,9 @@ describe('build projects', () => {
     projectAdd(b); projectAdd(b);
     expect(projectsList()).toEqual([expect.objectContaining({ name: 'Shop', stack: 'web', exists: true, layoutMatch: 91.5 })]);
     const s = projectShow('Shop'); expect(s.size.files).toBe(4); expect(s.checks.last?.layoutMatch).toBe(91.5); expect(s.recentActivity.at(-1)).toBe('ran npm run build');
+    // The builder's log can hold what was read inside; in Clean room it is shown only of a build that never was in Deep.
+    const was = process.env.XDG_CONFIG_HOME, settings = join(home, 'config', 'filelens'); mkdirSync(settings, { recursive: true }); writeFileSync(join(settings, 'filelens-settings.json'), '{"readMode":"clean"}'); process.env.XDG_CONFIG_HOME = join(home, 'config');
+    try { expect(projectShow('Shop').recentActivity).toEqual([expect.stringMatching(/^Not shown: Clean room/)]); } finally { if (was === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = was; }
     expect(projectRename(b, 'Shop rebuild').name).toBe('Shop rebuild'); expect(projectShow('Shop rebuild').dir).toBe(b);
     const c = projectDuplicate('Shop rebuild', join(home, 'shop-try')); expect(c.name).toBe('Shop rebuild (copy)');
     expect(existsSync(join(home, 'shop-try', 'src', 'App.tsx'))).toBe(true); expect(existsSync(join(home, 'shop-try', 'node_modules'))).toBe(false);

@@ -13,8 +13,9 @@
 // See the LICENSE file.
 // ============================================================
 import { tr } from '../../locales/ui';
-import { useEffect, useMemo, useState } from 'react';
-import { SURVEY_LEVELS, surveyEstimate, surveyMarkdown, surveyUrls, type Survey, type SurveyLevel } from '../../core/survey';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { SURVEY_LEVELS, surveyEstimate, surveyMarkdown, scriptsHidden, surveyUrls, withoutScripts, type Survey, type SurveyLevel } from '../../core/survey';
+import { useCleanRoom } from '../../app/CleanRoom';
 import { MarkdownView } from '../../components/MarkdownView';
 
 const btn = 'rounded border border-slate-600 px-3 py-1.5 text-xs font-medium text-slate-100 hover:bg-slate-800 disabled:opacity-40';
@@ -30,7 +31,18 @@ export function WebsiteSurvey({ url, busy, onScan }: { url: string; busy: boolea
   const [startedAt, setStartedAt] = useState(0);
   const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
-  const [survey, setSurvey] = useState<Survey | null>(null);
+  const [made, setSurvey] = useState<Survey | null>(null), clean = useCleanRoom();
+  const survey = made && clean ? withoutScripts(made) : made;
+  // Begun in Deep, the steps can name what it reads in the scripts: Clean room shows only the clock.
+  const [begunInDeep, setBegunInDeep] = useState(false), unseen = clean && begunInDeep;
+  // It was handed over in Clean room, without its back end. Deep has all of it; which pages are ticked stays.
+  const readAgain = useRef<string | null>(null);
+  useEffect(() => {
+    if (clean) { readAgain.current = null; return; }
+    if (!api || !made?.folder || !scriptsHidden(made) || readAgain.current === made.folder) return;
+    readAgain.current = made.folder;
+    void api.surveyLoad(made.folder).then((r) => { if (r.ok) setSurvey((s) => (s && s.folder === made.folder ? { ...r.result, rows: s.rows } : s)); });
+  }, [api, clean, made]);
   const [saved, setSaved] = useState<Array<{ folder: string; startUrl: string; level: SurveyLevel; at: string; totalPages: number }>>([]);
   const [showBackend, setShowBackend] = useState(false);
   useEffect(() => { if (!running) return; const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, [running]);
@@ -40,7 +52,7 @@ export function WebsiteSurvey({ url, busy, onScan }: { url: string; busy: boolea
   if (!api) return null;
 
   async function run() {
-    setRunning(true); setError(null); setStage(null); setStartedAt(Date.now());
+    setRunning(true); setError(null); setStage(null); setStartedAt(Date.now()); setBegunInDeep(!clean);
     const r = await api!.surveyRun(url, level);
     setRunning(false);
     if (!r.ok) { setError(r.error); return; }
@@ -79,8 +91,8 @@ export function WebsiteSurvey({ url, busy, onScan }: { url: string; busy: boolea
         <div className="mt-2 text-[11px]">
           <span className="flex items-center gap-2 text-cyan-300"><span className="inline-block h-2 w-2 animate-pulse rounded-full bg-cyan-400" />
             <span className="font-mono text-slate-200">{Math.floor((now - startedAt) / 60000)}:{String(Math.floor((now - startedAt) / 1000) % 60).padStart(2, '0')}</span>
-            <span className="truncate">{stage?.stage ?? 'Starting'}</span>{stage && stage.total > 1 && <span className="text-slate-500">{stage.done}{" " + tr("of") + " "}{stage.total}</span>}</span>
-          {stage && stage.total > 1 && <div className="mt-1 h-1 rounded bg-slate-800"><div className="h-1 rounded bg-cyan-500" style={{ width: `${Math.min(100, (stage.done / stage.total) * 100)}%` }} /></div>}
+            <span className="truncate">{unseen ? tr("Surveying…") : stage?.stage ?? 'Starting'}</span>{!unseen && stage && stage.total > 1 && <span className="text-slate-500">{stage.done}{" " + tr("of") + " "}{stage.total}</span>}</span>
+          {!unseen && stage && stage.total > 1 && <div className="mt-1 h-1 rounded bg-slate-800"><div className="h-1 rounded bg-cyan-500" style={{ width: `${Math.min(100, (stage.done / stage.total) * 100)}%` }} /></div>}
         </div>)}
       {error && <p className="mt-2 rounded bg-red-950/40 px-3 py-2 text-xs text-red-300">{error}</p>}
 
@@ -90,12 +102,12 @@ export function WebsiteSurvey({ url, busy, onScan }: { url: string; busy: boolea
             <Stat label={tr("Pages found")} value={survey.totalPages.toLocaleString()} note={survey.sitemaps.length ? `from ${survey.sitemaps.length} sitemap file(s) and links` : 'from links (no sitemap)'} />
             <Stat label={tr("Kinds of page")} value={String(survey.rows.length)} note={`${survey.rows.filter((r) => r.kind === 'group').length} groups sharing a design, ${survey.rows.filter((r) => r.kind === 'one-off').length} one-off pages`} />
             <Stat label={tr("Languages")} value={String(langs.length + 1)} note={langs.length ? `translations: ${langs.map(([k, n]) => `${k} ${n}`).join(', ')}` : 'one language'} />
-            <Stat label={tr("Full inspection of ticked rows")} value={`${est.visits} visits`} note={`about ${est.minutes >= 60 ? `${Math.floor(est.minutes / 60)} h ${est.minutes % 60} min` : `${est.minutes} min`}${est.bytes ? `, about ${size(est.bytes)} of disk` : ''}`} />
+            <Stat label={tr("Full inspection of ticked rows")} value={`${est.visits} visits`} note={`about ${est.minutes >= 60 ? `${Math.floor(est.minutes / 60)} h ${est.minutes % 60} min` : `${est.minutes} min`}${est.bytes ? `, about ${size(est.bytes)} of disk` : ''}. ${tr("A page with many buttons takes longer: up to 10 minutes for pressing them.")}`} />
           </div>
           {survey.backend && (
             <div className="mt-2 rounded border border-slate-700 p-2 text-xs text-slate-300">
               <span className="font-semibold text-slate-100">{tr("Back end:") + " "}</span>
-              {survey.backend.apiCalls}{" " + tr("kinds of API call in") + " "}{survey.backend.apiGroups}{" " + tr("groups · AI:") + " "}{survey.backend.aiProviders.slice(0, 8).join(', ') || 'none seen'} ({survey.backend.aiModels}{" " + tr("models) · payments:") + " "}{survey.backend.payments.join(', ') || 'none seen'}{survey.backend.prices.length ? ` · prices: ${survey.backend.prices.slice(0, 3).join('; ')}` : ''}{survey.backend.packs.length ? ` · packs: ${survey.backend.packs.join('; ')}` : ''}{" " + tr("· built with:") + " "}{survey.backend.builtWith.join(', ') || '—'}
+              {survey.backend.apiCalls}{" " + tr("kinds of API call in") + " "}{survey.backend.apiGroups}{" "}{survey.clean ? `${tr("groups · AI:").split(/[·・]/)[0].trim()} · ${tr("Inside")}: ${tr("not looked at (Clean room)")}` : <>{tr("groups · AI:") + " "}{survey.backend.aiProviders.slice(0, 8).join(', ') || 'none seen'} ({survey.backend.aiModels}{" " + tr("models) · payments:") + " "}{survey.backend.payments.join(', ') || 'none seen'}{survey.backend.prices.length ? ` · prices: ${survey.backend.prices.slice(0, 3).join('; ')}` : ''}{survey.backend.packs.length ? ` · packs: ${survey.backend.packs.join('; ')}` : ''}{" " + tr("· built with:") + " "}{survey.backend.builtWith.join(', ') || '—'}</>}
               <button className="ml-2 text-cyan-300 underline" onClick={() => setShowBackend((v) => !v)}>{showBackend ? tr("Hide the full back end") : tr("Show the full back end")}</button>
               {showBackend && <MarkdownView markdown={survey.backend.markdown} className="mt-2 max-w-5xl" />}
             </div>)}
@@ -125,7 +137,7 @@ export function WebsiteSurvey({ url, busy, onScan }: { url: string; busy: boolea
           {survey.notes.length > 0 && <ul className="mt-2 list-disc pl-5 text-[11px] text-slate-400">{survey.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
           <div className="mt-3 flex items-center gap-2">
             <button className={primary} disabled={busy || !est.visits} onClick={() => onScan(surveyUrls(survey.rows))}>{tr("Scan these (")}{est.visits}{" " + tr("pages)")}</button>
-            <span className="text-[11px] text-slate-500">{tr("The full inspection visits the ticked rows: screenshots, every control pressed, network, scripts and the back-end map.")}</span>
+            <span className="text-[11px] text-slate-500">{tr("The full inspection visits the ticked rows: screenshots, every control pressed on each page (10 minutes a page at most), network, scripts and the back-end map.")}</span>
           </div>
         </div>)}
     </div>

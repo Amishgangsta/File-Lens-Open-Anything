@@ -67,18 +67,26 @@ export const secretsScan: Plugin = {
   auto: false,
   handles: () => true,
   async run(t, ctx) {
-    const hits: Hit[] = [];
+    const hits: Hit[] = [], missed: string[] = []; // what was too large or unreadable: then finding nothing says nothing
     if (t.head.length >= 4 && t.head.readUInt32LE(0) === 0x04034b50) {
-      for (const e of readZip(t.casePath).entries) {
-        if (e.name.endsWith('/') || e.size > 32 * 1024 * 1024 || /\.(png|jpe?g|webp|gif|ttf|otf|so|mp3|mp4|ogg)$/i.test(e.name)) continue;
-        try { hits.push(...scanText(readZipEntry(t.casePath, e).toString('latin1'), `packaged ${e.name}`)); } catch { /* unreadable entry: skipped */ }
+      const { entries, whole } = readZip(t.casePath, 64 * 1024 * 1024);
+      if (!whole) missed.push('the end of the list of files in the archive');
+      for (const e of entries) {
+        if (e.name.endsWith('/') || /\.(png|jpe?g|webp|gif|ttf|otf|so|mp3|mp4|ogg)$/i.test(e.name)) continue;
+        if (e.size > 32 * 1024 * 1024) { missed.push(`packaged ${e.name}`); continue; }
+        try {
+          const data = readZipEntry(t.casePath, e);
+          if (data.length !== e.size) missed.push(`packaged ${e.name}`); // shorter or otherwise not what the list says (cut off, encrypted): not searched as a whole
+          hits.push(...scanText(data.toString('latin1'), `packaged ${e.name}`));
+        } catch { missed.push(`packaged ${e.name}`); }
       }
     } else if ((t.ref.size ?? 0) <= 64 * 1024 * 1024) {
       hits.push(...scanText(readFileSync(t.casePath).toString('latin1'), 'whole file'));
-    }
+    } else missed.push('the file itself (over 64 MB)');
     const workRoot = dirname(ctx.workDir);
     for (const f of listFilesRec(workRoot)) {
-      if (f.startsWith(ctx.workDir) || /mapping\.tiny$|jadx\.log$|entries\.json$/.test(f) || statSync(f).size > 8 * 1024 * 1024) continue;
+      if (f.startsWith(ctx.workDir) || /mapping\.tiny$|jadx\.log$|entries\.json$/.test(f)) continue;
+      if (statSync(f).size > 8 * 1024 * 1024) { missed.push(`derived ${relative(workRoot, f)}`); continue; }
       hits.push(...scanText(readFileSync(f).toString('latin1'), `derived ${relative(workRoot, f)}`));
     }
     const seen = new Set<string>();
@@ -94,6 +102,12 @@ export const secretsScan: Plugin = {
         confidence: h.rule.generic ? 'derived' : 'observed',
       }));
     }
-    return { evidence: ev, summary: ev.length ? `${ev.length} possible secrets` : 'nothing found' };
+    const found = ev.length ? `${ev.length} possible secrets` : missed.length ? 'nothing found in what was searched' : 'nothing found';
+    if (missed.length) ev.push(makeEvidence(t.ref, 'secrets-scan', {
+      operation: 'secrets-not-searched',
+      observation: `${missed.length} part(s) were not searched (too large or unreadable): ${missed.slice(0, 10).join(', ')}${missed.length > 10 ? ', …' : ''}. Secrets may be there.`,
+      source: 'secrets search', confidence: 'observed',
+    }));
+    return { evidence: ev, summary: missed.length ? `${found}; ${missed.length} part(s) not searched` : found };
   },
 };

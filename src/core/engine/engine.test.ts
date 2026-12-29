@@ -84,6 +84,20 @@ describe('built-in engine: other processors', () => {
     expect(classify('riscv', 'ret', '').flow).toBe('ret');
     expect(classify('riscv', 'bnez', 'a0, 0x30')).toEqual({ flow: 'cond', target: 0x30 });
   });
+  it('reads ahead in short steps without changing an instruction: Thumb conditions and MIPS delay slots across the steps', async () => {
+    await engineReady('arm'); await engineReady('mips');
+    const show = (x: ReturnType<typeof decode>) => x.map((o) => `${o.addr} ${o.text}`);
+    // n plain instructions, then it / itt / ite / itttt / itte with their moves, then bx lr
+    const groups = [[0xbf08, 1], [0xbf04, 2], [0xbf0c, 2], [0xbf01, 4], [0xbf06, 3]] as const, thumb = { arch: 'arm', bits: 32, bigEndian: false, thumb: true } as const;
+    for (let n = 0; n < 60; n++) for (const [it, moves] of groups) {
+      const code = [...Array<number>(n).fill(0x3001), it, ...Array.from({ length: moves }, (_, k) => 0x2100 + k), 0x4770], bytes = Uint8Array.from(code.flatMap((x) => [x & 255, x >> 8]));
+      const ops = decode(thumb, bytes, 0x1000, 4096, true); expect(ops.length).toBe(code.length); expect(show(ops)).toEqual(show(decode(thumb, bytes, 0x1000, 4096, false)));
+      for (const o of ops.slice(n + 1, -1)) expect(o.mnemonic, `${n} before ${it.toString(16)}`).toMatch(/^mov(eq|ne)$/);
+    }
+    const mips = { arch: 'mips', bits: 32, bigEndian: true } as const, word = (w: number) => [w >>> 24, (w >>> 16) & 255, (w >>> 8) & 255, w & 255];
+    for (let n = 0; n < 60; n++) { const ops = decode(mips, Uint8Array.from([...Array<number>(n).fill(0x24420001), 0x03e00008, 0x24420002, 0x24420003].flatMap(word)), 0x1000, 4096, true); expect(ops.length).toBe(n + 2); expect(ops[n].flow).toBe('ret'); expect(ops[n + 1].text).toMatch(/2$/); }
+  });
+
   it('decodes ARM64 through the built-in Capstone', async () => {
     await engineReady('arm64');
     const ops = decode({ arch: 'arm64', bits: 64, bigEndian: false }, new Uint8Array([0xfd, 0x7b, 0xbf, 0xa9, 0x02, 0x00, 0x00, 0x94, 0xc0, 0x03, 0x5f, 0xd6]), 0x4000, 10, false);

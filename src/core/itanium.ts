@@ -55,15 +55,25 @@ const OPS: Record<string, [string, number]> = {
 
 class Fail extends Error {}
 
+/**
+ * A short mangled name can stand for one that doubles with every few bytes. No readable name is longer than the first, and all the text and steps
+ * that go into making one stay below the second. Counted anew by every demangleCpp, which runs from start to end without a break.
+ */
+const LONGEST = 1 << 20, WORK_MOST = 16 << 20;
+let work = 0;
+const tick = (n = 1) => { if ((work += n) > WORK_MOST) throw new Fail('too long'); };
+const held = (s: string) => { if (s.length > LONGEST) throw new Fail('too long'); tick(s.length + 1); return s; };
+
 /** Closes a template argument list the way GNU c++filt does ("> >"). */
 const angle = (args: string[]) => {
   // An empty parameter pack prints nothing; when it is last, c++filt also leaves out the space before ">".
   const lastEmpty = args.length > 0 && args[args.length - 1] === '';
   const str = args.filter((x) => x !== '').join(', ');
-  return `<${str}${str.endsWith('>') && !lastEmpty ? ' ' : ''}>`;
+  return held(`<${str}${str.endsWith('>') && !lastEmpty ? ' ' : ''}>`);
 };
 
-function render(t: T, decl = ''): string {
+const render = (t: T, decl = ''): string => held(rendered(t, decl));
+function rendered(t: T, decl: string): string {
   switch (t.k) {
     case 'name': return t.s + decl;
     case 'list': return t.items.map((x) => render(x)).join(', ');
@@ -89,6 +99,7 @@ function render(t: T, decl = ''): string {
 }
 const nameOf = (t: T) => render(t);
 function findList(t: T): Extract<T, { k: 'list' }> | undefined {
+  tick();
   if (t.k === 'list') return t;
   if (t.k === 'ptr' || t.k === 'cv' || t.k === 'arr') return findList(t.t);
   if (t.k === 'pm') return findList(t.cls) ?? findList(t.t);
@@ -96,6 +107,7 @@ function findList(t: T): Extract<T, { k: 'list' }> | undefined {
   return undefined;
 }
 function replaceList(t: T, list: T, item: T): T {
+  tick();
   if (t === list) return item;
   switch (t.k) {
     case 'ptr': case 'cv': case 'arr': return { ...t, t: replaceList(t.t, list, item) };
@@ -150,7 +162,7 @@ class Parser {
     const ps = params.length === 1 && params[0].k === 'name' && params[0].s === 'void' ? '' : params.map((p) => render(p)).filter((x) => x !== '').join(', ');
     const out = `${ret && !noReturn ? render(ret) + ' ' : ''}${n.text}(${ps})${n.q}`;
     if (!top) this.tmpl = saveT;
-    return out;
+    return held(out);
   }
   special(): string {
     const two = this.s.slice(this.i, this.i + 2);
@@ -211,7 +223,7 @@ class Parser {
       else if (c === 'D' && /[tT]/.test(this.peek(1))) { const t = this.type(); cur = nameOf(t); last = cur; }
       else if (c === 'I') {
         args = this.templateArgs();
-        cur += (cur.endsWith('<') ? ' ' : '') + angle(args.map((a) => render(a)));
+        cur = held(cur + (cur.endsWith('<') ? ' ' : '') + angle(args.map((a) => render(a))));
         if (this.peek() !== 'E') this.subs.push({ k: 'name', s: cur });
         first = false; continue;
       } else if (c === 'M') { this.i++; continue; }
@@ -222,7 +234,7 @@ class Parser {
       }
       if (this.peek() === 'I') {
         args = this.templateArgs();
-        cur += (cur.endsWith('<') ? ' ' : '') + angle(args.map((a) => render(a)));
+        cur = held(cur + (cur.endsWith('<') ? ' ' : '') + angle(args.map((a) => render(a))));
         if (this.peek() !== 'E') this.subs.push({ k: 'name', s: cur });
       }
       first = false;
@@ -240,7 +252,7 @@ class Parser {
     void outerSubs;
     const n = this.name();
     this.discriminator();
-    return { text: `${enc}::${n.text}`, args: n.args, ctor: n.ctor };
+    return { text: held(`${enc}::${n.text}`), args: n.args, ctor: n.ctor };
   }
   discriminator() {
     if (this.peek() !== '_') return;
@@ -387,7 +399,8 @@ class Parser {
     return `(${tn})${v}`;
   }
   /** Expressions inside template arguments and decltype (the common forms). */
-  expression(): string {
+  expression(): string { return held(this.expressed()); }
+  private expressed(): string {
     const two = this.s.slice(this.i, this.i + 2);
     if (this.peek() === 'L') return this.literal();
     if (this.peek() === 'T') return nameOf(this.templateParam());
@@ -419,6 +432,7 @@ class Parser {
 export function demangleCpp(mangled: string): string {
   const m = /^_?_Z/.exec(mangled);
   if (!m) return mangled;
+  work = 0;
   try {
     const p = new Parser(mangled.slice(m[0].length));
     let out = p.encoding(true);
@@ -428,7 +442,7 @@ export function demangleCpp(mangled: string): string {
       if (!clones) return mangled;
       for (const c of rest.match(/\.[A-Za-z_]+(\.\d+)*|\.\d+/g) ?? []) out += ` [clone ${c}]`;
     }
-    return out;
+    return held(out);
   } catch (e) {
     if (e instanceof Fail || e instanceof RangeError) return mangled;
     throw e;

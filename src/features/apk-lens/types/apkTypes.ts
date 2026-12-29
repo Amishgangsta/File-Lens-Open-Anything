@@ -171,8 +171,10 @@ export type DexClass = {
 export type ElfFileSummary = {
   path: string;
   status: 'decoded' | 'failed' | 'unsupported';
+  /** The kind of processor, or why the library was not read. */
   arch: string;
-  bits: 32 | 64;
+  /** null: not read, so not known. */
+  bits: 32 | 64 | null;
   importedSymbols: string[];
   exportedSymbols: string[];
   rodataStrings: string[];
@@ -259,6 +261,8 @@ export type SecurityFinding = {
 
 export type SecurityReport = {
   findings: SecurityFinding[];
+  /** Part of the app was not read, so the score and the findings say nothing about that part. */
+  incomplete?: boolean;
   riskScore: number;
   obfuscationRatio: number;
   obfuscationVerdict: 'none' | 'partial' | 'heavy';

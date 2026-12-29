@@ -1,9 +1,24 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 import { describe, it, expect, afterAll } from 'vitest';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { RizinSession, runGhidra, readDecompileCache } from './codeview';
+import { sha256OfFile } from './targets';
 
 const LS = '/usr/bin/ls';
 const TRUE = '/usr/bin/true';
@@ -72,7 +87,7 @@ describe.skipIf(!hasRizin || !hasGhidra || !existsSync(TRUE))('Ghidra decompiles
     const o = await s.analyse(() => {});
     s.close();
     const addrs = o.functions.filter((f) => !f.isImport).map((f) => f.addr);
-    const sha = 'a'.repeat(64);
+    const sha = await sha256OfFile(TRUE); // the real one: a run for another file's fingerprint is refused
     const opts = { analyzeHeadless: '/usr/local/bin/analyzeHeadless', scriptDir: join(__dirname, 'ghidra'), cacheRoot: root, path: TRUE, sha256: sha, baseAddress: o.baseAddress, addresses: addrs, limit: 5000, onProgress: () => {} };
     const c = await runGhidra(opts);
     expect(c.missing).toEqual([]);

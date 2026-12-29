@@ -53,6 +53,7 @@ export type SurveyRow = {
   sameDesign?: boolean;
   controls?: number;
 };
+export type SurveyBackend = { builtWith: string[]; apiCalls: number; apiGroups: number; aiProviders: string[]; aiModels: number; payments: string[]; prices: string[]; packs: string[]; markdown: string };
 export type Survey = {
   startUrl: string;
   level: SurveyLevel;
@@ -63,8 +64,12 @@ export type Survey = {
   /** Pages per language prefix (en = no prefix). */
   languages: Record<string, number>;
   rows: SurveyRow[];
+  /** Made in Clean room: no script was read. */
+  clean?: boolean;
   /** Level 3: the back end in short. */
-  backend?: { builtWith: string[]; apiCalls: number; apiGroups: number; aiProviders: string[]; aiModels: number; payments: string[]; prices: string[]; packs: string[]; markdown: string };
+  backend?: SurveyBackend;
+  /** The same, worked out from the requests alone, without a word from the scripts: all that Clean room shows. */
+  backendOutside?: SurveyBackend;
   notes: string[];
 };
 
@@ -132,7 +137,7 @@ export function groupPages(urls: string[], startUrl: string): { rows: SurveyRow[
   return { rows, languages, total: seen.size };
 }
 
-/** Visits, minutes and disk for a full inspection of the ticked rows (about 100 s a page with pressing every control). */
+/** Visits, minutes and disk for a full inspection of the ticked rows (reckoned at 100 s a page: about 10 s for the page and 2.3 s for a button, so some 40 buttons. How many a page has is not known before, so the text says that more take longer). */
 export function surveyEstimate(rows: SurveyRow[]): { visits: number; minutes: number; bytes?: number } {
   const picked = rows.filter((r) => r.recommended);
   const visits = picked.reduce((n, r) => n + r.examples.length, 0);
@@ -164,7 +169,7 @@ export function surveyMarkdown(s: Survey): string {
     `- **Pages found:** ${s.totalPages}${s.sitemaps.length ? ` (from ${s.sitemaps.length} sitemap file(s) and links)` : ' (from links; the site has no sitemap)'}`,
     `- **Kinds of page:** ${s.rows.length} (${s.rows.filter((r) => r.kind === 'group').length} groups sharing a design, ${s.rows.filter((r) => r.kind === 'one-off').length} one-off pages)`,
     ...(langs.length ? [`- **Languages besides the main one:** ${langs.join(', ')}`] : []),
-    `- **Full inspection of the ticked rows:** ${est.visits} visits, about ${est.minutes} minutes${est.bytes ? `, about ${mb(est.bytes)} of disk` : ''}`, ''];
+    `- **Full inspection of the ticked rows:** ${est.visits} visits, about ${est.minutes} minutes${est.bytes ? `, about ${mb(est.bytes)} of disk` : ''}. A page with many buttons takes longer: up to 10 minutes for pressing them.`, ''];
   if (s.backend) {
     const b = s.backend;
     out.push('## Back end in short', '', `- **Built with:** ${b.builtWith.join(', ') || '—'}`, `- **API calls:** ${b.apiCalls} kinds in ${b.apiGroups} groups`, `- **AI providers and routes:** ${b.aiProviders.join(', ') || '—'} (${b.aiModels} models)`, `- **Payments:** ${b.payments.join(', ') || '—'}`, `- **Prices:** ${b.prices.join('; ') || '—'}${b.packs.length ? `; packs ${b.packs.join('; ')}` : ''}`, '');
@@ -178,3 +183,17 @@ export function surveyMarkdown(s: Survey): string {
   if (s.backend) out.push(s.backend.markdown.replace(/^# .*\n+/, '').replace(/^(#{2,5}) /gm, '#$1 '));
   return out.join('\n');
 }
+
+const HIDDEN = 'Clean room is on: the back end of this survey was read from the scripts, so it is not shown.';
+const OUTSIDE = 'Clean room is on: the back end is shown as far as the requests alone tell it.';
+/**
+ * Clean room: the survey without what its scripts said. What the requests alone say is worked out by the survey itself and kept apart. Older surveys did
+ * not do that: where their back end comes from nobody can tell from looking at it, so it is not shown.
+ */
+export function withoutScripts(s: Survey): Survey {
+  const note = (n: string) => (s.notes.includes(n) ? s.notes : [...s.notes, n]);
+  if (s.backendOutside) return s.clean ? { ...s, backend: s.backendOutside } : { ...s, backend: s.backendOutside, notes: note(OUTSIDE) };
+  return s.backend ? { ...s, backend: undefined, notes: note(HIDDEN) } : s;
+}
+/** Is this one of those? In Deep it is read again, to have all of it. */
+export const scriptsHidden = (s: Survey): boolean => s.notes.includes(HIDDEN) || s.notes.includes(OUTSIDE);

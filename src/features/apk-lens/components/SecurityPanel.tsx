@@ -143,6 +143,8 @@ export function SecurityPanel({ report }: Props) {
   const infoCount = sorted.filter((f) => f.severity === 'info').length;
 
   const { permissionsByTier: pt } = security;
+  // A score under 30 from a part of the app is no clearance for the whole of it.
+  const unknown = security.incomplete && security.riskScore < 30;
 
   return (
     <Card>
@@ -150,9 +152,9 @@ export function SecurityPanel({ report }: Props) {
       <p className="mt-1 text-sm text-slate-400">{tr("Static analysis of DEX bytecode, string literals, permissions, and exported components.")}</p>
 
       {/* Risk score */}
-      <div className={`mt-4 flex items-center gap-4 rounded border p-4 ${scoreBg(security.riskScore)}`}>
+      <div className={`mt-4 flex items-center gap-4 rounded border p-4 ${unknown ? 'border-amber-700/50 bg-amber-950/20' : scoreBg(security.riskScore)}`}>
         <div className="text-center">
-          <p className={`text-4xl font-bold tabular-nums ${scoreColor(security.riskScore)}`}>
+          <p className={`text-4xl font-bold tabular-nums ${unknown ? 'text-amber-400' : scoreColor(security.riskScore)}`}>
             {security.riskScore}
           </p>
           <p className="text-xs text-slate-500">/ 100</p>
@@ -160,7 +162,8 @@ export function SecurityPanel({ report }: Props) {
         <div>
           <p className="text-sm font-semibold text-slate-200">{tr("Risk Score")}</p>
           <p className="text-xs text-slate-400">
-            {security.riskScore >= 60 ? tr("High risk — significant suspicious patterns detected.")
+            {unknown ? tr("Not everything was read, so a low score says nothing.")
+              : security.riskScore >= 60 ? tr("High risk — significant suspicious patterns detected.")
               : security.riskScore >= 30 ? tr("Moderate risk — some areas warrant review.")
               : tr("Low risk — no major red flags found.")}
           </p>

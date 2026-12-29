@@ -15,10 +15,11 @@
 /** Application report: a saved website scan and/or HAR, HTML, CSS, screenshots and recorded steps, tied into one report. */
 import { currentLanguage, tr } from '../../locales/ui';
 import { useEffect, useState } from 'react';
+import { FromInside } from '../../app/CleanRoom';
 import { reportWords } from '../../locales/reports';
 import { requestType, route, stepText, type AppReport } from '../../core/appReport';
 
-type Built = { report: AppReport; folder: string; markdown: string; previews: Record<string, string> };
+type Built = { report: AppReport; folder: string; markdown: string; previews: Record<string, string>; clean: boolean };
 type Saved = { name: string; startUrl: string; startedAt: string; pages: number; folder: string };
 const btn = 'rounded border border-slate-600 px-3 py-1 text-xs text-slate-200 hover:border-cyan-500 disabled:opacity-40';
 const uniq = <T,>(xs: T[]) => [...new Set(xs)];
@@ -52,7 +53,7 @@ export function AppReportPanel() {
       {files.length > 0 && <div className="rounded border border-slate-700 p-2">{files.map((f) => <div key={f} className="flex items-center gap-2 font-mono text-[11px]"><span className="flex-1 break-all">{f}</span><button className="text-slate-500 hover:text-red-300" onClick={() => setFiles((x) => x.filter((y) => y !== f))}>{tr("remove")}</button></div>)}</div>}
       {busy && <p className="text-slate-400">{tr("Reading the files and tying them together (a large HAR can take a minute)…")}</p>}
       {err && <p className="rounded bg-red-950/40 px-3 py-2 text-red-300">{err}</p>}
-      {r && built && <>
+      {r && built && <FromInside outside={built.clean}>
         <p className="text-slate-100">{r.name}: {count(r.totals.screens, 'screen')} · {count(r.totals.steps, 'step')} · {count(r.totals.requests, 'request')}{" " + tr("to") + " "}{count(r.totals.hosts, 'host')} · {count(r.api.length, 'back-end call')} · {count(r.totals.shots, 'screenshot')} · {r.totals.html}{" " + tr("HTML ·") + " "}{r.totals.css} CSS</p>
         <p className="text-[11px] text-slate-500">{tr("Saved in") + " "}{built.folder}{" " + tr("(REPORT.md and report.json)")}</p>
         {r.notes.length > 0 && <div className="rounded border border-amber-700/50 bg-amber-950/20 p-2">{r.notes.map((n) => <p key={n} className="text-amber-200">{note(n)}</p>)}</div>}
@@ -90,7 +91,7 @@ export function AppReportPanel() {
         {tab === 'hosts' && <table className="w-full text-left"><tbody>{r.hosts.slice(0, 200).map((h) => <tr key={h.host} className="border-t border-slate-800"><td className="py-1 font-mono text-[11px]">{h.host}</td><td>{count(h.requests, 'request')}</td><td className={h.firstParty ? 'text-slate-500' : 'text-amber-300'}>{h.firstParty ? tr("the site itself") : tr("external")}</td></tr>)}</tbody></table>}
 
         {tab === 'text' && <pre className="max-h-[32rem] overflow-auto whitespace-pre-wrap rounded bg-slate-950 p-2 text-[11px] text-slate-300">{built.markdown}</pre>}
-      </>}
+      </FromInside>}
     </div>
   );
 }

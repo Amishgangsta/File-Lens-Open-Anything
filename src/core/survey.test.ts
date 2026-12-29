@@ -13,7 +13,7 @@
 // See the LICENSE file.
 // ============================================================
 import { describe, expect, it } from 'vitest';
-import { groupPages, languageOf, linksInHtml, outlineSimilarity, parseSitemap, sitemapsInRobots, surveyEstimate, surveyMarkdown, surveyUrls } from './survey';
+import { groupPages, languageOf, linksInHtml, outlineSimilarity, parseSitemap, sitemapsInRobots, scriptsHidden, surveyEstimate, surveyMarkdown, surveyUrls, withoutScripts, type Survey } from './survey';
 
 const S = 'https://example.ai/';
 const urls = [S, `${S}chat`, `${S}upgrade`, `${S}videos`, ...Array.from({ length: 10 }, (_, i) => `${S}videos/v${i}`), `${S}fr/videos/v1`, `${S}de/videos/v2`, `${S}ja/video/x1`, `${S}ja/video/x2`, `${S}profile/settings`, 'https://other.com/a', `${S}chat/`];
@@ -26,6 +26,20 @@ describe('survey', () => {
   });
   it('finds same-site links only', () => {
     expect(linksInHtml('<a href="/a">a</a><a href="https://www.example.ai/b#x">b</a><a href="https://other.com/c">c</a><a href="/p.pdf">p</a>', S)).toEqual([`${S}a`, 'https://www.example.ai/b']);
+  });
+  it('leaves out what the scripts said in Clean room, and says so', () => {
+    const made: Survey = { startUrl: S, level: 2, at: 'now', sitemaps: [], totalPages: 1, languages: {}, rows: [], notes: ['first'], backend: { builtWith: [], apiCalls: 1, apiGroups: 1, aiProviders: [], aiModels: 0, payments: [], prices: [], packs: [], markdown: '# Back end\nPOST /secret-route' } };
+    const seen = withoutScripts(made); expect(seen.backend).toBeUndefined(); expect(seen.notes).toEqual(['first', expect.stringMatching(/^Clean room is on/)]); expect(surveyMarkdown(seen)).not.toContain('secret-route');
+    expect(made.backend).toBeDefined(); expect(surveyMarkdown(made)).toContain('secret-route'); // Deep shows it again
+    expect(withoutScripts({ ...made, clean: true, backend: undefined }).notes).toEqual(['first']);
+    // What the requests alone say is kept apart by the survey itself. Neither its mark nor how the back end looks is taken for that.
+    expect(withoutScripts({ ...made, clean: true }).backend).toBeUndefined();
+    const outside = { ...made.backend!, markdown: '# Back end\nPOST /seen-outside' }, both = { ...made, backendOutside: outside }, shown = withoutScripts(both);
+    expect(shown.backend).toBe(outside); expect(shown.notes).toEqual(['first', expect.stringMatching(/requests alone tell it\.$/)]); expect(surveyMarkdown(shown)).toContain('seen-outside'); expect(surveyMarkdown(shown)).not.toContain('secret-route');
+    expect(withoutScripts(shown)).toEqual(shown); expect(scriptsHidden(shown)).toBe(true); // the guard and the window both do it; in Deep all of it is read again
+    const clean = withoutScripts({ ...both, clean: true, backend: outside }); expect(clean.backend).toBe(outside); expect(clean.notes).toEqual(['first']); expect(scriptsHidden(clean)).toBe(false);
+    for (const more of [{ builtWith: ['Next.js'] }, { aiModels: 2 }, { prices: ['9.99'] }, { packs: ['coins 100/500'] }, { markdown: '- **Stripe** (scripts/app/x.js)' }]) expect(withoutScripts({ ...made, clean: true, backend: { ...made.backend!, ...more } }).backend, JSON.stringify(more)).toBeUndefined();
+    expect([made, seen, withoutScripts({ ...made, backend: undefined })].map(scriptsHidden)).toEqual([false, true, false]); // only this one is read again in Deep
   });
   it('knows language prefixes', () => {
     expect(languageOf('/fr/videos')).toBe('fr'); expect(languageOf('/pt-br/x')).toBe('pt-br'); expect(languageOf('/ai/x')).toBeUndefined(); expect(languageOf('/videos')).toBeUndefined();

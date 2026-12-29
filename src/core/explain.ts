@@ -305,7 +305,9 @@ export function explainRecording(f: ExplainFile, rec: WebRecording): Answers {
   if (inner.length) contact.push(a('fact', `${cap(count(inner.length, hosts.length ? 'more item' : 'item'))} had no server, such as a picture stored inside the page itself.`, ...inner.map((e) => `Entry ${e.n}: ${e.method} ${e.url.slice(0, 80)}`)));
   if (!contact.length) contact.push(a('none', 'No requests are in this recording.', `Format: ${rec.format}`));
 
-  const names = new Set<string>(); const looked = net.length ? `File Lens looked at ${net.length === 1 ? 'the only request' : `all ${net.length.toLocaleString('en-US')} requests`} to a server, and the answers.` : 'File Lens found no request to a server in it.';
+  // With parts of the recording not read, what was looked at is not all of it.
+  const names = new Set<string>(); const looked = rec.unread ? `Part of the recording was not read. File Lens looked only at what it could read (${net.length.toLocaleString('en-US')} ${net.length === 1 ? 'request' : 'requests'} to a server).`
+    : net.length ? `File Lens looked at ${net.length === 1 ? 'the only request' : `all ${net.length.toLocaleString('en-US')} requests`} to a server, and the answers.` : 'File Lens found no request to a server in it.';
   const sent = [...sentBy(net.filter(answered), false, names), ...sentBy(net.filter((e) => !answered(e)), true, names)];
   if (!sent.length) sent.push(a('none', 'File Lens found no named values, keys or cookies sent to a server.', looked, LEFT_OUT));
   if (names.size) sent.push(a('unknown', `What ${names.size < 4 ? list([...names].map(quote)) : 'those values'} ${names.size === 1 ? 'means' : 'mean'}. The recording does not say.`, 'Only the names and the values themselves are recorded.'));

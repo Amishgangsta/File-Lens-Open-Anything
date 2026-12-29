@@ -21,6 +21,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { cleanRoomOn } from '../agent/settingsStore';
 
 interface Entry { dir: string; label?: string; added: string }
 const listFile = () => join(homedir(), '.config', 'filelens', 'projects.json');
@@ -28,6 +29,8 @@ const load = (): Entry[] => { try { return (JSON.parse(readFileSync(listFile(), 
 const store = (l: Entry[]) => { mkdirSync(dirname(listFile()), { recursive: true }); writeFileSync(listFile(), JSON.stringify({ projects: l }, null, 1)); };
 const isBuild = (d: string) => existsSync(join(d, 'REQUEST.json'));
 function request(d: string): Record<string, unknown> { try { return JSON.parse(readFileSync(join(d, 'REQUEST.json'), 'utf8')) as Record<string, unknown>; } catch { return {}; } }
+/** A build folder holds the brief, the app and the builder's log. Only one that was in Clean room from the first day has nothing from inside the original. */
+export const buildFromOutside = (d: string) => request(d).cleanRoom === true;
 const SKIP = new Set(['node_modules', '.git', 'dist', 'build', 'target', '.godot', 'Library']);
 function size(d: string): { files: number; bytes: number } {
   let files = 0, bytes = 0; const walk = (p: string, depth: number) => { if (depth > 12 || files > 50_000) return; for (const n of readdirSync(p)) { if (SKIP.has(n)) continue; const f = join(p, n); let s; try { s = statSync(f); } catch { continue; } if (s.isDirectory()) walk(f, depth + 1); else { files++; bytes += s.size; } } };
@@ -61,7 +64,7 @@ export function projectsList() {
 }
 export function projectShow(ref: string) {
   const e = find(ref); const r = request(e.dir); const log = join(e.dir, 'build-activity.log');
-  const tail = existsSync(log) ? readFileSync(log, 'utf8').trimEnd().split('\n').slice(-15) : [];
+  const tail = cleanRoomOn() && !buildFromOutside(e.dir) ? ['Not shown: Clean room is on, and this build was worked on in Deep.'] : existsSync(log) ? readFileSync(log, 'utf8').trimEnd().split('\n').slice(-15) : [];
   return { name: e.label ?? String(r.appName ?? basename(e.dir)), dir: e.dir, exists: isBuild(e.dir), request: { appName: r.appName, stack: r.stack, sourceKind: r.sourceKind, fidelity: r.fidelity, model: r.model, maxBudgetUsd: r.maxBudgetUsd, startedAt: r.startedAt, notes: r.notes }, size: size(e.dir), checks: checks(e.dir), hasBrief: existsSync(join(e.dir, 'BRIEF.md')), recentActivity: tail };
 }
 /** A new name on the list (the folder and the build are not changed). */

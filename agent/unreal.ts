@@ -17,7 +17,7 @@
  * .pak files and IoStore containers, and copy files out.
  */
 import { createDecipheriv, createHash } from 'node:crypto';
-import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { deflateSync, gunzipSync, inflateSync } from 'node:zlib';
 import { lz4Block } from '../src/core/unity';
@@ -31,11 +31,15 @@ const absolute = (p: string) => (isAbsolute(p) ? p : resolve(p));
 
 export const OODLE_NOTE = 'Packed with Oodle, Epic\'s closed compressor. File Lens lists these files but cannot unpack them yet.';
 
-/** Unpacks one block with the method the package names. */
+/** Unpacks one block with the method the package names, as far as the size it names. */
 export function unrealUnpack(method: string, data: Uint8Array, size: number): Uint8Array {
+  const upTo = (unpack: typeof inflateSync) => {
+    try { return new Uint8Array(unpack(data, { maxOutputLength: Math.max(1, size) })); }
+    catch (e) { throw (e as { code?: string }).code === 'ERR_BUFFER_TOO_LARGE' ? new Error('A block has more in it than the package says: damaged package.') : e; }
+  };
   switch (method.toLowerCase()) {
-    case 'zlib': return new Uint8Array(inflateSync(data));
-    case 'gzip': return new Uint8Array(gunzipSync(data));
+    case 'zlib': return upTo(inflateSync);
+    case 'gzip': return upTo(gunzipSync);
     case 'lz4': return lz4Block(data, size);
     case 'oodle': throw new Error(OODLE_NOTE);
     default: throw new Error(`Packed with "${method}", which File Lens does not unpack.`);
@@ -219,6 +223,8 @@ export function unrealExtract(path: string, outDir: string, query = '', key?: st
   const q = query.toLowerCase();
   let written = 0, bytes = 0, checked = 0;
   const failed: { path: string; reason: string }[] = [];
+  /** Asked before a file is unpacked. The computer needs some room of its own. */
+  const fits = (size: number) => { const { bavail, bsize } = statfsSync(out); if (bavail * bsize < size + 100e6) throw new Error(`There is not enough free space in ${out}.`); };
   for (const pf of g.packages) {
     const o = openPackage(pf, decrypt);
     if (o.error) { failed.push({ path: relative(g.root, pf), reason: o.error }); continue; }
@@ -236,7 +242,7 @@ export function unrealExtract(path: string, outDir: string, query = '', key?: st
       const read = (p: number, at: number, n: number) => { if (!parts.has(p)) parts.set(p, opener(p ? `${ucas}_s${p}.ucas` : `${ucas}.ucas`)); return parts.get(p)!.readAt(at, n); };
       try {
         for (const f of want) {
-          try { save(f.path, ioChunkBytes(o.io, o.io.chunks[f.chunk!], read, unrealUnpack, decrypt)); } catch (e) { failed.push({ path: f.path, reason: e instanceof Error ? e.message : String(e) }); }
+          try { fits(f.size); save(f.path, ioChunkBytes(o.io, o.io.chunks[f.chunk!], read, unrealUnpack, decrypt)); } catch (e) { failed.push({ path: f.path, reason: e instanceof Error ? e.message : String(e) }); }
         }
       } finally { parts.forEach((x) => x.close()); }
       continue;
@@ -250,7 +256,7 @@ export function unrealExtract(path: string, outDir: string, query = '', key?: st
           const bad = pakCheck(fo.readAt, o.pak!.version, o.pak!.methods, e, sha1, decrypt);
           if (bad) throw new Error(bad);
           if (!e.encrypted || decrypt) checked++;
-          save(f.path, pakFileBytes(fo.readAt, e, unrealUnpack, decrypt));
+          fits(e.usize); save(f.path, pakFileBytes(fo.readAt, e, unrealUnpack, decrypt));
         } catch (x) { failed.push({ path: f.path, reason: x instanceof Error ? x.message : String(x) }); }
       }
     } finally { fo.close(); }

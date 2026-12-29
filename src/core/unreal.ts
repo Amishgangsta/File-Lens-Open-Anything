@@ -103,6 +103,20 @@ function encodedEntry(b: Uint8Array, at: number, methods: string[], path: string
   return { path, offset, size, usize, method, encrypted, blocks, blockSize, headerSize };
 }
 
+/** The biggest file File Lens takes out of a package. */
+const FILE_MOST = 2 ** 31 - 1;
+/** What a stored byte can become at most. */
+const BECOMES: Record<string, number> = { '': 1, zlib: 1032, gzip: 1032, lz4: 255 };
+/** The longest way to a file that any system takes, and all names of one package together: more than ten times what the biggest games have. */
+const PATH_MOST = 32767, PATHS_MOST = 1 << 30;
+/** Folder names count again for each file below them, so a small list can be made to name more than fits into memory. */
+function paths() { let all = 0; return (path: string) => { if (path.length > PATH_MOST || (all += path.length) > PATHS_MOST) throw new Error('The list of files has longer names than there can be: damaged package.'); return path; }; }
+/** A package that is damaged, or made to do harm, can name any size. So what a file says is compared with what is stored for it, before memory is taken. */
+function canBe(name: string, size: number, stored: { method: string; bytes: number }[]) {
+  if (size > FILE_MOST) throw new Error(`${name} is bigger than 2 GB, where File Lens stops.`);
+  if (!(size >= 0) || size > stored.reduce((n, x) => n + x.bytes * (BECOMES[x.method.toLowerCase()] ?? Infinity), 0)) throw new Error(`${name}: it can not have ${size.toLocaleString('en-US')} bytes, from what is stored for it: damaged package.`);
+}
+
 function findFooter(tail: Uint8Array, tailAt: number) {
   for (let i = tail.length - 44; i >= 0; i--) {
     if (tail[i] !== 0xe1 || tail[i + 1] !== 0x12 || tail[i + 2] !== 0x6f || tail[i + 3] !== 0x5a) continue;
@@ -143,19 +157,20 @@ export function readPak(readAt: ReadAt, fileSize: number, decrypt?: Decrypt): Pa
   if (r.u32()) { r.u64(); r.u64(); r.p += 20; }                     // path hash index (not needed)
   let dirAt = -1, dirSize = 0;
   if (r.u32()) { dirAt = r.u64(); dirSize = r.u64(); r.p += 20; }
-  const encoded = r.bytes(r.i32());
+  const encoded = r.bytes(r.i32()); let blocks = 0;
   const plainCount = r.i32();
   const plain: PakEntry[] = [];
   for (let i = 0; i < plainCount; i++) plain.push(pakEntry(r, f.version, f.methods, ''));
   if (dirAt < 0) return { ...base, mountPoint, files: [], note: `This package keeps no file names (${count} files, found only by name hash).` };
   const d = new R(unlock(readAt(dirAt, f.indexEncrypted ? align16(dirSize) : dirSize)));
-  const dirs = d.i32();
+  const dirs = d.i32(), pathOf = paths();
   for (let i = 0; i < dirs; i++) {
     const dir = d.str(); const n = d.i32();
     for (let k = 0; k < n; k++) {
       const name = d.str(), loc = d.i32();
-      const path = mountPoint + (dir === '/' ? '' : dir) + name;
-      files.push(loc >= 0 ? encodedEntry(encoded, loc, f.methods, path) : { ...plain[-loc - 1], path });
+      const path = pathOf(mountPoint + (dir === '/' ? '' : dir) + name);
+      const e = loc >= 0 ? encodedEntry(encoded, loc, f.methods, path) : { ...plain[-loc - 1], path }; files.push(e);
+      if (loc >= 0 && (blocks += e.blocks.length) > encoded.length) throw new Error('The .pak index names more blocks than it has: damaged package.'); // each has 4 bytes there
     }
   }
   return { ...base, mountPoint, files };
@@ -165,7 +180,13 @@ export function readPak(readAt: ReadAt, fileSize: number, decrypt?: Decrypt): Pa
 function pakStored(readAt: ReadAt, e: PakEntry, decrypt?: Decrypt): Uint8Array[] {
   if (e.encrypted && !decrypt) throw new Error(`${e.path} is encrypted. Give the game's AES key to read it.`);
   const get = (at: number, n: number) => { const b = readAt(e.offset + at, e.encrypted ? align16(n) : n); return (e.encrypted ? decrypt!(b) : b).subarray(0, n); };
+  if (e.size > FILE_MOST) throw new Error(`${e.path} is bigger than 2 GB, where File Lens stops.`);
   if (!e.method) return [get(e.headerSize, e.size)];
+  // One after the other, as they are written: so all of them together are no more than the package has.
+  if (e.blocks.some((b, i) => b.end < b.start || (i > 0 && b.start < e.blocks[i - 1].end))) throw new Error(`${e.path}: its blocks lie over each other: damaged package.`);
+  // What the entry says is stored for the whole file is what its blocks have together (encrypted ones are filled up to 16 bytes).
+  const all = e.blocks.reduce((n, b) => n + b.end - b.start, 0);
+  if (all > e.size + (e.encrypted ? 16 * e.blocks.length : 0)) throw new Error(`${e.path}: its blocks have more in them than is stored for it: damaged package.`);
   return e.blocks.map((b) => get(b.start, b.end - b.start));
 }
 
@@ -173,16 +194,17 @@ function pakStored(readAt: ReadAt, e: PakEntry, decrypt?: Decrypt): Uint8Array[]
 export function pakFileBytes(readAt: ReadAt, e: PakEntry, unpack: Unpack, decrypt?: Decrypt): Uint8Array {
   const parts = pakStored(readAt, e, decrypt);
   if (!e.method) return parts[0];
-  const out = new Uint8Array(e.usize);
+  canBe(e.path, e.usize, parts.map((p) => ({ method: e.method, bytes: p.length })));
+  let out: Uint8Array | undefined;                                  // taken once the first block is unpacked: a method File Lens can't read gets none
   let o = 0;
   for (const p of parts) {
     const want = parts.length === 1 ? e.usize : Math.min(e.blockSize || e.usize, e.usize - o);
     const u = unpack(e.method, p, want);
     if (u.length !== want) throw new Error(`${e.path}: a block unpacked to ${u.length} bytes, expected ${want}.`);
-    out.set(u, o); o += want;
+    out ??= new Uint8Array(e.usize); out.set(u, o); o += want;
   }
   if (o !== e.usize) throw new Error(`${e.path}: unpacked ${o} bytes, expected ${e.usize}.`);
-  return out;
+  return out ?? new Uint8Array(0);
 }
 
 /**
@@ -231,6 +253,7 @@ export function readUtoc(b: Uint8Array, decrypt?: Decrypt): IoStore {
   r.p += seeds * 4 + noHash * 4;                                    // perfect hash table (not needed)
   const bl = r.bytes(blockCount * 12);
   const methods: string[] = [];
+  if (methodCount > 255) throw new Error('Too many packing methods: damaged container.'); // a block has one byte to name its own
   for (let i = 0; i < methodCount; i++) methods.push(new TextDecoder('latin1').decode(r.bytes(methodLen)).replace(/\0.*$/s, ''));
   if (f & 4) { const n = r.i32(); r.p += n * 2 + blockCount * 20; }  // signatures
   const be40 = (x: Uint8Array, at: number) => x[at] * 2 ** 32 + ((x[at + 1] << 24) >>> 0) + (x[at + 2] << 16) + (x[at + 3] << 8) + x[at + 4];
@@ -259,13 +282,15 @@ export function readUtoc(b: Uint8Array, decrypt?: Decrypt): IoStore {
     for (let i = 0; i < fn; i++) files.push([d.u32(), d.u32(), d.u32()]);
     const sn = d.i32(); const names: string[] = [];
     for (let i = 0; i < sn; i++) names.push(d.str());
-    const NONE = 0xffffffff;
+    // Every folder and every file is in one place only. One that comes up again would be a loop, or a list made to take for ever.
+    const NONE = 0xffffffff, pathOf = paths(), seen = [new Uint8Array(dirs.length), new Uint8Array(files.length)];
+    const once = (what: 0 | 1, i: number) => { if (seen[what][i] !== 0) throw new Error('Directory index loops: damaged.'); seen[what][i] = 1; };
     const walk = (di: number, prefix: string, depth: number) => {
       if (depth > 256) throw new Error('Directory index loops: damaged.');
-      const [name, child, , file] = dirs[di];
+      once(0, di); const [name, child, , file] = dirs[di];
       const here = di === 0 || name === NONE ? prefix : `${prefix}${names[name]}/`;
-      for (let x = file, guard = 0; x !== NONE && guard < fn; x = files[x][1], guard++) { const c = chunks[files[x][2]]; if (c) c.path = out.mountPoint + here + names[files[x][0]]; }
-      for (let c = child, guard = 0; c !== NONE && guard < dn; c = dirs[c][2], guard++) walk(c, here, depth + 1);
+      for (let x = file; x !== NONE; x = files[x][1]) { once(1, x); const c = chunks[files[x][2]]; if (c) c.path = pathOf(out.mountPoint + here + names[files[x][0]]); }
+      for (let c = child; c !== NONE; c = dirs[c][2]) walk(c, here, depth + 1);
     };
     if (dn) walk(0, '', 0);
   }
@@ -279,13 +304,14 @@ export function readUtoc(b: Uint8Array, decrypt?: Decrypt): IoStore {
 export function ioChunkBytes(io: IoStore, c: IoChunk, readUcas: (partition: number, offset: number, length: number) => Uint8Array, unpack: Unpack, decrypt?: Decrypt): Uint8Array {
   const encrypted = io.flags.includes('encrypted');
   if (encrypted && !decrypt) throw new Error('This container is encrypted. Give the game\'s AES key to read it.');
-  const out = new Uint8Array(c.length);
-  if (!c.length) return out;
+  if (!c.length) return new Uint8Array(0);
   const first = Math.floor(c.offset / io.blockSize), last = Math.floor((c.offset + c.length - 1) / io.blockSize);
+  if (!(last < io.blocks.length)) throw new Error('Chunk points past the block table: damaged container.');
+  canBe(c.path ?? 'A chunk', c.length, io.blocks.slice(first, last + 1).map((b) => ({ method: b.method, bytes: b.csize })));
+  let out: Uint8Array | undefined;
   let o = 0;
   for (let i = first; i <= last; i++) {
     const b = io.blocks[i];
-    if (!b) throw new Error('Chunk points past the block table: damaged container.');
     const part = io.partitionSize > 0 ? Math.floor(b.offset / io.partitionSize) : 0;
     const at = b.offset - part * (io.partitionSize > 0 ? io.partitionSize : 0);
     let raw = readUcas(part, at, encrypted ? align16(b.csize) : b.csize);
@@ -295,9 +321,10 @@ export function ioChunkBytes(io: IoStore, c: IoChunk, readUcas: (partition: numb
     if (u.length !== b.usize) throw new Error(`A block unpacked to ${u.length} bytes, expected ${b.usize}.`);
     const from = i === first ? c.offset - i * io.blockSize : 0;
     const take = Math.min(u.length - from, c.length - o);
-    out.set(u.subarray(from, from + take), o); o += take;
+    out ??= new Uint8Array(c.length); out.set(u.subarray(from, from + take), o); o += Math.max(0, take);
   }
-  return out;
+  if (o !== c.length) throw new Error(`${c.path ?? 'A chunk'}: unpacked ${o} bytes, expected ${c.length}.`);
+  return out!;
 }
 
 /** Engine version written into an Unreal game program ("++UE5+Release-5.1-CL-23901901"). */

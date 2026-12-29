@@ -25,7 +25,8 @@ import { tr } from '../locales/ui';
 import { AiPanel } from '../features/start/AiPanel';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { roomFor, Workshop } from '../workshop/Workshop';
+import { CleanRoom, useInSight } from './CleanRoom';
+import { growFor, roomFor, Workshop } from '../workshop/Workshop';
 import '../workshop/workshop.css';
 
 export type PlateGroup = 'case' | 'intake' | 'live' | 'workbench' | 'system';
@@ -41,6 +42,8 @@ export type CaseInfo = { name: string; kind: string; sha256: string; evidence: n
 export type Activity = { at: string; text: string };
 export type Command = { id: string; label: string; hint: string; run: (arg: string) => void; takesArg?: boolean };
 
+/** How closely File Lens may look at a target: Deep, or Clean room (nothing inside is read). */
+export type ReadMode = 'deep' | 'clean';
 type Ctx = {
   plates: PlateInfo[]; tabs: Record<string, TabSet>; active: string;
   show: (id: string, tab?: string) => void;
@@ -49,7 +52,9 @@ type Ctx = {
   caseInfo: CaseInfo; setCase: (c: CaseInfo) => void;
   ledger: { evidence: HTMLElement | null; notebook: HTMLElement | null };
   activity: Activity[]; log: (text: string) => void;
-  look: Look; setLook: (l: Look) => void; readMode: 'deep' | 'clean'; all: boolean; setAll: (v: boolean) => void;
+  /** What is being opened at this moment: the command line says so, on whatever plate you are. */
+  opening: string | null; setOpening: (what: string | null) => void;
+  look: Look; setLook: (l: Look) => void; readMode: ReadMode; checkReadMode: () => void; all: boolean; setAll: (v: boolean) => void;
   commands: Command[]; setCommands: (owner: string, c: Command[]) => void;
 };
 const WorkbenchContext = createContext<Ctx | null>(null);
@@ -85,15 +90,15 @@ export function Plate({ id, title, group, order, intro, mode, children }: PlateI
 
 /** Puts a panel's own tabs in the rail under its plate; selecting one in the rail switches the tab. */
 export function usePlateTabs(plate: string, items: { id: string; label: string; count?: number }[], active: string, select: (id: string) => void) {
-  const wb = useWorkbench();
+  const wb = useWorkbench(), inSight = useInSight();
   const key = items.map((i) => `${i.id}:${i.label}:${i.count ?? ''}`).join('|');
   const selectRef = useRef(select);
   useEffect(() => { selectRef.current = select; });
   useEffect(() => {
     if (!wb) return;
-    wb.setTabs({ plate, items, active, select: (id) => selectRef.current(id) }, plate);
+    wb.setTabs(inSight ? { plate, items, active, select: (id) => selectRef.current(id) } : null, plate);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plate, key, active]);
+  }, [plate, key, active, inSight]);
   useEffect(() => () => wb?.setTabs(null, plate), [plate]); // eslint-disable-line react-hooks/exhaustive-deps
   return !!wb;
 }
@@ -113,7 +118,7 @@ function readLook(): Look {
   try { return localStorage.getItem('filelens-look') === 'normal' ? 'normal' : '3d'; } catch { return '3d'; }
 }
 /** Plates that are mostly reading or wide tables start with the panel wide in 3D. */
-const WIDE_FIRST = new Set(['deeplens', 'all-tools', 'app-report', 'apk', 'manual']);
+const WIDE_FIRST = new Set(['deeplens', 'all-tools', 'app-report', 'manual']);
 
 type Helpers = Record<string, boolean | null>;
 
@@ -125,10 +130,18 @@ export function Workbench({ children }: { children: ReactNode }) {
   const [activity, setActivity] = useState<Activity[]>([]);
   const [lt, setLt] = useState<'evidence' | 'notebook' | 'activity'>('evidence');
   const [theme, setTheme] = useState<'dark' | 'light'>(readTheme);
-  // Deep / Clean room: how closely File Lens may look at a target (kept in settings; enforced in the main process).
-  const [readMode, setReadModeState] = useState<'deep' | 'clean'>('deep');
-  useEffect(() => { void window.electron?.getSettings?.().then((s) => setReadModeState(s.readMode === 'clean' ? 'clean' : 'deep')).catch(() => {}); }, []);
-  const setReadMode = (m: 'deep' | 'clean') => { setReadModeState(m); void window.electron?.setSettings?.({ readMode: m }); };
+  // Deep / Clean room is kept in the settings and enforced in the main process. An AI tool or another window can switch Clean room on, so it
+  // is asked for again when the settings change and when the window comes to the front. As long as it isn't known, nothing inside is read.
+  const [asked, setAsked] = useState<{ mode: ReadMode; damaged?: boolean } | null>(() => (window.electron ? null : { mode: 'deep' }));
+  const [notSwitched, setNotSwitched] = useState<string | null>(null);
+  const readMode = asked?.mode ?? 'clean';
+  const asking = useRef(0);
+  const checkReadMode = useCallback(() => { const mine = ++asking.current; void window.electron?.readMode().then((m) => { if (asking.current === mine) setAsked(m); }); }, []);
+  useEffect(() => { checkReadMode(); const off = window.electron?.onSettingsChanged(checkReadMode); window.addEventListener('focus', checkReadMode); return () => { off?.(); window.removeEventListener('focus', checkReadMode); }; }, [checkReadMode]);
+  const turnSwitch = async () => {
+    try { await window.electron!.setSettings({ readMode: readMode === 'deep' ? 'clean' : 'deep' }); setNotSwitched(null); } catch (e) { setNotSwitched(e instanceof Error ? e.message : String(e)); }
+    checkReadMode();
+  };
   const [aiOpen, setAiOpen] = useState(false);
   const [aiWork, setAiWork] = useState<{ busy: boolean; started: number; tools: number } | null>(null);
   const [aiTick, setAiTick] = useState(() => Date.now());
@@ -146,9 +159,9 @@ export function Workbench({ children }: { children: ReactNode }) {
   const [all, setAll] = useState(false);
   const [wideFor, setWideFor] = useState<Record<string, boolean>>({});
   const [leftTab, setLeftTab] = useState<'study' | 'ledger'>('study');
-  const [width, setWidth] = useState(() => window.innerWidth);
-  useEffect(() => { const f = () => setWidth(window.innerWidth); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
-  const room = useMemo(() => roomFor(width), [width]);
+  const [size, setSize] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
+  useEffect(() => { const f = () => setSize({ w: window.innerWidth, h: window.innerHeight }); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
+  const grow = growFor(size.w, size.h), room = useMemo(() => roomFor(size.w / grow, size.h / grow), [size, grow]);
 
   useLayoutEffect(() => {
     document.documentElement.dataset.look = look;
@@ -159,6 +172,7 @@ export function Workbench({ children }: { children: ReactNode }) {
   const register = useCallback((p: PlateInfo) => setPlates((prev) => [...prev.filter((x) => x.id !== p.id), p].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group) || a.order - b.order)), []);
   const unregister = useCallback((id: string) => { setPlates((prev) => prev.filter((x) => x.id !== id)); setTabsState((prev) => { const n = { ...prev }; delete n[id]; return n; }); }, []);
   const setTabs = useCallback((t: TabSet | null, plate: string) => setTabsState((prev) => { const n = { ...prev }; if (t) n[plate] = t; else delete n[plate]; return n; }), []);
+  const [opening, setOpening] = useState<string | null>(null);
   const log = useCallback((text: string) => setActivity((prev) => [{ at: new Date().toLocaleTimeString(), text }, ...prev].slice(0, 200)), []);
   const tabsRef = useRef(tabs);
   useEffect(() => { tabsRef.current = tabs; }, [tabs]);
@@ -175,7 +189,7 @@ export function Workbench({ children }: { children: ReactNode }) {
 
   const ctx: Ctx = useMemo(() => ({
     plates, tabs, active, show, register, unregister, setTabs, caseInfo, setCase, ledger: { evidence: evEl, notebook: nbEl },
-    activity, log, setCommands, look, setLook, readMode, all, setAll,
+    activity, log, opening, setOpening, setCommands, look, setLook, readMode, checkReadMode, all, setAll,
     commands: [...Object.values(commandsByOwner).flat(),
       { id: 'look-3d', label: '3d', hint: 'The 3D look', run: () => setLook('3d') },
       { id: 'look-normal', label: 'normal', hint: 'The Normal look', run: () => setLook('normal') },
@@ -183,7 +197,7 @@ export function Workbench({ children }: { children: ReactNode }) {
       { id: 'static', label: 'static', hint: 'Static mode: reads bytes only', run: () => goModeRef.current('static') },
       { id: 'live', label: 'live', hint: 'Live mode: phone, sandbox (always asks first)', run: () => goModeRef.current('live') },
       { id: 'build', label: 'build', hint: 'Build mode: brief, builder and check', run: () => goModeRef.current('build') }],
-  }), [plates, tabs, active, show, register, unregister, setTabs, caseInfo, evEl, nbEl, activity, log, commandsByOwner, setCommands, look, setLook, readMode, all]);
+  }), [plates, tabs, active, show, register, unregister, setTabs, caseInfo, evEl, nbEl, activity, log, opening, commandsByOwner, setCommands, look, setLook, readMode, checkReadMode, all]);
 
   const goModeRef = useRef<(m: Mode) => void>(() => {});
   const current = plates.find((p) => p.id === active);
@@ -206,10 +220,10 @@ export function Workbench({ children }: { children: ReactNode }) {
   const in3d = look === '3d';
 
   return (
-    <WorkbenchContext.Provider value={ctx}>
-      <div className="wb" data-wide={in3d ? wide : undefined} data-all={in3d ? all : undefined} data-left={in3d ? leftTab : undefined}
-        style={in3d ? { '--ws-left': `${room.left}px`, '--ws-right': `${room.right}px`, '--ws-gap': `${room.gap}px` } as React.CSSProperties : undefined}>
-        {in3d && <Workshop room={room} width={width} wide={wide} all={all} setAll={setAll} showLedger={leftTab === 'ledger'} onFail={onFail} />}
+    <WorkbenchContext.Provider value={ctx}><CleanRoom value={readMode === 'clean'}>
+      <div className="wb" data-wide={in3d ? wide : undefined} data-all={in3d ? all : undefined} data-left={in3d ? leftTab : undefined} data-upright={in3d && room.split ? true : undefined}
+        style={in3d ? { '--ws-left': `${room.left}px`, '--ws-right': `${room.right}px`, '--ws-gap': `${room.gap}px`, '--ws-split': `${room.split}px`, ...(grow > 1 ? { zoom: grow, '--u': grow, '--un': 1 / grow } : {}) } as React.CSSProperties : undefined}>
+        {in3d && <Workshop room={room} size={size} grow={grow} wide={wide} all={all} setAll={setAll} showLedger={leftTab === 'ledger'} onFail={onFail} />}
         <header className="wb-case">
           <div className="wb-brand">
             <svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor"><circle cx="13" cy="13" r="10" /><circle cx="13" cy="13" r="4" stroke="var(--amber)" /><path d="M13 1v5M13 20v5M1 13h5M20 13h5" /></svg>
@@ -230,8 +244,8 @@ export function Workbench({ children }: { children: ReactNode }) {
             {(['static', 'live', 'build'] as Mode[]).map((m) => (
               <button key={m} className={mode === m ? 'on' : ''} onClick={() => goMode(m)} title={tr(m === 'static' ? 'Reads bytes only. Nothing runs.' : m === 'live' ? 'Runs or visits the target. Always asks first.' : 'Brief, builder and check.')}>{tr(m)}</button>
             ))}
-            {window.electron && (
-              <button className={`wb-readmode ${readMode}`} onClick={() => setReadMode(readMode === 'deep' ? 'clean' : 'deep')} aria-pressed={readMode === 'deep'}
+            {window.electron && asked && (
+              <button className={`wb-readmode ${readMode}`} onClick={() => void turnSwitch()} aria-pressed={readMode === 'deep'}
                 title={readMode === 'deep'
                   ? 'Deep: File Lens reads inside targets with every tool it has (code, scripts, decompiling, tracing). Click for Clean room.'
                   : 'Clean room: nothing inside a target is read; File Lens works from what can be seen from outside (screenshots, layout, words, behaviour, network addresses, file size and hash). Click for Deep.'}>
@@ -247,6 +261,8 @@ export function Workbench({ children }: { children: ReactNode }) {
           </div>
         </header>
         {no3d && <p className="wb-no3d" role="status">{tr("3D can't run on this computer right now, so this is the Normal look.")} <small>{no3d}</small> <button type="button" onClick={() => setNo3d(null)}>{tr("Try again")}</button> <button type="button" onClick={() => setLook('normal')}>{tr("Close")}</button></p>}
+        {asked?.damaged && <p className="wb-no3d" role="status">{tr("The settings can't be read, so Clean room is on. Switching to Deep starts new settings; the old file is kept.")}</p>}
+        {notSwitched && <p className="wb-no3d" role="alert">{tr("The switch couldn't be saved, so it stays as it is.")} <small>{notSwitched}</small> <button type="button" onClick={() => setNotSwitched(null)}>{tr("Close")}</button></p>}
         {aiSeen && <AiPanel open={aiOpen} target={caseInfo?.path} onClose={() => setAiOpen(false)} onBusy={setAiWork} />}
 
         {!in3d && <nav className="wb-rail" aria-label={tr("Plates")}>
@@ -299,7 +315,7 @@ export function Workbench({ children }: { children: ReactNode }) {
 
         <CommandLine key="cmd" />
       </div>
-    </WorkbenchContext.Provider>
+    </CleanRoom></WorkbenchContext.Provider>
   );
 }
 
@@ -355,7 +371,7 @@ function CommandLine() {
     <footer className="wb-cmd">
       {wb.look === '3d' && <button type="button" className={`ws-all ${wb.all ? 'on' : ''}`} aria-pressed={wb.all} onClick={() => wb.setAll(!wb.all)}><i /><span>{tr("Show all")}</span></button>}
       <span className="p">{tr("filelens ›")}</span>
-      <input ref={input} value={text} placeholder={tr("type a command or press /  —  e.g. open · website example.com · go code view · theme")}
+      <input ref={input} value={text} aria-busy={!!wb.opening} placeholder={wb.opening ?? tr("type a command or press /  —  e.g. open · website example.com · go code view · theme")}
         onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
         onChange={(e) => { setText(e.target.value); setSel(0); setOpen(true); }}
         onKeyDown={(e) => {

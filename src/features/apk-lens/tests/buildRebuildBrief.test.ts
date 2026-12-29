@@ -1,3 +1,17 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 import { describe, expect, it } from 'vitest';
 import { buildRebuildBrief, parseActivities, rebuildBriefToMarkdown, resolveStringRef } from '../lib/buildRebuildBrief';
 import type { ApkReport } from '../types/apkTypes';
@@ -77,6 +91,11 @@ describe('buildRebuildBrief', () => {
     expect(section('sdks').items[0].label).toBe('Glide — image loading');
     expect(section('endpoints').items.map((i) => i.label)).toEqual(['api.chatapp.io']);
     expect(section('native').items[0]).toMatchObject({ label: 'libavcodec.so', detail: 'FFmpeg audio/video processing' });
+  });
+
+  it('says first that parts were not read, so that an empty section does not pass for nothing', () => {
+    const r = { ...report(), security: { findings: [{ id: 'not-read', locations: ['resources.arsc: not read: too large'] }] } } as unknown as ApkReport;
+    expect(buildRebuildBrief(r).unknowns[0]).toMatch(/not read, .*resources\.arsc: not read/);
   });
 
   it('writes Markdown with the builder rules and sources', () => {

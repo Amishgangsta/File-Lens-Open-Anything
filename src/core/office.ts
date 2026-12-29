@@ -1,3 +1,17 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 /**
  * Office documents: what can run or reach out when the document is opened.
  * - VBA macros (Word/Excel/PowerPoint, old and new formats, including PowerPoint 97's
@@ -8,10 +22,10 @@
  *   embedded objects (OLE Package files with their original names, Equation Editor objects),
  *   ActiveX controls, encryption; RTF documents' embedded objects.
  */
-import JSZip from 'jszip';
-import { inflate } from 'pako';
+import { named, NotRead, Zip } from './zip';
+import { inflateWithin, MB, room } from './inflate';
 import { isCfb, readCfb, type Cfb } from './cfb';
-import { analyzeMacros, findVbaProjects, vbaFromBytes, type MacroFlag, type VbaProject } from './vba';
+import { analyzeMacros, findVbaProjects, sourceRoom, vbaFromBytes, type MacroFlag, type VbaProject } from './vba';
 import { XLM_FUNCTIONS } from './xlmFunctions';
 import { isLnk, parseLnk } from './lnk';
 
@@ -25,9 +39,15 @@ export type OfficeReport = {
   xlm: XlmSheet[]; autoOpen: string[];
   dde: { part: string; text: string }[]; external: ExternalLink[]; embedded: EmbeddedObject[]; activeX: string[];
   parts: string[]; findings: OfficeFinding[]; warnings: string[];
+  /** What was not read, each with the reason (also in `warnings`). */
+  unread?: string[];
 };
 
 const td = new TextDecoder('utf-8');
+// In a ZIP (OOXML, OpenDocument). Parts are read one at a time and let go again, so the total is about time; the largest real app measured unpacks to 236 MB.
+// A sheet of a million rows or an embedded video can be some hundreds of MB, and a text can't be longer than 512 MB anyway. Macro projects, the type list
+// and the field codes of a document are far smaller in real files. What is found is kept, so how much of it is listed has an end too (real: some dozens).
+const OFFICE_ALL = 2048 * MB, PART_MOST = 512 * MB, VBA_MOST = 128 * MB, TYPES_MOST = 16 * MB, FIELDS_MOST = 8 * MB, LISTED_MOST = 10_000;
 const latin1 = new TextDecoder('latin1');
 const EQUATION_CLSIDS = new Set(['0002ce02-0000-0000-c000-000000000046', '0002ce03-0000-0000-c000-000000000046']);
 const RISKY_EXT = /\.(exe|dll|scr|pif|com|bat|cmd|ps1|vbs|vbe|js|jse|wsf|wsh|hta|lnk|jar|msi|cpl|reg|iso|img|vhd)$/i;
@@ -227,13 +247,14 @@ function pptObjects(stream: Uint8Array): { vba: VbaProject[]; embedded: Embedded
   const out: VbaProject[] = [];
   const embedded: EmbeddedObject[] = [];
   const dv = new DataView(stream.buffer, stream.byteOffset, stream.byteLength);
+  const all = room(512 * MB);
   for (let p = 0; p + 8 <= stream.length; p++) {
     if (dv.getUint16(p + 2, true) !== 0x1011) continue;
     const verInst = dv.getUint16(p, true), len = dv.getUint32(p + 4, true);
     if ((verInst & 0x0f) !== 0 || len < 8 || p + 8 + len > stream.length) continue;
     const body = stream.subarray(p + 8, p + 8 + len);
     let data: Uint8Array | null = null;
-    if (verInst >> 4 === 1) { try { data = inflate(body.subarray(4)); } catch { data = null; } } else data = body;
+    if (verInst >> 4 === 1) { try { data = inflateWithin(body.subarray(4), all, { most: 256 * MB }); } catch { data = null; } } else data = body;
     if (!data || !isCfb(data)) continue;
     try {
       const cfb = readCfb(data);
@@ -297,13 +318,24 @@ function oleLinkTarget(cfb: Cfb): string | undefined {
   return /(https?:\/\/|\\\\|[a-z]:\\)[^\s\u0000-\u001f]+/i.exec(text)?.[0];
 }
 
-async function inspectOoxml(zip: JSZip, report: OfficeReport): Promise<void> {
+/** A part of the file; undefined when it was not read, and then that is noted. */
+type Read = (n: string, most?: number) => Promise<Uint8Array | undefined>;
+/** Adds to one of the report's lists, up to its end; what is left out is noted once (the note is made once too: millions can be left out). */
+const full = new WeakSet<unknown[]>();
+function listed<T>(list: T[], item: T, what: string, unread: string[]) {
+  if (list.length < LISTED_MOST) list.push(item);
+  else if (!full.has(list)) { full.add(list); unread.push(`More than ${LISTED_MOST.toLocaleString('en-US')} ${what}: only the first are listed.`); }
+}
+
+async function inspectOoxml(zip: Zip, report: OfficeReport, read: Read, unread: string[]): Promise<void> {
   const names = Object.keys(zip.files).filter((n) => !zip.files[n].dir);
   report.parts = names;
-  const text = async (n: string) => td.decode(await zip.file(n)!.async('uint8array'));
+  const source = sourceRoom(); // one for all the macro projects of the document
+  const text = async (n: string) => { const b = await read(n); if (!b) return ''; try { return td.decode(b); } catch { unread.push(`${n}: not read: it is too long to be read as one text.`); return ''; } };
   // VBA
   for (const n of names.filter((x) => /vbaProject\.bin$/i.test(x) || /\/vbaProjectSignature/i.test(x) === false && /\.bin$/i.test(x) && /vba/i.test(x))) {
-    try { for (const v of vbaFromBytes(await zip.file(n)!.async('uint8array'))) report.vba.push({ ...v, path: `${n}${v.path ? `/${v.path}` : ''}` }); }
+    const b = await read(n, VBA_MOST); if (!b) continue;
+    try { for (const v of vbaFromBytes(b, source)) listed(report.vba, { ...v, path: `${n}${v.path ? `/${v.path}` : ''}` }, 'macro projects', unread); }
     catch (e) { report.warnings.push(`${n}: ${(e as Error).message}`); }
   }
   // Excel 4 macro sheets in XML (.xlsm/.xltm), and only noted in binary (.xlsb)
@@ -321,29 +353,31 @@ async function inspectOoxml(zip: JSZip, report: OfficeReport): Promise<void> {
       const xml = await text(n);
       for (const m of xml.matchAll(/<c\b[^>]*\br="([A-Z]+\d+)"[^>]*>([\s\S]*?)<\/c>/g)) {
         const f = /<f\b[^>]*>([\s\S]*?)<\/f>/.exec(m[2])?.[1];
-        if (f) formulas.push({ cell: m[1], formula: f.replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&apos;/g, "'") });
+        if (f) listed(formulas, { cell: m[1], formula: f.replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&apos;/g, "'") }, `formulas in ${n}`, unread);
       }
     } else report.warnings.push(`${n}: binary macro sheet (.xlsb); its formulas are not decoded.`);
-    report.xlm.push({ name, state, formulas, source: n });
+    listed(report.xlm, { name, state, formulas, source: n }, 'macro sheets', unread);
   }
-  for (const m of wbXml.matchAll(/<definedName\b[^>]*name="(_xlnm\.)?(Auto_Open[^"]*|Auto_Activate[^"]*)"[^>]*>([^<]*)</gi)) report.autoOpen.push(`${m[2]} → ${m[3]}`);
+  for (const m of wbXml.matchAll(/<definedName\b[^>]*name="(_xlnm\.)?(Auto_Open[^"]*|Auto_Activate[^"]*)"[^>]*>([^<]*)</gi)) listed(report.autoOpen, `${m[2]} → ${m[3]}`, 'names that run at opening', unread);
   // DDE in Word fields and Excel links / formulas
   for (const n of names.filter((x) => /^word\/(document|header\d*|footer\d*|footnotes|endnotes|comments)\.xml$/.test(x))) {
     const xml = await text(n);
-    const instr = [...xml.matchAll(/<w:instrText[^>]*>([^<]*)<\/w:instrText>/g)].map((m) => m[1]).join('');
-    const simple = [...xml.matchAll(/w:instr="([^"]*)"/g)].map((m) => m[1]);
+    let instr = '';
+    for (const m of xml.matchAll(/<w:instrText[^>]*>([^<]*)<\/w:instrText>/g)) { instr += m[1]; if (instr.length > FIELDS_MOST) { instr = instr.slice(0, FIELDS_MOST); unread.push(`${n}: not read after ${FIELDS_MOST / MB} MB of field codes.`); break; } }
+    const simple: string[] = [];
+    for (const m of xml.matchAll(/w:instr="([^"]*)"/g)) listed(simple, m[1], `fields in ${n}`, unread);
     for (const field of [instr, ...simple]) {
       const m = /\b(DDEAUTO|DDE)\b[\s\S]{0,400}/i.exec(field);
-      if (m) report.dde.push({ part: n, text: m[0].replace(/&quot;/g, '"').trim() });
+      if (m) listed(report.dde, { part: n, text: m[0].replace(/&quot;/g, '"').trim() }, 'DDE links', unread);
     }
   }
   for (const n of names.filter((x) => /^xl\/externalLinks\/[^/]+\.xml$/.test(x))) {
     const xml = await text(n);
-    for (const m of xml.matchAll(/<ddeLink\b[^>]*ddeService="([^"]*)"[^>]*ddeTopic="([^"]*)"/g)) report.dde.push({ part: n, text: `${m[1]}|${m[2]}` });
+    for (const m of xml.matchAll(/<ddeLink\b[^>]*ddeService="([^"]*)"[^>]*ddeTopic="([^"]*)"/g)) listed(report.dde, { part: n, text: `${m[1]}|${m[2]}` }, 'DDE links', unread);
   }
   for (const n of names.filter((x) => /^xl\/worksheets\/[^/]+\.xml$/.test(x))) {
     const xml = await text(n);
-    for (const m of xml.matchAll(/<f\b[^>]*>([^<]*\w+\|'[^<]*'![^<]*)<\/f>/g)) report.dde.push({ part: n, text: m[1].replace(/&apos;/g, "'").replace(/&quot;/g, '"') });
+    for (const m of xml.matchAll(/<f\b[^>]*>([^<]*\w+\|'[^<]*'![^<]*)<\/f>/g)) listed(report.dde, { part: n, text: m[1].replace(/&apos;/g, "'").replace(/&quot;/g, '"') }, 'DDE links', unread);
   }
   // External relationships
   for (const n of names.filter((x) => x.endsWith('.rels'))) {
@@ -352,37 +386,40 @@ async function inspectOoxml(zip: JSZip, report: OfficeReport): Promise<void> {
       if (!/TargetMode="External"/.test(m[1])) continue;
       const type = /Type="[^"]*\/([^"/]+)"/.exec(m[1])?.[1] ?? '?';
       const target = (/Target="([^"]*)"/.exec(m[1])?.[1] ?? '').replace(/&amp;/g, '&');
-      report.external.push({ part: n, type, target });
+      listed(report.external, { part: n, type, target }, 'links to outside', unread);
     }
   }
   // Embedded objects and ActiveX
   for (const n of names.filter((x) => /^xl\/externalLinks\/[^/]+\.bin$/.test(x))) {
-    const dde = xlsbDdeLink(await zip.file(n)!.async('uint8array'));
-    if (dde) report.dde.push({ part: n, text: dde });
+    const b = await read(n); const dde = b && xlsbDdeLink(b);
+    if (dde) listed(report.dde, { part: n, text: dde }, 'DDE links', unread);
   }
   const candidates: string[] = [];
   for (const n of names) {
     if (/\/embeddings\//.test(n)) { candidates.push(n); continue; }
     if (/vbaProject|\.(xml|rels|png|jpe?g|gif|emf|wmf|svg|rdf)$|^mimetype$/i.test(n)) continue;
-    const head = await zip.file(n)!.async('uint8array').then((b) => b.subarray(0, 8));
+    // Only its beginning is unpacked: whether it is a compound file.
+    let head: Uint8Array;
+    if (zip.due) await zip.breathe();
+    try { head = zip.head(zip.files[n], 8); } catch (e) { if (!(e instanceof NotRead)) throw e; unread.push(e.message); continue; }
     if (isCfb(new Uint8Array([...head, ...new Uint8Array(504)]))) candidates.push(n);
   }
   for (const n of candidates) {
-    const b = await zip.file(n)!.async('uint8array');
+    const b = await read(n); if (!b) continue;
     if (isCfb(b)) {
       try {
         const cfb = readCfb(b);
         const obj = embeddedFromCfb(cfb, n);
         const link = oleLinkTarget(cfb);
         if (link) obj.sourcePath = obj.sourcePath ?? link;
-        report.embedded.push(obj);
-        for (const v of findVbaProjects(cfb)) report.vba.push({ ...v, path: `${n}/${v.path}` });
+        listed(report.embedded, obj, 'embedded objects', unread);
+        for (const v of findVbaProjects(cfb, source)) listed(report.vba, { ...v, path: `${n}/${v.path}` }, 'macro projects', unread);
       } catch (e) { report.warnings.push(`${n}: ${(e as Error).message}`); }
-    } else report.embedded.push({ part: n, fileName: n.split('/').pop(), size: b.length, note: 'Embedded file (not an OLE object)' });
+    } else listed(report.embedded, { part: n, fileName: n.split('/').pop(), size: b.length, note: 'Embedded file (not an OLE object)' }, 'embedded objects', unread);
   }
   for (const n of names.filter((x) => /\/activeX\/activeX\d+\.xml$/.test(x))) {
     const xml = await text(n);
-    report.activeX.push(`${n}: ${/ax:classid="([^"]*)"/.exec(xml)?.[1] ?? '?'}`);
+    if (xml) listed(report.activeX, `${n}: ${/ax:classid="([^"]*)"/.exec(xml)?.[1] ?? '?'}`, 'ActiveX controls', unread);
   }
 }
 
@@ -470,13 +507,18 @@ export async function inspectOffice(bytes: Uint8Array, fileName = ''): Promise<O
   let report: OfficeReport;
   if (head.startsWith('PK')) {
     report = emptyReport('Office Open XML document', 'ooxml');
-    const zip = await JSZip.loadAsync(bytes);
-    const ct = zip.file('[Content_Types].xml') ? td.decode(await zip.file('[Content_Types].xml')!.async('uint8array')) : '';
-    const mimetype = zip.file('mimetype') ? td.decode(await zip.file('mimetype')!.async('uint8array')).trim() : '';
-    report.format = mimetype.startsWith('application/vnd.oasis.opendocument') ? `OpenDocument ${mimetype.split('.').pop()}` : /word\//.test(Object.keys(zip.files).join(' ')) ? `Word document (${/macroEnabled/i.test(ct) ? 'macro-enabled' : 'no macros declared'})`
-      : /xl\//.test(Object.keys(zip.files).join(' ')) ? `Excel workbook (${/macroEnabled|binary/i.test(ct) ? 'macro-enabled or binary' : 'no macros declared'})`
-      : /ppt\//.test(Object.keys(zip.files).join(' ')) ? `PowerPoint presentation (${/macroEnabled/i.test(ct) ? 'macro-enabled' : 'no macros declared'})` : 'Office Open XML package';
-    await inspectOoxml(zip, report);
+    const zip = await Zip.open(bytes, OFFICE_ALL), unread: string[] = [];
+    const read: Read = async (n, most = PART_MOST) => { try { return await zip.bytes(zip.files[n], most); } catch (e) { if (!(e instanceof NotRead)) throw e; unread.push(e.message); return undefined; } };
+    const first = async (n: string) => { const b = zip.file(n) ? await read(n, TYPES_MOST) : undefined; return b ? td.decode(b) : ''; };
+    const ct = await first('[Content_Types].xml');
+    // Without the list of types there is no saying that none declares macros.
+    const none = unread.length ? 'the list of types was not read' : 'no macros declared';
+    const mimetype = (await first('mimetype')).trim();
+    report.format = mimetype.startsWith('application/vnd.oasis.opendocument') ? `OpenDocument ${mimetype.split('.').pop()}` : /word\//.test(Object.keys(zip.files).join(' ')) ? `Word document (${/macroEnabled/i.test(ct) ? 'macro-enabled' : none})`
+      : /xl\//.test(Object.keys(zip.files).join(' ')) ? `Excel workbook (${/macroEnabled|binary/i.test(ct) ? 'macro-enabled or binary' : none})`
+      : /ppt\//.test(Object.keys(zip.files).join(' ')) ? `PowerPoint presentation (${/macroEnabled/i.test(ct) ? 'macro-enabled' : none})` : 'Office Open XML package';
+    await inspectOoxml(zip, report, read, unread);
+    if (unread.length) { report.unread = named([...new Set(unread)]); report.warnings.push(...report.unread); }
   } else if (isCfb(bytes)) {
     report = emptyReport('OLE compound document', 'ole');
     inspectOle(readCfb(bytes), report);
@@ -494,6 +536,9 @@ export async function inspectOffice(bytes: Uint8Array, fileName = ''): Promise<O
     report.warnings.push('Not an Office document File Lens can read.');
   }
   for (const v of report.vba) report.warnings.push(...v.warnings.map((w) => `VBA ${v.path}: ${w}`));
+  // Macro source that was not unpacked, in whatever kind of document: said like any part that was not read.
+  const source = named(report.vba.flatMap((v) => (v.unread ?? []).map((u) => (v.path ? `${v.path}/${u}` : u))));
+  if (source.length) { report.unread = [...(report.unread ?? []), ...source]; report.warnings.push(...source); }
   report.macroFlags = analyzeMacros(report.vba.flatMap((v) => v.modules));
   report.findings = officeFindings(report);
   return report;
@@ -528,6 +573,8 @@ export function officeFindings(r: OfficeReport): OfficeFinding[] {
     f.push({ severity: risky || eq ? 'high' : 'low', title: eq ? 'Equation Editor object (CVE-2017-11882 and related exploits)' : `Embedded ${o.className ?? 'object'}${o.fileName ? `: ${o.fileName}` : ''}`, detail: [o.sourcePath && `original path ${o.sourcePath}`, o.tempPath && `temp path ${o.tempPath}`, o.size !== undefined && `${o.size} bytes`, o.note, o.part].filter(Boolean).join('; ') + (risky ? '. A program or script inside a document runs when someone opens it from the document.' : '') });
   }
   if (r.activeX.length) f.push({ severity: 'medium', title: `ActiveX controls (${r.activeX.length})`, detail: r.activeX.slice(0, 10).join('; ') });
+  // What was not read was not searched: it is said first, and nothing is called clean.
+  if (r.unread) f.unshift({ severity: 'medium', title: 'Part of the document was not read', detail: `Macros, links and embedded objects in it are not found, so what is missing here may still be there. ${r.unread.slice(0, 5).join(' ')}${r.unread.length > 5 ? ' And more: see the notes below.' : ''}` });
   if (!f.length) f.push({ severity: 'info', title: 'Nothing that runs or reaches out was found', detail: 'No macros, Excel 4 macro sheets, DDE, external template or object links, or embedded objects.' });
   return f;
 }

@@ -1,3 +1,17 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 /**
  * Turns File Lens's inspection of an APK into a build brief: what a person (or a coding
  * agent) needs to build a copy of the app.
@@ -419,6 +433,9 @@ export function buildRebuildBrief(report: ApkReport): RebuildBrief {
     'Exact screen layouts drawn in code (Jetpack Compose, Flutter) are not stored as layout files.',
     'Network request and response formats; these need runtime observation or API documentation.',
   ];
+  // With parts not read, a short or empty section does not mean the app has nothing of that kind: said before all else.
+  const missed = report.security?.findings.find((f) => f.id === 'not-read')?.locations;
+  if (missed) unknowns.unshift(`Parts of the app were not read, so what is listed here is not all there is (an empty section says nothing): ${missed.join('; ')}`);
   const undecoded = report.dex.decodedFiles.filter((d) => d.status !== 'decoded');
   if (undecoded.length > 0) unknowns.push(`${undecoded.length} DEX file(s) were not decoded: ${undecoded.map((d) => `${d.fileName} (${d.error ?? d.status})`).join('; ')}.`);
   return {

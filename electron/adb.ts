@@ -1,3 +1,17 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 /**
  * Android devices over ADB, without root: device details, installed apps, pulling an app's APK
  * files, screenshots, the screen's interface tree, and "run and watch": File Lens starts an app
@@ -269,21 +283,32 @@ export async function hasGadget(serial: string, pkg: string): Promise<boolean> {
   return false;
 }
 
+/** The phone's apps, and where it keeps each one. Android gives an app a new place whenever it is installed or updated. */
+async function appPlaces(serial: string): Promise<Map<string, string>> {
+  const found = (await sh(serial, 'pm list packages -f')).split('\n').map((l) => /^package:(.+)=([\w.]+)$/.exec(l.trim()));
+  return new Map(found.flatMap((m) => (m ? [[m[2], m[1]]] : [])));
+}
+
 /**
  * Installs APK files. When the app is installed with a different signature (the original versus
  * the traceable copy), Android refuses to update it; with `replace` File Lens removes the installed
- * app first, which deletes its data on the phone.
+ * app first, which deletes its data on the phone. `pkg` null: the files were not opened to look for
+ * the app's name (Clean room), so only what the phone itself says about it counts.
  */
-export async function installReplacing(serial: string, pkg: string, files: string[], replace: boolean): Promise<{ removedFirst: boolean; output: string }> {
-  const installed = (await sh(serial, `pm list packages ${pkgName(pkg)}`)).split('\n').some((l) => l.trim() === `package:${pkg}`);
-  if (installed) {
-    try { return { removedFirst: false, output: await installApks(serial, files) }; }
-    catch (e) {
-      if (!/UPDATE_INCOMPATIBLE|signatures do not match|INSTALL_FAILED_VERSION_DOWNGRADE/i.test(String(e))) throw e;
-      if (!replace) throw new Error(`REPLACE_NEEDED: ${pkg} is installed with a different signature. Installing this copy means removing the installed app first, which deletes its data on the phone.`);
-      await uninstallApp(serial, pkg);
-      return { removedFirst: true, output: await installApks(serial, files) };
-    }
+export async function installReplacing(serial: string, pkg: string | null, files: string[], replace: boolean): Promise<{ package?: string; removedFirst: boolean; output: string }> {
+  const before = await appPlaces(serial);
+  const put = async (removedFirst: boolean) => {
+    const output = await installApks(serial, files); if (pkg) return { package: pkg, removedFirst, output };
+    const moved = [...await appPlaces(serial)].filter(([name, place]) => before.get(name) !== place);
+    return { package: moved.length === 1 ? moved[0][0] : undefined, removedFirst, output };
+  };
+  try { return await put(false); } catch (e) {
+    const why = String(e); if (!/UPDATE_INCOMPATIBLE|signatures do not match|INSTALL_FAILED_VERSION_DOWNGRADE/i.test(why)) throw e;
+    const app = pkg ?? /package ([\w.]+) signatures do not match/i.exec(why)?.[1];
+    if (!app) throw new Error(`The phone has this app in a version that has to be removed first, but it doesn't say which app that is. Remove it on the phone, or switch to Deep: then File Lens reads the app's name in the file. (${why.replace(/^Error: /, '').slice(0, 200)})`, { cause: e });
+    if (!before.has(app)) throw e;
+    if (!replace) throw new Error(`REPLACE_NEEDED: ${app} is installed with a different signature. Installing this copy means removing the installed app first, which deletes its data on the phone.`, { cause: e });
+    await uninstallApp(serial, app);
+    return put(true);
   }
-  return { removedFirst: false, output: await installApks(serial, files) };
 }

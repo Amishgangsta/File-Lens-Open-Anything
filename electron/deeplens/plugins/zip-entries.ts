@@ -24,7 +24,7 @@ import { join } from 'node:path';
 import { makeEvidence, type Evidence } from '../core/evidence';
 import type { Plugin } from '../core/plugins';
 
-export type ZipEntry = { name: string; size: number; compressed: number; method: number; dosTime: Date; utcTime?: Date; offset: number };
+export type ZipEntry = { name: string; size: number; compressed: number; method: number; crc: number; dosTime: Date; utcTime?: Date; offset: number };
 
 function readAt(fd: number, pos: number, len: number): Buffer {
   const b = Buffer.alloc(len);
@@ -37,7 +37,8 @@ function dosDate(date: number, time: number): Date {
   return new Date(Date.UTC(1980 + (date >> 9), ((date >> 5) & 15) - 1, date & 31, time >> 11, (time >> 5) & 63, (time & 31) * 2));
 }
 
-export function readZip(path: string): { entries: ZipEntry[]; comment: string; zip64: boolean } {
+/** `whole`: the archive's list was read to its end and has as many entries as it says. A list longer than `most` bytes is not read at all. */
+export function readZip(path: string, most = Infinity): { entries: ZipEntry[]; whole: boolean; comment: string; zip64: boolean } {
   const fd = openSync(path, 'r');
   try {
     const size = fstatSync(fd).size;
@@ -58,7 +59,8 @@ export function readZip(path: string): { entries: ZipEntry[]; comment: string; z
         count = Number(rec.readBigUInt64LE(32)); cdSize = Number(rec.readBigUInt64LE(40)); cdOff = Number(rec.readBigUInt64LE(48)); zip64 = true;
       }
     }
-    const cd = readAt(fd, cdOff, cdSize);
+    if (cdSize > most) throw new Error(`its list of files takes ${Math.ceil(cdSize / 1e6)} MB, which is too much`);
+    const cd = readAt(fd, cdOff, Math.max(0, Math.min(cdSize, size - cdOff)));   // what it says can be wrong: no memory for more than there is
     const entries: ZipEntry[] = [];
     let i = 0;
     while (i + 46 <= cd.length && cd.readUInt32LE(i) === 0x02014b50 && entries.length < count) {
@@ -72,12 +74,12 @@ export function readZip(path: string): { entries: ZipEntry[]; comment: string; z
         j += 4 + len;
       }
       entries.push({
-        name, method: cd.readUInt16LE(i + 10), dosTime: dosDate(cd.readUInt16LE(i + 14), cd.readUInt16LE(i + 12)), utcTime,
+        name, method: cd.readUInt16LE(i + 10), crc: cd.readUInt32LE(i + 16), dosTime: dosDate(cd.readUInt16LE(i + 14), cd.readUInt16LE(i + 12)), utcTime,
         compressed: cd.readUInt32LE(i + 20), size: cd.readUInt32LE(i + 24), offset: cd.readUInt32LE(i + 42),
       });
       i += 46 + nameLen + extraLen + comLen;
     }
-    return { entries, comment, zip64 };
+    return { entries, whole: cd.length === cdSize && i === cdSize && entries.length === count, comment, zip64 };
   } finally { closeSync(fd); }
 }
 

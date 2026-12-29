@@ -52,7 +52,7 @@ export function tarEntries(b: Buffer, max = 200_000): TarEntry[] {
 
 /** gzip, xz, zstd, bzip2 or plain, by the first bytes. */
 export function decompress(b: Buffer): Buffer {
-  if (b[0] === 0x1f && b[1] === 0x8b) return gunzipSync(b);
+  if (b[0] === 0x1f && b[1] === 0x8b) return gunzipSync(b, { maxOutputLength: 2 * 1024 ** 3 });
   const tool = b.toString('latin1', 0, 6) === '\xfd7zXZ\x00' ? ['xz', ['-dc']] : b.readUInt32LE(0) === 0xfd2fb528 ? ['zstd', ['-dc']] : b.toString('latin1', 0, 3) === 'BZh' ? ['bzip2', ['-dc']] : null;
   if (!tool) return b;
   const r = spawnSync(tool[0] as string, tool[1] as string[], { input: b, maxBuffer: 2 * 1024 ** 3 });

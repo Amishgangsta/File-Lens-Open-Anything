@@ -13,9 +13,12 @@
 // See the LICENSE file.
 // ============================================================
 import { tr } from '../../locales/ui';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlutterPanel } from '../start/FlutterPanel';
-import { usePlateTabs } from '../../app/Workbench';
+import { useHolo } from '../../workshop/holo';
+import { groupEntries, type HoloData } from '../../workshop/model';
+import type { Activity } from '../../workshop/inspection';
+import { useWorkbench, usePlateTabs } from '../../app/Workbench';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { ErrorPanel } from '../../components/ErrorPanel';
@@ -39,7 +42,9 @@ import { SettingsPanel } from './components/SettingsPanel';
 import { exportApkReportJson, exportApkReportMarkdown } from './lib/exportApkReport';
 import { exportUiSnapshotHtml } from './lib/exportUiSnapshot';
 import { formatBytes } from './lib/formatBytes';
+import { dexThread } from './lib/dexThread';
 import { parseApk } from './lib/parseApk';
+import { reportNotes, stepText } from './lib/inspectionNotes';
 import type { ApkReport } from './types/apkTypes';
 
 const tabs = [
@@ -63,11 +68,23 @@ const tabs = [
 type ApkLensPageProps = {
   /** An APK to open straight away: a desktop path, or a browser File. */
   initial?: { path?: string; file?: File; stamp?: string };
-  /** Told which copy of the APK the report was made from (null while there is no report), so 3D draws that same copy. */
-  onFile?: (file: File | null) => void;
 };
 
-export function ApkLensPage({ initial, onFile }: ApkLensPageProps = {}) {
+/** Waits until the window has drawn what was just set, so a step can be seen while it runs. A window out of sight draws nothing: then a moment is enough. */
+const drawn = () => new Promise<void>((resolve) => {
+  const enough = setTimeout(resolve, 120);
+  requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(enough); resolve(); }));
+});
+
+export function ApkLensPage({ initial }: ApkLensPageProps = {}) {
+  const run = useRef(0);
+  const wb = useWorkbench();
+  const live = wb?.look === '3d' && wb.readMode === 'deep';
+  const [layout, setLayout] = useState<HoloData | null>(null);
+  const [activity, setActivity] = useState<Activity>();
+  const fileView = useMemo<HoloData>(() => ({ kind: 'glyph', glyph: 'lens' }), []);
+  useHolo('apk', live ? layout ?? fileView : null, undefined, undefined, activity);
+  useEffect(() => () => { run.current++; }, []);
   const [report, setReport] = useState<ApkReport | null>(null);
   const [activeTab, setActiveTab] = useState('overview');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -93,11 +110,12 @@ export function ApkLensPage({ initial, onFile }: ApkLensPageProps = {}) {
 
   useEffect(() => {
     if (!initial || (!initial.path && !initial.file)) return;
+    const request = ++run.current;
     let alive = true;
     (async () => {
       if (initial.file) { void handleFileSelected(initial.file); return; }
       const read = await window.electron?.targetReadFile(initial.path!, initial.stamp);
-      if (!alive) return;
+      if (!alive || request !== run.current) return;
       if (!read) { setError(tr('This file has changed since it was opened. Open it again.')); return; }
       void handleFileSelected(new File([new Uint8Array(read.buffer)], read.name, { type: 'application/zip' }), read.path);
     })();
@@ -116,7 +134,10 @@ export function ApkLensPage({ initial, onFile }: ApkLensPageProps = {}) {
     setSelectedFile(file);
     setApkPath(nativePath ?? null);
     setReport(null);
-    onFile?.(null);
+    const id = ++run.current;
+    setLayout(null);
+    setActivity(undefined);
+    setIsParsing(false);
 
     if (!file.name.toLowerCase().endsWith('.apk')) {
       setError('Invalid file type. Choose a local .apk file.');
@@ -124,15 +145,28 @@ export function ApkLensPage({ initial, onFile }: ApkLensPageProps = {}) {
     }
 
     setIsParsing(true);
+    const dex = dexThread();
     try {
-      const parsed = await parseApk(file);
+      const parsed = await parseApk(file, live ? async step => {
+        if (id !== run.current) throw new Error('Superseded inspection');
+        if (step.entries) setLayout({ kind: 'parts', parts: groupEntries(step.entries, 'bytes') });
+        setActivity({ state: 'working', label: stepText(step), path: step.path });
+        await (step.quick ? new Promise<void>(resolve => setTimeout(resolve, 0)) : drawn());
+        if (id !== run.current) throw new Error('Superseded inspection');
+      } : undefined, dex.read);
+      if (id !== run.current) return;
+      if (!live) setLayout({ kind: 'parts', parts: groupEntries(parsed.entries.filter(e => !e.isDirectory).map(e => ({ name: e.path, size: e.size })), 'bytes') });
+      setActivity({ state: 'ready', ...reportNotes(parsed) });
       setReport(parsed);
-      onFile?.(file);
       setActiveTab('overview');
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Unable to parse this APK as a ZIP archive.');
+      if (id !== run.current) return;
+      const reason = caught instanceof Error ? caught.message : 'Unable to parse this APK as a ZIP archive.';
+      setActivity({ state: 'failed', label: tr("Inspection stopped"), reason });
+      setError(reason);
     } finally {
-      setIsParsing(false);
+      dex.end();
+      if (id === run.current) setIsParsing(false);
     }
   }
 
@@ -167,7 +201,7 @@ export function ApkLensPage({ initial, onFile }: ApkLensPageProps = {}) {
           onClose={() => setSearchOpen(false)}
         />
       )}
-      {!(inRail && report) && <FileDropZone onFileSelected={handleFileSelected} />}
+      {!(inRail && (report || isParsing)) && <FileDropZone onFileSelected={handleFileSelected} />}
 
       {selectedFile ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-700 bg-slate-950 p-4">
@@ -192,7 +226,7 @@ export function ApkLensPage({ initial, onFile }: ApkLensPageProps = {}) {
         {!inRail && <Tabs tabs={shownTabs} activeTab={activeTab} onChange={setActiveTab} />}
         {report || activeTab === 'settings' ? (
           renderActiveTab()
-        ) : (
+        ) : isParsing ? null : (
           <EmptyState
             title={tr("No APK loaded")}
             body="Open a local APK to inspect its archive structure, key folders, DEX files, native libraries, and size profile."

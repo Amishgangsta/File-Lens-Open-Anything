@@ -22,6 +22,8 @@ contextBridge.exposeInMainWorld('electron', {
 
   // Settings
   getSettings: () => ipcRenderer.invoke('settings:get'),
+  readMode: () => ipcRenderer.invoke('settings:readMode'),
+  onSettingsChanged: (listener: () => void) => { const h = () => listener(); ipcRenderer.on('settings:changed', h); return () => { ipcRenderer.removeListener('settings:changed', h); }; },
   setSettings: (patch: { jadxPath?: string | null; readMode?: 'deep' | 'clean' }) => ipcRenderer.invoke('settings:set', patch),
 
   // Shell
@@ -81,6 +83,7 @@ contextBridge.exposeInMainWorld('electron', {
 
   // Website inspection
   websiteCapture: (url: string, maxPages: number, maxDepth: number, urls?: string[], engine?: 'chrome' | 'firefox', signedIn?: boolean, skipScanned?: boolean) => ipcRenderer.invoke('website:capture', url, maxPages, maxDepth, urls, engine, signedIn, skipScanned),
+  websiteHeld: () => ipcRenderer.invoke('website:held'),
   websiteHistory: (url: string) => ipcRenderer.invoke('website:history', url),
   firefoxStatus: () => ipcRenderer.invoke('firefox:status'),
   firefoxOpen: () => ipcRenderer.invoke('firefox:open'),
@@ -136,7 +139,11 @@ contextBridge.exposeInMainWorld('electron', {
   codeBytes: (addr: number, length: number) => ipcRenderer.invoke('code:bytes', addr, length),
   notebookLoad: (key: string) => ipcRenderer.invoke('notebook:load', key),
   evidenceKeep: (list: unknown) => ipcRenderer.invoke('evidence:keep', list),
-  notebookSave: (n: unknown) => ipcRenderer.invoke('notebook:save', n),
+  notebookSave: (base: unknown, mine: unknown) => ipcRenderer.invoke('notebook:save', base, mine),
+  notebookSetAside: (key: string) => ipcRenderer.invoke('notebook:setAside', key),
+  notebookEarlier: (key: string, url: string) => ipcRenderer.invoke('notebook:earlier', key, url),
+  notebookGoOn: (key: string, earlier: string, target: unknown) => ipcRenderer.invoke('notebook:goOn', key, earlier, target),
+  onNotebookWritten: (cb: (key: string) => void) => { const h = (_e: unknown, key: string) => cb(key); ipcRenderer.on('notebook:written', h); return () => { ipcRenderer.removeListener('notebook:written', h); }; },
   codeName: (addr: number, name: string) => ipcRenderer.invoke('code:name', addr, name),
   codeComment: (addr: number, text: string, inline: boolean) => ipcRenderer.invoke('code:comment', addr, text, inline),
   codeBookmark: (addr: number, label: string | null) => ipcRenderer.invoke('code:bookmark', addr, label),

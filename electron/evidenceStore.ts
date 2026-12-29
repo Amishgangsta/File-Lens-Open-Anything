@@ -55,9 +55,13 @@ export function evidenceTargets() {
 export function findEvidence(id: string): Evidence | null {
   for (const t of evidenceTargets()) { const e = readEvidence(t.sha256).find((x) => x.id === id); if (e) return e; } return null;
 }
-/** A record's id is made from its target, operation, observation, source and File Lens version: does it still match? */
-export function idMatches(e: Evidence, version: string): boolean {
-  return e.id === 'ev_' + fnv1a64(JSON.stringify([e.target.sha256, e.operation, e.observation, e.source, version])).slice(0, 12);
+/**
+ * A record's id is made from its target, operation, observation, source and the version of File Lens that wrote it. That version
+ * stands in the record (`tool`), so records of every version are checked with their own, and a changed `tool` changes the id too.
+ */
+export function idMatches(e: Evidence): boolean {
+  const version = /^File Lens (\d+\.\d+\.\d+(?:[-+][\w.+-]+)?)$/.exec(String(e?.tool))?.[1];
+  return !!version && !!e.target && e.id === 'ev_' + fnv1a64(JSON.stringify([e.target.sha256, e.operation, e.observation, e.source, version])).slice(0, 12);
 }
 export interface EvidenceExport { kind: 'filelens-evidence'; version: 1; fileLens: string; exported: string; records: Evidence[]; sha256: string }
 const digest = (records: Evidence[]) => createHash('sha256').update(JSON.stringify(records)).digest('hex');
@@ -66,17 +70,21 @@ export function exportEvidence(records: Evidence[], out: string, fileLens: strin
   writeFileSync(out, JSON.stringify(x, null, 1)); return { file: out, records: records.length, sha256: x.sha256 };
 }
 /** Read an export, check it: the fingerprint over all records, and each record's id against its contents. */
-export function readExport(file: string, fileLens: string) {
+export function readExport(file: string) {
   const x = JSON.parse(readFileSync(file, 'utf8')) as EvidenceExport;
   if (x.kind !== 'filelens-evidence' || !Array.isArray(x.records)) throw new Error(`${file} is not a File Lens evidence export.`);
-  const whole = digest(x.records) === x.sha256; const versions = [x.fileLens, fileLens];
-  const bad = x.records.filter((e) => !versions.some((v) => idMatches(e, v)));
-  return { exp: x, intact: whole && !bad.length, wholeFileIntact: whole, changedRecords: bad.map((e) => e.id) };
+  const fits = digest(x.records) === x.sha256, changedRecords = x.records.filter((e) => !idMatches(e)).map((e) => String(e?.id));
+  const which = `${changedRecords.length} record(s) do not match their ids (${changedRecords.slice(0, 5).join(', ')})`;
+  // The fingerprint covers the records, not the lines above them (when, by which version). Does it still fit, then a wrong record was wrong when it was made.
+  const problem = fits ? changedRecords.length ? `${which}, but the fingerprint over all records fits: they were like that when it was made` : null
+    : changedRecords.length ? `the file was changed after export and ${which}`
+      : 'the file was changed after export: every record matches its id, but records were added, left out or moved, or something beside them (a time, a name) was changed';
+  return { exp: x, intact: !problem, problem, changedRecords };
 }
 /** Import an export: refused if anything in it was changed; records already here are skipped. */
-export function importEvidence(file: string, fileLens: string) {
-  const r = readExport(file, fileLens);
-  if (!r.intact) throw new Error(`Not imported: ${!r.wholeFileIntact ? 'the file was changed after export' : ''}${!r.wholeFileIntact && r.changedRecords.length ? ' and ' : ''}${r.changedRecords.length ? `${r.changedRecords.length} record(s) do not match their ids (${r.changedRecords.slice(0, 5).join(', ')})` : ''}.`);
+export function importEvidence(file: string) {
+  const r = readExport(file);
+  if (r.problem) throw new Error(`Not imported: ${r.problem}.`);
   return { file, records: r.exp.records.length, added: keepEvidence(r.exp.records), exported: r.exp.exported, fromFileLens: r.exp.fileLens };
 }
 /** Two exports (or kept sets): only in A, only in B, in both; and observations that changed for the same operation and place. */

@@ -43,7 +43,12 @@ This manual grows with File Lens: every new or changed feature is written up her
 ### The 3D look
 
 - Drag to turn the hologram, scroll to move closer. Click a part to look inside it; **Show all** lists every plate.
-- **Together / Apart** opens the file into its real parts. Sizes and colours come from the file itself.
+- **Together / Apart** opens the file into its real parts. Sizes and colours come from the file itself. A long list opens a few parts at a time; the slider and the arrows under it reach every one.
+- **Select a part** to read what such a thing is for, and below that what was found in this one. Esc closes the explanation, Esc again puts the part back.
+- **While File Lens works**, the room shows the step it is on: for a website what its hidden browser shows right now, for an Android app the file it is reading. When something can't be opened, the room says why.
+- **A scanned website** has three views at the top. **Layers** takes one page apart: its picture, the biggest images on it, the measured layout and what the browser asked for. **Devices** shows the page at desktop, tablet and phone width. **Files** lists everything that was saved and every address that was asked for. Another page is chosen beside them. What was not measured or not saved is not drawn, and a tablet picture that could not be taken is named with the reason.
+- **Motion** (top right) starts and stops all movement. It starts switched off when this computer is set to show fewer animations. File Lens remembers what you choose.
+- On a monitor that stands upright, the room is above and the panels are below it. On a 4K screen letters and panels grow with the window.
 - Commands: `3d`, `normal`, `take apart`, `put together`, `spin`, `reset view`, `show all`.
 - In Clean room the hologram shows nothing from inside the file.
 - When another program is using the graphics chip, the room moves less so that typing stays quick.
@@ -53,12 +58,17 @@ This manual grows with File Lens: every new or changed feature is written up her
 The switch in the top bar decides how closely File Lens may look at a target.
 
 - **◉ Deep** (default) — every tool: File Lens reads inside targets (code, scripts, decompiling, tracing).
-- **◌ Clean room** — nothing inside a target is read. File Lens works only from what can be seen from outside: screenshots, layout, words, behaviour, network addresses, file name, size and fingerprint.
+- **◌ Clean room** — nothing inside a target is read, and nothing that was read inside earlier is shown. File Lens works only from what can be seen from outside: screenshots, layout, words, behaviour, network addresses, file name, size and fingerprint.
   - Actions that read inside are refused with the reason, for example *"Clean room is on: this opens a program's machine code, so it is not done."*
   - Website inspections take no scripts, style sheets or font files.
-  - A build started in Clean room tells the builder to work only from what File Lens observed.
+  - Where File Lens did not look, it says *"not looked at (Clean room)"*, never zero.
+  - A build started in Clean room tells the builder to work only from what File Lens observed. It needs a new or empty folder, or the folder of a build that was only ever in Clean room. A build that was worked on in Deep is not continued, checked or shown in detail there.
+  - What comes from your own actions is still used: how you ran a program and what it did, an app you put on your phone (with the name the phone shows for it), the notes you wrote.
+  - The switch counts for the window, the command line, the AI tools and Deep Lens alike. It does not limit an AI program that runs outside File Lens and opens files itself.
 
-Click the switch to change it; File Lens remembers your choice.
+Click the switch to change it; File Lens remembers your choice. The file that is open is looked at again in the new mode. What you typed, your notebook and a running build stay. Work that was begun in Deep runs to its end. When it reads inside, its answer is no longer shown once Clean room is on: start it again in Deep. A website scan begun in Deep is not lost: its steps and its result are shown when Deep is on again. What Deep had shown or found before comes back when you switch back.
+
+The command line and the AI tools can switch Clean room on. Only you can switch to Deep, in the top bar. If the settings can't be read, Clean room is on until you switch: Deep then starts new settings and keeps the old file beside them.
 
 ## 3. Opening a study
 
@@ -69,6 +79,8 @@ Use the **Open a study** plate, the command line, or drag a file onto the window
 - **Look for a phone** — an Android phone connected by USB (see section 9).
 
 File Lens first reads only the start of a file (64 KB) and its fingerprint, then says what it is (**Overview** plate) and opens the matching inspector. Large files are read in pieces, not loaded whole.
+
+Files packed like a ZIP (Android apps, Java archives, documents, recordings) are unpacked only up to set sizes, so that a small file made to swell can't use up the computer's memory; what was not read is named in the report, and then finding nothing says nothing about those parts. The export of a build computer is refused when a secret you declared cannot be searched for, or a file could not be searched to its end.
 
 For a text file, the Overview also shows its **Contents** (the first 2 MB). Markdown files, such as a scan's BACKEND.md and ASSEMBLY.md, are shown formatted with headings, lists and tables; **Show plain text** switches to the raw text. The file is only displayed, never run.
 
@@ -85,8 +97,13 @@ For a text file, the Overview also shows its **Contents** (the first 2 MB). Mark
      **Let go of my Firefox** leaves Firefox open. Every page and file is fetched through Firefox, so all of it goes through the VPN.
      Each scan runs in a private container emptied afterwards; tick **Scan signed in** to use your sign-ins instead (cookies and tokens
      are blanked in network.har). Without a Firefox started that way, a separate Firefox profile can be used instead. Firefox capture folders end in "-firefox".
-   - **Watch it live**: while it runs you see the page as File Lens's hidden browser draws it (desktop and phone size), the step it is on, a clock, and every page with a tick when done.
-   - **It presses every control**: on each page File Lens presses each button, tab, switch, menu and folding section, one at a time, and writes down what happened (what opened, what changed, where it went), putting the page back after each. It never presses sign-out, delete, buy or pay, and never sends forms. The results go into the Build Brief ("What each control did when pressed") so the copy works the same.
+   - **Watch it live**: while it runs you see the page as File Lens's hidden browser draws it (desktop, tablet and phone size), the step it is on, a clock, and every page with a tick when done.
+   - **Testing controls.** With **Scan signed in**, File Lens presses nothing. Otherwise it opens each page in a separate disposable profile, loads it twice to identify controls and checks each one again at click time. Consent prompts and controls can differ from the scan. It tries buttons, tabs, switches, menus and folding sections, including lookalikes. It skips form submit buttons and some actions identified by English labels, such as buying, deleting or signing out. It may miss controls inside frames, web components or closed menus.
+   - **What can reach the site.** File Lens blocks requests other than GET and HEAD during a press and stops the page from opening a window or navigating away. Ordinary page loads still make their own requests. GET and HEAD may carry cookies set in the disposable profile and can change server state. Discarding that profile keeps its storage separate from the scan and the next page. Server changes remain. Test only where you have permission.
+   - **Reading the results.** Before each press File Lens checks protection in the page and every frame. It stops if a frame fails to confirm protection or a worker could send data. The report lists what was held back and why pressing stopped, including the ten-minute limit per page. Nearby text, IDs or numbers distinguish similar controls. The Build Brief includes what happened when each control was pressed.
+   - **Partial results**: when a step gives nothing (a movement that could not be measured, a picture that could not be taken, a script that did not arrive), the page's card names it with the reason, and the line at the top counts them. The Build Brief and `capture.json` say the same. "Not measured" never means "there is nothing".
+   - **What network.har keeps**: the contents (headers, cookies, sent data and answers) are saved only for the site's own requests. A request from a frame of another site, or of one nobody can name, is only noted: its address, method, kind, status, times, sizes and kind of content, with a note saying why there is nothing else. The page of a frame that comes from another site is that site's: what was sent to ask for it is kept, its answer is not. The stand-in plays none of these back.
+   - **Not in the list of requests**: what service workers and shared workers of the site ask for by themselves, and (in the built-in browser) part of what a page sends while it is left. The browser does not say who sent it, so File Lens can not tell it from its own downloads. A company that is only used there is missing from the results.
    - **Survey first** (top of the website screen): four levels. 1 Quick look reads robots.txt, every sitemap and the home page links and groups the pages into one-off pages and groups sharing a design (translations fold into their pages; sections that exist only in translations are marked and left unticked; areas that probably need sign-in are marked and left unticked). 2 Standard opens one example of each kind of page (title, size, outside companies). 3 Deep reads the scripts those pages loaded and maps the back end. 4 Everything opens a second example of each group to check the design is shared (if not, more examples are ticked) and counts each page's controls. The table's ticked rows go to the full inspection with **Scan these**, which visits exactly those pages. Saved as survey.json and SURVEY.md under website-surveys.
    - **It maps the back end** (the **Back end** tab and BACKEND.md): the site's own servers; every API call it made, grouped (tRPC, GraphQL, REST), with each answer's shape and an example (personal values hidden); the outside companies it uses (payments, sign-in, age check, bot check, storage, hosting, analytics, monitoring); the AI providers, models, routes and costs named in its scripts; and its plans, prices and coin packs. Every item names the file and place it came from. The Build Brief carries it, and the builder makes a local stand-in server with the same calls, answers, prices and AI model list (one provider setting for real keys). For an older scan: `filelens backend <capture>`.
 3. The plate fills with tabs:
@@ -200,7 +217,7 @@ The disc is read in small pieces (a few MB of a 1.4 GB disc) and copied in chunk
 
 ## 9. Android: APK files and phones
 
-- **APK file** — open it, then **Open full APK inspection**: manifest, permissions, components, resources, DEX and Smali, native libraries, certificates, network trust, security findings, SDKs, Build Brief.
+- **APK file** — open it, then **Open full APK inspection**: manifest, permissions, components, resources, DEX and Smali, native libraries, certificates, network trust, security findings, SDKs, Build Brief. For the Java source of a single class, `filelens java-source <app.apk> <class>` is enough (also under **All tools** and for an AI; `.aab`, `.xapk`, `.apkm`, `.apks` and `.dex` work too): the jadx that comes with File Lens reads the app, about 20 seconds for a big one, and the source is kept for the next time.
 - **Android phone** (USB, no root needed) — list apps, copy one to the computer and inspect it, **Run and watch** an app (screens, network, files; always asks first), install and remove apps.
 - **Frida tracing** — makes a traceable copy of an app and reports what it does while running (network, files, encryption, personal data it reads). Needs Python frida, smali/baksmali, zipalign, apksigner and keytool.
 
@@ -234,6 +251,8 @@ Open a Unity game's folder (the one with the program and the `<Name>_Data` folde
 **Taking assets out.** In *Find objects*, click a picture, sound, model or text object to look at it (pictures show, sounds play) and save it. **Save pictures, sounds, models and text…** writes everything that matches the name and kind into a folder you pick: pictures as PNG, sounds as OGG/WAV/MP3, models as OBJ, text files as they are. A few things are not taken out yet and are listed with the reason: "crunched" pictures, some mobile formats (ASTC, PVRTC; ETC1/ETC2 are decoded), BC7, and Vorbis sounds whose setup header is not in File Lens's table (those are saved as the original FMOD bank, .fsb).
 
 Bundles packed with LZ4 or LZMA are opened. The agent has the same: `filelens unity <folder>`, `filelens unity-classes <folder> <name>`, `filelens unity-objects <folder> <name> <kind>`, `filelens unity-source <folder> <assembly> <class>` (Mono), `filelens unity-export <folder> <out folder> [name] [kind]`.
+
+These five also take an **Android app file** (`.apk`) in place of `<folder>`, on the command line, for an AI and under **All tools**. File Lens unpacks only the Unity parts into a temporary folder, reads them there and removes the folder again; the app file is not changed. An app file that is damaged, or made to write somewhere else or to fill the disk, is refused. Apps from the Play Store often keep the compiled program in a second file (such as `split_config.arm64_v8a.apk`): then the classes are listed without addresses, and the report says so. The **Unity game** plate itself is for a game's folder.
 
 ## 9c. Unreal Engine games
 
@@ -303,6 +322,8 @@ Saves are shared with the plain emulators; the game files are never changed. The
 ## 11. Evidence, notebook and reports
 
 Every observation becomes an evidence item with an id, where it was found and whether it was observed or derived. Tick items to link them to a finding in the **Notebook**. **Export report** saves the study.
+
+A website that has changed since your last notes gets a new notebook. As long as that one is empty, the Notebook tab offers your earlier notes about the same address: **Go on with these notes** copies them into the new one. The earlier notebook stays as it is.
 
 ## 12. Tools & helpers
 

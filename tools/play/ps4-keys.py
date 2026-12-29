@@ -1,4 +1,18 @@
 #!/usr/bin/env python3
+# ============================================================
+# ORIGINAL SOFTWARE
+#
+# Creator: Randy Vickers
+# Software Architect: Randy Vickers
+# Copyright (c) 2026 Randy Vickers
+#
+# License: MIT
+# File Lens is distributed under the MIT License, permitting use,
+# modification, redistribution, and commercial application, subject to
+# preservation of the original copyright and license notices; attribution
+# to File Lens by Randy Vickers is encouraged.
+# See the LICENSE file.
+# ============================================================
 """Turns a PS4 controller into key presses, for emulators that read the keyboard reliably but not the controller.
 Usage: ps4-keys.py <profile> [emulator pid]   (stops when that program closes)
 Profiles: genesis - arrows, Square/X/Circle = a/s/d (A/B/C), L1/Triangle/R1 = q/w/e (X/Y/Z), OPTIONS = Return (Start)

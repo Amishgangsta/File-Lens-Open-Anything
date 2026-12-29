@@ -82,7 +82,7 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
   const [cFrom, setCFrom] = useState<'builtin' | 'ghidra'>('builtin');
   const [xrefs, setXrefs] = useState<{ label: string; addr: number; refs?: CodeRef[]; error?: string } | null>(null);
   const [added, setAdded] = useState<Set<string>>(new Set());
-  const [notes, setNotes] = useState<CodeNotes | null>(null);
+  const [notes, setNotes] = useState<(CodeNotes & { problem?: string }) | null>(null);
   const [sel, setSel] = useState<number | null>(null);
   const [edit, setEdit] = useState<{ kind: 'name' | 'comment' | 'inline' | 'bookmark'; addr: number; text: string; error?: string } | null>(null);
   const [feat, setFeat] = useState<{ q: string; busy: boolean; error?: string; r?: FeatureReport } | null>(null);
@@ -378,6 +378,7 @@ export function CodeView({ target, onAddEvidence, debuggable }: { target: Target
                   <button className={btn} disabled={!gotoText.trim()}>{tr("Go")}</button>
                   {gotoMsg && <span className="w-full text-amber-300">{gotoMsg}</span>}
                 </form>
+                {notes?.problem && <p className="mb-2 text-xs text-red-300">{notes.problem}</p>}
                 {detail.loading && <p className="text-xs text-slate-400">{tr("Loading…")}</p>}
                 {detail.error && <p className="text-xs text-red-300">{detail.error}</p>}
                 {!d && !detail.loading && !detail.error && <p className="text-xs text-slate-400">{tr("Pick a function on the left.")}</p>}

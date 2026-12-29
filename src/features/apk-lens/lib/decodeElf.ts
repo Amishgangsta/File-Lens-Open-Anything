@@ -1,13 +1,22 @@
-export type ElfFileSummary = {
-  path: string;
-  status: 'decoded' | 'failed' | 'unsupported';
-  arch: string;
-  bits: 32 | 64;
-  importedSymbols: string[];
-  exportedSymbols: string[];
-  rodataStrings: string[];
-  dangerousImports: string[];
-};
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
+import type { ElfFileSummary } from '../types/apkTypes';
+
+/** A library that was not read: why, and nothing else but what is known of it. */
+export const unreadElf = (path: string, why: string, status: ElfFileSummary['status'] = 'failed', bits: ElfFileSummary['bits'] = null): ElfFileSummary =>
+  ({ path, status, arch: why, bits, importedSymbols: [], exportedSymbols: [], rodataStrings: [], dangerousImports: [] });
 
 const EM_ARCH: Record<number, string> = {
   3: 'x86', 40: 'ARM', 62: 'x86-64', 183: 'AArch64',
@@ -32,8 +41,8 @@ function readU16le(view: DataView, off: number) { return view.getUint16(off, tru
 function readU32le(view: DataView, off: number) { return view.getUint32(off, true); }
 
 export function decodeElf(buffer: ArrayBuffer, path: string): ElfFileSummary {
-  const fail = (msg: string, status: ElfFileSummary['status'] = 'failed'): ElfFileSummary =>
-    ({ path, status, arch: msg, bits: 64, importedSymbols: [], exportedSymbols: [], rodataStrings: [], dangerousImports: [] });
+  let bits: ElfFileSummary['bits'] = null;
+  const fail = (msg: string, status?: ElfFileSummary['status']) => unreadElf(path, msg, status, bits);
 
   try {
     if (buffer.byteLength < 64) return fail('Too small', 'failed');
@@ -43,7 +52,7 @@ export function decodeElf(buffer: ArrayBuffer, path: string): ElfFileSummary {
     if (bytes[0] !== 0x7f || bytes[1] !== 0x45 || bytes[2] !== 0x4c || bytes[3] !== 0x46)
       return fail('Not ELF', 'unsupported');
 
-    const bits = bytes[4] === 1 ? 32 : bytes[4] === 2 ? 64 : 0;
+    bits = bytes[4] === 1 ? 32 : bytes[4] === 2 ? 64 : null;
     if (!bits || bytes[5] !== 1) return fail('Unsupported ELF', 'unsupported'); // only LE
 
     const machine = readU16le(view, 18);
@@ -136,7 +145,7 @@ export function decodeElf(buffer: ArrayBuffer, path: string): ElfFileSummary {
 
     const dangerousImports = importedSymbols.filter(s => DANGEROUS.has(s));
 
-    return { path, status: 'decoded', arch, bits: bits as 32 | 64, importedSymbols, exportedSymbols, rodataStrings, dangerousImports };
+    return { path, status: 'decoded', arch, bits, importedSymbols, exportedSymbols, rodataStrings, dangerousImports };
   } catch {
     return fail('Parse error', 'failed');
   }

@@ -50,7 +50,21 @@ const td = new TextDecoder('latin1');
 const u16 = (b: Uint8Array, o: number) => b[o] | (b[o + 1] << 8);
 const u32 = (b: Uint8Array, o: number) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
 const u64 = (b: Uint8Array, o: number) => u32(b, o) + u32(b, o + 4) * 2 ** 32;
-const cstr = (b: Uint8Array, o: number) => { let e = o; while (e < b.length && b[e]) e++; return td.decode(b.subarray(o, e)); };
+/** The longest name, and all names of one file together. Many entries can point at the same text, so a small file could be made to name gigabytes. */
+const NAME_MOST = 1 << 20, NAMES_MOST = 256 << 20;
+/** The allowance for names of one inspection. Everything that turns bytes into a name or label is counted here. */
+const namesOf = () => {
+  let all = 0;
+  const count = (n: number) => { if (n > NAME_MOST || (all += n) > NAMES_MOST) throw new Error('its names are longer than there can be: damaged'); };
+  const take = (b: Uint8Array, as = td) => { count(b.length); return as.decode(b); };
+  /** A name that ends with a zero. */
+  const cstr = (b: Uint8Array, o: number) => { let e = o; while (e < b.length && b[e]) if (++e - o > NAME_MOST) break; return take(b.subarray(o, e)); };
+  const made = new Map<string, string>();
+  /** The C++ name as it is printed: made, and counted, once for every name. */
+  const readable = (name: string) => { let s = made.get(name); if (s === undefined) { s = demangleCpp(name); if (s !== name) count(s.length); made.set(name, s); } return s; };
+  return { count, take, cstr, readable };
+};
+type Names = ReturnType<typeof namesOf>;
 const startsWithText = (b: Uint8Array, o: number, s: string) => { for (let i = 0; i < s.length; i++) if (b[o + i] !== s.charCodeAt(i)) return false; return true; };
 function indexOfText(b: Uint8Array, s: string, from: number, to: number) {
   const c0 = s.charCodeAt(0);
@@ -60,9 +74,16 @@ function indexOfText(b: Uint8Array, s: string, from: number, to: number) {
 
 // ── decompression ─────────────────────────────────────────────────────────
 
-/** LZ4 block format (no frame), as used for compressed fat binary entries. */
-export function lz4Block(src: Uint8Array, outSize: number): Uint8Array {
-  const out = new Uint8Array(outSize);
+/**
+ * A real part stays far below the first when it is unpacked, and all parts of one file below the second. A file that is damaged, or made to do
+ * harm, can name any size. Parts, and the values in a list of kernels, are counted as well: each takes memory of its own, however small it is.
+ */
+const PART_MOST = 256 * 1024 * 1024, ALL_MOST = 8e9, PARTS_MOST = 200_000, VALUES_MOST = 2e7;
+const TOO_BIG = 'it says it is bigger than 256 MB unpacked, where File Lens stops', TOO_MUCH = 'all parts of this file together are too much, so File Lens stopped before this one';
+
+/** LZ4 block format (no frame), as used for compressed fat binary entries. It may have less than `most`, and never more than 255 bytes for a stored one. */
+export function lz4Block(src: Uint8Array, most: number, out = new Uint8Array(Math.min(most, src.length * 255))): Uint8Array {
+  const outSize = Math.min(most, out.length);
   let i = 0, o = 0;
   while (i < src.length) {
     const tok = src[i++];
@@ -80,17 +101,26 @@ export function lz4Block(src: Uint8Array, outSize: number): Uint8Array {
   return o === outSize ? out : out.subarray(0, o);
 }
 
+/** zlib data, unpacked as far as it says it goes. What has more in it than that is damaged. */
+function inflated(src: Uint8Array, size: number): Uint8Array {
+  const out = new Uint8Array(size), z = new pako.Inflate(); let o = 0;
+  z.onData = (piece) => { const c = piece as Uint8Array; if (o + c.length > size) throw new Error('zlib data is damaged'); out.set(c, o); o += c.length; };
+  z.push(src, true); if (z.err) throw new Error(z.msg || 'zlib data is damaged');
+  return o === size ? out : out.subarray(0, o);
+}
+
 // ── msgpack (AMDGPU metadata) ─────────────────────────────────────────────
 
 type Msg = null | boolean | number | string | Uint8Array | Msg[] | { [k: string]: Msg };
-export function msgpack(b: Uint8Array, start = 0): Msg {
-  let i = start;
+export function msgpack(b: Uint8Array, start = 0, names = namesOf()): Msg {
+  let i = start, values = 0;
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  const str = (n: number) => { const s = new TextDecoder().decode(b.subarray(i, i + n)); i += n; return s; };
+  const utf8 = new TextDecoder(), str = (n: number) => { const s = names.take(b.subarray(i, i + n), utf8); i += n; return s; };
   const arr = (n: number): Msg[] => { const a: Msg[] = []; for (let k = 0; k < n; k++) a.push(read()); return a; };
-  const map = (n: number) => { const m: { [k: string]: Msg } = {}; for (let k = 0; k < n; k++) { const key = read(); m[String(key)] = read(); } return m; };
+  const map = (n: number) => { const m: { [k: string]: Msg } = {}; for (let k = 0; k < n; k++) { const key = read(); m[typeof key === 'object' ? '' : String(key)] = read(); } return m; };
   function read(): Msg {
     if (i >= b.length) throw new Error('msgpack ends early');
+    if (++values > VALUES_MOST) throw new Error('the list of kernels has too many values');
     const c = b[i++];
     if (c < 0x80) return c;
     if (c >= 0xe0) return c - 256;
@@ -133,8 +163,9 @@ interface Sec { name: string; type: number; offset: number; size: number; link: 
 interface Elf { machine: number; osAbi: number; abiVersion: number; flags: number; sections: Sec[] }
 interface Sym { name: string; value: number; size: number; type: number; bind: number; other: number; shndx: number; index: number }
 
-function readElf(b: Uint8Array): Elf | undefined {
-  if (b.length < 64 || u32(b, 0) !== 0x464c457f || b[5] !== 1) return undefined;
+const isElf = (b: Uint8Array) => b.length >= 64 && u32(b, 0) === 0x464c457f && b[5] === 1;
+function readElf(b: Uint8Array, names: Names): Elf | undefined {
+  if (!isElf(b)) return undefined;
   const is64 = b[4] === 2;
   const machine = u16(b, 18), flags = u32(b, is64 ? 48 : 36);
   const shoff = is64 ? u64(b, 40) : u32(b, 32), shentsize = u16(b, is64 ? 58 : 46), shnum = u16(b, is64 ? 60 : 48), shstrndx = u16(b, is64 ? 62 : 50);
@@ -149,16 +180,16 @@ function readElf(b: Uint8Array): Elf | undefined {
     }
   }
   const strOff = raw[shstrndx]?.offset ?? 0;
-  return { machine, osAbi: b[7], abiVersion: b[8], flags, sections: raw.map((s, k) => ({ ...s, name: strOff ? cstr(b, strOff + nameOffs[k]) : '' })) };
+  return { machine, osAbi: b[7], abiVersion: b[8], flags, sections: raw.map((s, k) => ({ ...s, name: strOff ? names.cstr(b, strOff + nameOffs[k]) : '' })) };
 }
-function elfSymbols(b: Uint8Array, elf: Elf): Sym[] {
+function elfSymbols(b: Uint8Array, elf: Elf, names: Names): Sym[] {
   const st = elf.sections.find((s) => s.type === 2) ?? elf.sections.find((s) => s.type === 11);
   if (!st) return [];
   const strs = elf.sections[st.link];
   const out: Sym[] = [];
   for (let o = st.offset, k = 0; o + 24 <= st.offset + st.size && o + 24 <= b.length; o += 24, k++) {
     const info = b[o + 4];
-    out.push({ name: strs ? cstr(b, strs.offset + u32(b, o)) : '', value: u64(b, o + 8), size: u64(b, o + 16), type: info & 15, bind: info >> 4, other: b[o + 5], shndx: u16(b, o + 6), index: k });
+    out.push({ name: strs ? names.cstr(b, strs.offset + u32(b, o)) : '', value: u64(b, o + 8), size: u64(b, o + 16), type: info & 15, bind: info >> 4, other: b[o + 5], shndx: u16(b, o + 6), index: k });
   }
   return out;
 }
@@ -183,11 +214,11 @@ function nvInfo(b: Uint8Array, s: Sec): [number, number, Uint8Array][] {
   return out;
 }
 
-function readCubin(b: Uint8Array, obj: GpuObject, add: (k: Omit<GpuKernel, 'builds'>, build: GpuKernelBuild) => void) {
-  const elf = readElf(b);
+function readCubin(b: Uint8Array, obj: GpuObject, names: Names, add: (k: Omit<GpuKernel, 'builds'>, build: GpuKernelBuild) => void) {
+  const elf = readElf(b, names);
   if (!elf || elf.machine !== 190) throw new Error('not a CUBIN');
   if (!obj.target || obj.target === '?') obj.target = sm(cubinSm(elf));
-  const syms = elfSymbols(b, elf);
+  const syms = elfSymbols(b, elf, names);
   const secByName = new Map(elf.sections.map((s) => [s.name, s]));
   const regs = new Map<number, number>(), frame = new Map<number, number>(), maxStack = new Map<number, number>();
   const global = secByName.get('.nv.info');
@@ -215,7 +246,7 @@ function readCubin(b: Uint8Array, obj: GpuObject, add: (k: Omit<GpuKernel, 'buil
     }
     params.sort((x, y) => x.index - y.index);
     const shared = secByName.get('.nv.shared.' + s.name);
-    add({ vendor: 'nvidia', name: s.name, demangled: demangleCpp(s.name), params }, {
+    add({ vendor: 'nvidia', name: s.name, demangled: names.readable(s.name), params }, {
       target: obj.target, object: obj.id, codeBytes: s.size, registers: regs.get(s.index), sharedBytes: shared?.size,
       stackBytes: maxStack.get(s.index) ?? frame.get(s.index), paramBytes, maxThreads,
     });
@@ -224,10 +255,13 @@ function readCubin(b: Uint8Array, obj: GpuObject, add: (k: Omit<GpuKernel, 'buil
 }
 
 const PTX_SIZES: Record<string, number> = { 8: 1, 16: 2, 32: 4, 64: 8 };
-function readPtx(text: string, obj: GpuObject, add: (k: Omit<GpuKernel, 'builds'>, build: GpuKernelBuild) => void) {
-  obj.ptxVersion = /^\s*\.version\s+([\d.]+)/m.exec(text)?.[1];
+function readPtx(text: string, obj: GpuObject, names: Names, add: (k: Omit<GpuKernel, 'builds'>, build: GpuKernelBuild) => void) {
+  /** A name cut out of the text. */
+  const name = (s: string) => { names.count(s.length); return s; };
+  const version = /^\s*\.version\s+([\d.]+)/m.exec(text)?.[1];
+  obj.ptxVersion = version && name(version);
   const tgt = /^\s*\.target\s+([\w, ]+)/m.exec(text)?.[1]?.split(',')[0].trim();
-  if (tgt && (!obj.target || obj.target === '?' || /^sm_/.test(obj.target))) obj.target = tgt.replace(/^sm_/, 'compute_');
+  if (tgt && (!obj.target || obj.target === '?' || /^sm_/.test(obj.target))) obj.target = name(tgt).replace(/^sm_/, 'compute_');
   let n = 0;
   for (const m of text.matchAll(/\.entry\s+([\w$.]+)\s*\(([^)]*)\)([^{]*)/g)) {
     n++;
@@ -247,45 +281,46 @@ function readPtx(text: string, obj: GpuObject, add: (k: Omit<GpuKernel, 'builds'
     });
     const nt = /\.(?:maxntid|reqntid)\s+([\d, ]+)/.exec(m[3])?.[1];
     const maxThreads = nt ? nt.split(',').map(Number).reduce((a, x) => a * (x || 1), 1) : undefined;
-    add({ vendor: 'nvidia', name: m[1], demangled: demangleCpp(m[1]), params }, { target: obj.target, object: obj.id, paramBytes: offset, maxThreads });
+    add({ vendor: 'nvidia', name: name(m[1]), demangled: names.readable(m[1]), params }, { target: obj.target, object: obj.id, paramBytes: offset, maxThreads });
   }
   obj.kernels = n;
 }
 
 // ── AMD ───────────────────────────────────────────────────────────────────
 
-function readAmdgpu(b: Uint8Array, obj: GpuObject, add: (k: Omit<GpuKernel, 'builds'>, build: GpuKernelBuild) => void) {
-  const elf = readElf(b);
+function readAmdgpu(b: Uint8Array, obj: GpuObject, names: Names, add: (k: Omit<GpuKernel, 'builds'>, build: GpuKernelBuild) => void) {
+  const elf = readElf(b, names);
   if (!elf || elf.machine !== 224) throw new Error('not an AMDGPU code object');
   if (elf.osAbi === 64 && elf.abiVersion <= 4) obj.codeObjectVersion = elf.abiVersion + 2;
   let meta: { [k: string]: Msg } | undefined;
   for (const s of elf.sections.filter((x) => x.type === 7)) {
     for (let o = s.offset; o + 12 <= s.offset + s.size;) {
       const nsz = u32(b, o), dsz = u32(b, o + 4), type = u32(b, o + 8);
-      const name = cstr(b, o + 12), d = o + 12 + Math.ceil(nsz / 4) * 4;
-      if (name === 'AMDGPU' && type === 32) meta = msgpack(b.subarray(d, d + dsz)) as { [k: string]: Msg };
+      const name = names.cstr(b, o + 12), d = o + 12 + Math.ceil(nsz / 4) * 4;
+      if (name === 'AMDGPU' && type === 32) meta = msgpack(b.subarray(d, d + dsz), 0, names) as { [k: string]: Msg };
       o = d + Math.ceil(dsz / 4) * 4;
     }
   }
-  const syms = elfSymbols(b, elf);
+  const syms = elfSymbols(b, elf, names);
   const size = new Map(syms.filter((s) => s.type === 2).map((s) => [s.name, s.size]));
   const target = typeof meta?.['amdhsa.target'] === 'string' ? meta['amdhsa.target'].replace(/^amdgcn-amd-amdhsa--/, '') : '';
   if (target) obj.target = target;
   const list = (Array.isArray(meta?.['amdhsa.kernels']) ? meta['amdhsa.kernels'] : []) as { [k: string]: Msg }[];
   if (!meta) obj.error = 'No AMDGPU metadata note (code object v2 or stripped); kernel names come from the symbol table only.';
+  const str = (v: Msg) => (typeof v === 'string' ? v : '');
   const num = (v: Msg) => (typeof v === 'number' ? v : undefined);
   for (const k of list) {
-    const name = String(k['.name'] ?? k['.symbol'] ?? '').replace(/\.kd$/, '');
+    const name = str(k['.name'] ?? k['.symbol']).replace(/\.kd$/, '');
     const args = (Array.isArray(k['.args']) ? k['.args'] : []) as { [k: string]: Msg }[];
     const params: GpuParam[] = args.map((a, index) => {
-      const kind = String(a['.value_kind'] ?? '');
+      const kind = str(a['.value_kind']);
       return {
         index, offset: num(a['.offset']) ?? 0, size: num(a['.size']) ?? 0, name: typeof a['.name'] === 'string' ? a['.name'] : undefined,
         type: typeof a['.type_name'] === 'string' ? a['.type_name'] : undefined, kind, pointer: kind === 'global_buffer' || a['.address_space'] === 'global' || undefined,
         hidden: kind.startsWith('hidden_') || undefined,
       };
     });
-    add({ vendor: 'amd', name, demangled: demangleCpp(name), params }, {
+    add({ vendor: 'amd', name, demangled: names.readable(name), params }, {
       target: obj.target, object: obj.id, codeBytes: size.get(name), sgprs: num(k['.sgpr_count']), vgprs: num(k['.vgpr_count']), agprs: num(k['.agpr_count']),
       sharedBytes: num(k['.group_segment_fixed_size']), privateBytes: num(k['.private_segment_fixed_size']), maxThreads: num(k['.max_flat_workgroup_size']),
       wavefront: num(k['.wavefront_size']), paramBytes: num(k['.kernarg_segment_size']),
@@ -294,7 +329,7 @@ function readAmdgpu(b: Uint8Array, obj: GpuObject, add: (k: Omit<GpuKernel, 'bui
   }
   if (!meta) for (const s of syms) if (s.type === 1 && s.name.endsWith('.kd')) {
     const name = s.name.slice(0, -3);
-    add({ vendor: 'amd', name, demangled: demangleCpp(name), params: [] }, { target: obj.target, object: obj.id, codeBytes: size.get(name) });
+    add({ vendor: 'amd', name, demangled: names.readable(name), params: [] }, { target: obj.target, object: obj.id, codeBytes: size.get(name) });
   }
   obj.kernels = list.length || syms.filter((s) => s.type === 1 && s.name.endsWith('.kd')).length;
   obj.deviceFunctions = syms.filter((s) => s.type === 2 && s.size > 0).length - obj.kernels;
@@ -305,8 +340,8 @@ function readAmdgpu(b: Uint8Array, obj: GpuObject, add: (k: Omit<GpuKernel, 'bui
 interface Region { where: string; offset: number; size: number }
 
 /** GPU sections of a host program (ELF or PE), or the whole file for standalone GPU files. */
-function hostRegions(b: Uint8Array): { container: string; regions: Region[] } {
-  const elf = readElf(b);
+function hostRegions(b: Uint8Array, names: Names): { container: string; regions: Region[] } {
+  const elf = readElf(b, names);
   if (elf && elf.machine !== 190 && elf.machine !== 224) {
     const regions = elf.sections.filter((s) => ['.nv_fatbin', '__nv_relfatbin', '.hip_fatbin'].includes(s.name) && s.type !== 8)
       .map((s) => ({ where: s.name, offset: s.offset, size: Math.min(s.size, b.length - s.offset) }));
@@ -317,7 +352,7 @@ function hostRegions(b: Uint8Array): { container: string; regions: Region[] } {
     if (pe + 24 <= b.length && u32(b, pe) === 0x4550) {
       const n = u16(b, pe + 6), opt = u16(b, pe + 20), first = pe + 24 + opt, regions: Region[] = [];
       for (let k = 0; k < n; k++) {
-        const o = first + k * 40, name = cstr(b.subarray(o, o + 8), 0);
+        const o = first + k * 40, name = names.cstr(b.subarray(o, o + 8), 0);
         const raw = u32(b, o + 16), ptr = u32(b, o + 20);
         if (['.nv_fatb', '__nv_rel', '.hip_fat'].includes(name)) regions.push({ where: name, offset: ptr, size: Math.min(raw, b.length - ptr) });
       }
@@ -329,7 +364,7 @@ function hostRegions(b: Uint8Array): { container: string; regions: Region[] } {
 
 /** True when the bytes are GPU code (a standalone object) or a program carrying GPU code sections. */
 export function isGpuCode(b: Uint8Array): boolean {
-  const elf = readElf(b);
+  const elf = readElf(b, namesOf());
   if (elf && (elf.machine === 190 || elf.machine === 224)) return true;
   if (b.length >= 16 && u32(b, 0) === FATBIN_MAGIC) return true;
   if (startsWithText(b, 0, BUNDLE_MAGIC) || startsWithText(b, 0, 'CCOB')) return true;
@@ -339,6 +374,7 @@ export function isGpuCode(b: Uint8Array): boolean {
 
 /** Reads all GPU code in a file. zstd is passed in (Node's zlib in the agent, the main process in the app). */
 export async function readGpuCode(b: Uint8Array, zstd?: ZstdDecompress): Promise<GpuReport> {
+  const names = namesOf();
   const objects: GpuObject[] = [];
   const kernels = new Map<string, GpuKernel>();
   const notes: string[] = [];
@@ -351,15 +387,20 @@ export async function readGpuCode(b: Uint8Array, zstd?: ZstdDecompress): Promise
     e.builds.push(build);
   };
   const newObj = (o: Omit<GpuObject, 'id' | 'kernels' | 'decoded'>): GpuObject => { const x: GpuObject = { ...o, id: objects.length, kernels: 0, decoded: false }; objects.push(x); return x; };
+  let all = 0, full = false;
+  const tooMuch = (n: number) => (all += n) > ALL_MOST;
+  const more = () => { if (objects.length < PARTS_MOST) return true; full = true; return false; };
+  /** The size a part says it has, when it can be true. Asked before any memory is taken for it. */
+  const allowed = (size: number) => { if (!Number.isSafeInteger(size) || size > PART_MOST) throw new Error(TOO_BIG); if (tooMuch(size)) throw new Error(TOO_MUCH); return size; };
   const unzstd = async (d: Uint8Array, size: number) => {
     if (!zstd) throw new Error('zstd decompression is not available here');
-    return new Uint8Array(await zstd(d, size));
+    const out = new Uint8Array(await zstd(d, size)); all += Math.max(0, out.length - size); return out;
   };
   const decodeObject = (obj: GpuObject, data: Uint8Array) => {
     try {
-      if (obj.kind === 'cubin') readCubin(data, obj, add);
-      else if (obj.kind === 'amdgpu') readAmdgpu(data, obj, add);
-      else if (obj.kind === 'ptx') { const t = new TextDecoder().decode(data.subarray(0, data.indexOf(0) >= 0 ? data.indexOf(0) : data.length)); readPtx(t, obj, add); obj.text = t.length > 2_000_000 ? t.slice(0, 2_000_000) : t; }
+      if (obj.kind === 'cubin') readCubin(data, obj, names, add);
+      else if (obj.kind === 'amdgpu') readAmdgpu(data, obj, names, add);
+      else if (obj.kind === 'ptx') { const t = new TextDecoder().decode(data.subarray(0, data.indexOf(0) >= 0 ? data.indexOf(0) : data.length)); readPtx(t, obj, names, add); obj.text = t.length > 2_000_000 ? t.slice(0, 2_000_000) : t; }
       obj.decoded = obj.kind !== 'nvvm-ir' && obj.kind !== 'other';
     } catch (e) { obj.error = e instanceof Error ? e.message : String(e); }
   };
@@ -368,7 +409,7 @@ export async function readGpuCode(b: Uint8Array, zstd?: ZstdDecompress): Promise
   const fatbin = async (where: string, at: number, end: number) => {
     const hs = u16(b, at + 6), body = u64(b, at + 8);
     let e = at + hs; const stop = Math.min(at + hs + body, end);
-    while (e + 64 <= stop) {
+    while (e + 64 <= stop && more()) {
       const kind = u16(b, e), ehs = u32(b, e + 4), size = u64(b, e + 8), csize = u32(b, e + 16), arch = u32(b, e + 28);
       const nameOff = u32(b, e + 32), nameLen = u32(b, e + 36), flags = u32(b, e + 40), unpacked = u64(b, e + 56);
       if (ehs < 64 || ehs > 4096 || e + ehs + size > stop + 8) { notes.push(`${where}: fat binary entry at byte ${e} is damaged; reading stopped there.`); break; }
@@ -377,31 +418,33 @@ export async function readGpuCode(b: Uint8Array, zstd?: ZstdDecompress): Promise
       const ty = kind === 1 ? 'ptx' : kind === 2 ? 'cubin' : kind === 8 ? 'nvvm-ir' : 'other';
       const obj = newObj({
         vendor: 'nvidia', kind: ty, target: kind === 1 ? `compute_${arch}` : sm(arch), where, offset: e + ehs, size, compression, unpackedSize: compression ? unpacked : undefined,
-        relocatable: where.startsWith('__nv_rel') || undefined, identifier: nameLen && nameOff ? cstr(b.subarray(e + nameOff, e + nameOff + nameLen), 0) : undefined,
+        relocatable: where.startsWith('__nv_rel') || undefined, identifier: nameLen && nameOff ? names.cstr(b.subarray(e + nameOff, e + nameOff + nameLen), 0) : undefined,
       });
       try {
-        const data = compression === 'lz4' ? lz4Block(payload.subarray(0, csize || payload.length), unpacked)
-          : compression === 'zstd' ? await unzstd(payload.subarray(0, csize || payload.length), unpacked) : payload;
+        const data = compression === 'lz4' ? lz4Block(payload.subarray(0, csize || payload.length), allowed(unpacked))
+          : compression === 'zstd' ? await unzstd(payload.subarray(0, csize || payload.length), allowed(unpacked)) : payload;
         decodeObject(obj, data);
       } catch (err) { obj.error = err instanceof Error ? err.message : String(err); }
       e += ehs + size;
     }
-    return stop;
+    return Math.max(stop, at + 16); // a header that says 0 bytes must not be read again and again
   };
 
   // Clang offload bundle: magic, count, then (offset, size, triple) per entry; offsets from the bundle start.
   const bundle = async (where: string, d: Uint8Array, base: number) => {
     const n = u64(d, 24);
     let p = 32;
-    for (let k = 0; k < n && p + 24 <= d.length; k++) {
+    for (let k = 0; k < n && p + 24 <= d.length && more(); k++) {
       const off = u64(d, p), size = u64(d, p + 8), tl = u64(d, p + 16);
-      const triple = td.decode(d.subarray(p + 24, p + 24 + tl)); p += 24 + tl;
+      let triple: string;
+      try { triple = names.take(d.subarray(p + 24, p + 24 + tl)); } catch (e) { notes.push(`${where}: offload bundle entry ${k + 1}: ${(e as Error).message}; reading stopped there.`); break; }
+      p += 24 + tl;
       if (!size || triple.startsWith('host-')) continue;
       const data = d.subarray(off, off + size);
       const amd = /amdgcn/.test(triple), nv = /nvptx|cuda/.test(triple);
       const target = triple.replace(/^[a-z0-9]+-(amdgcn|nvptx64)-[a-z]+-[a-z]+--?/, '') || triple;
-      const obj = newObj({ vendor: nv ? 'nvidia' : 'amd', kind: amd ? 'amdgpu' : nv ? (readElf(data) ? 'cubin' : 'ptx') : 'other', target, where: `${where} · ${triple}`, offset: base + off, size });
-      decodeObject(obj, data);
+      const obj = newObj({ vendor: nv ? 'nvidia' : 'amd', kind: amd ? 'amdgpu' : nv ? (isElf(data) ? 'cubin' : 'ptx') : 'other', target, where: `${where} · ${triple}`, offset: base + off, size });
+      if (tooMuch(data.length)) obj.error = TOO_MUCH; else decodeObject(obj, data); // many can name the same bytes
     }
   };
   const ccob = async (where: string, at: number, end: number): Promise<number> => {
@@ -415,7 +458,7 @@ export async function readGpuCode(b: Uint8Array, zstd?: ZstdDecompress): Promise
     const comp = b.subarray(at + hdr, stop);
     regionsOut.push({ where, offset: at, size: stop - at, format: `compressed offload bundle v${version} (${method === 1 ? 'zstd' : 'zlib'}, ${unc.toLocaleString()} bytes unpacked)` });
     try {
-      const d = method === 1 ? await unzstd(comp, unc) : pako.inflate(comp);
+      const d = method === 1 ? await unzstd(comp, allowed(unc)) : inflated(comp, allowed(unc));
       if (!startsWithText(d, 0, BUNDLE_MAGIC)) throw new Error('unpacked data is not an offload bundle');
       await bundle(where, d, at);
     } catch (err) {
@@ -424,12 +467,12 @@ export async function readGpuCode(b: Uint8Array, zstd?: ZstdDecompress): Promise
     return stop;
   };
 
-  const { container, regions } = hostRegions(b);
+  const { container, regions } = hostRegions(b, names);
   let label = container;
   for (const r of regions) {
     const end = r.offset + r.size;
     if (r.where === 'file') {
-      const elf = readElf(b);
+      const elf = readElf(b, names);
       if (elf?.machine === 190) { label = 'CUBIN (NVIDIA GPU program)'; decodeObject(newObj({ vendor: 'nvidia', kind: 'cubin', target: '?', where: 'file', offset: 0, size: b.length }), b); continue; }
       if (elf?.machine === 224) { label = 'AMDGPU code object'; decodeObject(newObj({ vendor: 'amd', kind: 'amdgpu', target: '?', where: 'file', offset: 0, size: b.length }), b); continue; }
       if (!u32(b, 0) || (u32(b, 0) !== FATBIN_MAGIC && !startsWithText(b, 0, BUNDLE_MAGIC) && !startsWithText(b, 0, 'CCOB'))) {
@@ -437,18 +480,18 @@ export async function readGpuCode(b: Uint8Array, zstd?: ZstdDecompress): Promise
       }
     }
     let o = r.offset, fat = 0, bund = 0;
-    while (o < end) {
-      if (o + 16 <= end && u32(b, o) === FATBIN_MAGIC) { fat++; o = await fatbin(r.where, o, end); o = (o + 7) & ~7; continue; }
+    while (o < end && more()) {
+      if (o + 16 <= end && u32(b, o) === FATBIN_MAGIC) { fat++; o = Math.ceil(await fatbin(r.where, o, end) / 8) * 8; continue; }
       if (startsWithText(b, o, 'CCOB')) { bund++; o = await ccob(r.where, o, end); continue; }
       if (startsWithText(b, o, BUNDLE_MAGIC)) {
         bund++;
         const n = u64(b, o + 24); let p = o + 32, last = o + 32;
-        for (let k = 0; k < n; k++) { const off = u64(b, p), size = u64(b, p + 8), tl = u64(b, p + 16); last = Math.max(last, o + off + size); p += 24 + tl; }
+        for (let k = 0; k < n && p + 24 <= end; k++) { const off = u64(b, p), size = u64(b, p + 8), tl = u64(b, p + 16); last = Math.max(last, o + off + size); p += 24 + tl; }
         regionsOut.push({ where: r.where, offset: o, size: last - o, format: 'offload bundle' });
         await bundle(r.where, b.subarray(o, Math.min(last, end)), o); o = last; continue;
       }
       // padding between containers: jump to the next known magic
-      const nf = (() => { for (let k = (o + 8) & ~7; k + 4 <= end; k += 8) if (u32(b, k) === FATBIN_MAGIC) return k; return end; })();
+      const nf = (() => { for (let k = Math.floor(o / 8) * 8 + 8; k + 4 <= end; k += 8) if (u32(b, k) === FATBIN_MAGIC) return k; return end; })();
       const nc = indexOfText(b, 'CCOB', o + 1, end), nb = indexOfText(b, BUNDLE_MAGIC, o + 1, end);
       o = Math.min(nf, nc < 0 ? end : nc, nb < 0 ? end : nb);
     }
@@ -465,6 +508,7 @@ export async function readGpuCode(b: Uint8Array, zstd?: ZstdDecompress): Promise
   const targets = [...new Set(objects.filter((o) => o.decoded && o.kind !== 'ptx').map((o) => o.target))];
   const failed = objects.filter((o) => o.error && !o.decoded);
   if (failed.length) notes.push(`${failed.length} code object${failed.length === 1 ? '' : 's'} could not be read: ${[...new Set(failed.map((o) => o.error))].join('; ')}.`);
+  if (full) notes.push(`File Lens stopped after ${PARTS_MOST.toLocaleString('en-US')} code objects; this file says it has more.`);
   if (!objects.length) notes.push('No GPU code was found in this file.');
   notes.push('GPU machine code (SASS / AMDGPU ISA) is listed, not disassembled; nothing was run.');
   return { container: label || 'GPU code', vendors: [...new Set(objects.map((o) => o.vendor))], objects, kernels: ks, targets, regions: regionsOut, notes };

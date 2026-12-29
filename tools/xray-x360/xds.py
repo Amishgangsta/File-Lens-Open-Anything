@@ -1,3 +1,17 @@
+# ============================================================
+# ORIGINAL SOFTWARE
+#
+# Creator: Randy Vickers
+# Software Architect: Randy Vickers
+# Copyright (c) 2026 Randy Vickers
+#
+# License: MIT
+# File Lens is distributed under the MIT License, permitting use,
+# modification, redistribution, and commercial application, subject to
+# preservation of the original copyright and license notices; attribution
+# to File Lens by Randy Vickers is encouraged.
+# See the LICENSE file.
+# ============================================================
 # Xbox 360 texture (.xds: 52-byte D3D texture header + GPU data) -> PNG.
 # Header fetch constant: dword1 low 6 bits = format (0x12 DXT1, 0x13 DXT3, 0x14 DXT5, 0x06 A8R8G8B8), bits 6-7 = byte
 # swap (1 = 16-bit); dword2 = width-1 (13 bits), height-1 (13 bits); dword0 top bit = tiled. Tiled data is put back in

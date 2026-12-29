@@ -18,11 +18,15 @@
  * the machine. Every command sent to rizin is built here from validated numbers,
  * never from text supplied by the page or the target.
  */
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { CodeFunction, CodeImport, CodeOp, CodeRef, CodeString, CodeOverview, FunctionDetail, DecompileCache } from '../src/core/code';
 import { BuiltinSession, type FlowBlock, type FlowMap } from './builtinCodeview';
+import { alone, changeFile, putInPlace } from './fileLock';
+import { runFolder } from './runFolder';
+import { ownCopy, stampOf } from './targets';
+import { statSync } from './rawFs';
 export { BuiltinSession, type FlowBlock, type FlowMap };
 
 export type { CodeFunction, CodeImport, CodeOp, CodeRef, CodeString, CodeOverview, FunctionDetail, DecompileCache };
@@ -355,48 +359,49 @@ export function readDecompileCache(cacheRoot: string, sha256: string): Decompile
   try { return JSON.parse(readFileSync(f, 'utf8')) as DecompileCache; } catch { return null; }
 }
 
-let ghidraRunning: ReturnType<typeof spawn> | null = null;
+/** The run that is going on: its process, and the promises for "all of it has ended" and "nothing of it is left". */
+type GhidraRun = { pid?: number; ending?: Promise<void>; over?: Promise<void> };
+let ghidraRunning: GhidraRun | null = null;
+/** A process and everything it started. */
+const family = (pid: number): number[] => [pid, ...(spawnSync('pgrep', ['-P', String(pid)], { encoding: 'utf8' }).stdout ?? '').split('\n').filter(Boolean).flatMap((c) => family(Number(c)))];
+/** Sends them a signal (0 only asks) and says which are still there. */
+const tell = (pids: number[], signal: NodeJS.Signals | 0) => pids.filter((x) => { try { return process.kill(x, signal); } catch { return false; } });
 
-export function stopGhidra() {
-  ghidraRunning?.kill('SIGTERM');
+/** analyzeHeadless is a script that starts Ghidra. Ending only the script would leave Ghidra working unseen, so this ends all of it and is done when nothing is left. Null when none runs. */
+export function stopGhidra(): Promise<void> | null {
+  const run = ghidraRunning; if (!run) return null;
+  const { pid } = run;
+  run.ending ??= (async () => {
+    if (!pid) return;
+    if (process.platform === 'win32') { spawnSync('taskkill', ['/pid', String(pid), '/t', '/f']); return; }
+    const all = family(pid); tell(all, 'SIGTERM');
+    for (let i = 0; i < 200 && tell(all, 0).length; i++) { if (i === 100) tell(all, 'SIGKILL'); await new Promise((r) => setTimeout(r, 50)); }
+  })();
+  return run.over!;
 }
 
-/**
- * Imports and analyses the program in a private Ghidra project, then decompiles the
- * given function addresses (rizin's list, so both tools cover the same functions).
- * The result is cached by SHA-256 so it is only paid for once per file.
- */
-export function runGhidra(opts: {
+type GhidraRequest = {
   analyzeHeadless: string; scriptDir: string; cacheRoot: string; path: string; sha256: string;
   baseAddress: number; addresses: number[]; limit: number; onProgress: (line: string) => void;
-}): Promise<DecompileCache> {
-  if (!/^[0-9a-f]{64}$/.test(opts.sha256)) return Promise.reject(new Error('Bad SHA-256.'));
-  if (ghidraRunning) return Promise.reject(new Error('Ghidra is already running.'));
-  const dir = join(opts.cacheRoot, opts.sha256);
-  if (dir.split(/[\\/]/).some((part) => part.startsWith('.'))) return Promise.reject(new Error(`Ghidra cannot keep projects in a folder whose name starts with a dot: ${dir}`));
-  mkdirSync(dir, { recursive: true });
-  const projectDir = join(dir, 'project');
-  const projectExists = existsSync(join(projectDir, 'p.gpr'));
-  mkdirSync(projectDir, { recursive: true });
-  const addrFile = join(dir, 'addresses.txt');
-  writeFileSync(addrFile, opts.addresses.map((a) => '0x' + addrArg(a).toString(16)).join('\n'));
-  const outFile = join(dir, 'decompiled.tmp.json');
-  rmSync(outFile, { force: true });
-  const scriptArgs = [outFile, '0x' + addrArg(opts.baseAddress).toString(16), String(Math.max(1, Math.floor(opts.limit))), '@' + addrFile];
-  // The project holds only this program, so -process with no name processes it.
-  const cleaned = projectExists
-    ? [projectDir, 'p', '-process', '-noanalysis', '-readOnly']
-    : [projectDir, 'p', '-import', opts.path, '-overwrite'];
-  cleaned.push('-scriptPath', opts.scriptDir, '-postScript', 'FileLensDecompile.java', ...scriptArgs, '-max-cpu', '4');
+};
+type GhidraAnswer = Omit<DecompileCache, 'sha256' | 'created'>;
 
+/** One start of Ghidra on the project in `folder`, with its files in `work`. Null when there is no program in that project. */
+function startGhidra(opts: GhidraRequest, run: GhidraRun, work: string, folder: string, how: string[]): Promise<GhidraAnswer | null> {
+  const list = join(work, 'addresses.txt'), out = join(work, 'decompiled.json'), opening = how[0] === '-process';
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(list, opts.addresses.map((a) => '0x' + addrArg(a).toString(16)).join('\n'));
+  const args = [folder, 'p', ...how, '-scriptPath', opts.scriptDir, '-postScript', 'FileLensDecompile.java',
+    out, '0x' + addrArg(opts.baseAddress).toString(16), String(Math.max(1, Math.floor(opts.limit))), '@' + list, 'sha256=' + opts.sha256, ...(opening ? [] : ['imported']), '-max-cpu', '4'];
   return new Promise((resolve, reject) => {
-    opts.onProgress(projectExists ? 'Opening the saved Ghidra analysis' : 'Ghidra is importing and analysing the program (this can take minutes)');
-    const p = spawn(opts.analyzeHeadless, cleaned, { stdio: ['ignore', 'pipe', 'pipe'] });
-    ghidraRunning = p;
-    let tail = '';
+    if (run.ending) throw new Error('Ghidra was stopped.');
+    opts.onProgress(opening ? 'Opening the saved Ghidra analysis' : 'Ghidra is importing and analysing the program (this can take minutes)');
+    const p = spawn(opts.analyzeHeadless, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    run.pid = p.pid;
+    let tail = '', others = false;
     const onData = (d: Buffer) => {
       const s = d.toString();
-      tail = (tail + s).slice(-4000);
+      tail = (tail + s).slice(-4000); others ||= /FILELENS_OTHER_PROGRAM/.test(tail);
       for (const line of s.split('\n')) {
         const m = /FILELENS_PROGRESS (\d+\/\d+)/.exec(line);
         if (m) opts.onProgress(`Decompiled ${m[1]} functions`);
@@ -406,31 +411,84 @@ export function runGhidra(opts: {
     };
     p.stdout.on('data', onData);
     p.stderr.on('data', onData);
-    p.on('error', (e) => { ghidraRunning = null; reject(new Error(`Could not start Ghidra: ${e.message}`)); });
-    p.on('exit', (code) => {
-      ghidraRunning = null;
-      if (!existsSync(outFile)) {
-        // A failed first import leaves a half-made project; remove it so the next try starts clean.
-        if (!projectExists) rmSync(projectDir, { recursive: true, force: true });
-        reject(new Error(code === null ? 'Ghidra was stopped.' : `Ghidra finished without results (exit ${code}). ${tail.split('\n').filter((l) => /ERROR|Exception/.test(l)).slice(-3).join(' ')}`));
-        return;
-      }
-      try {
-        const raw = JSON.parse(readFileSync(outFile, 'utf8')) as Omit<DecompileCache, 'sha256' | 'created'>;
-        // Merge with earlier runs so a one-function request never drops the rest.
-        const prev = readDecompileCache(opts.cacheRoot, opts.sha256);
-        const byEntry = new Map((prev?.functions ?? []).map((f) => [f.entry, f]));
-        for (const f of raw.functions) byEntry.set(f.entry, f);
-        const functions = [...byEntry.values()].sort((a, b) => a.entry - b.entry);
-        const cache: DecompileCache = {
-          sha256: opts.sha256, created: new Date().toISOString(), ghidraImageBase: raw.ghidraImageBase,
-          totalFunctions: Math.max(raw.totalFunctions, prev?.totalFunctions ?? 0), limit: raw.limit,
-          missing: [...new Set([...(prev?.missing ?? []), ...raw.missing])], functions, decompiled: functions.length,
-        };
-        writeFileSync(join(dir, 'decompiled.json'), JSON.stringify(cache));
-        rmSync(outFile, { force: true });
-        resolve(cache);
-      } catch (e) { reject(e instanceof Error ? e : new Error(String(e))); }
-    });
+    p.on('error', (e) => reject(new Error(`Could not start Ghidra: ${e.message}`)));
+    p.on('close', (code) => void (async () => {
+      run.pid = undefined; await run.ending;
+      if (run.ending || code === null) return reject(new Error('Ghidra was stopped.'));
+      if (/Unable to lock project/.test(tail)) return reject(new Error(BUSY));
+      if (opening && /No program files found/.test(tail)) return resolve(null);
+      let answer: GhidraAnswer | null = null; try { answer = JSON.parse(readFileSync(out, 'utf8')) as GhidraAnswer; } catch { /* there is none, or not all of it */ }
+      if (code === 0 && Array.isArray(answer?.functions)) return resolve(answer);
+      if (code === 0 && opening && !answer && others) return resolve(null); // a person's own programs, but not this one
+      reject(new Error(`Ghidra finished without results (exit ${code}). ${tail.split('\n').filter((l) => /ERROR|Exception/.test(l)).slice(-3).join(' ')}`));
+    })());
   });
+}
+
+const BUSY = 'Ghidra is already working on this program in another window or program. Try again when it has finished.';
+/** The programs in a Ghidra project: a database each, in which a person can have worked by hand. */
+const databases = (folder: string): string[] => readdirSync(folder, { recursive: true }).map(String).filter((f) => f.endsWith('.gbf')).sort();
+const BEFORE = 'project-before-';
+/**
+ * Every run works in a folder of its own. Only one that went well to its end changes what is kept: a new project takes its place, and the functions
+ * are added to the earlier ones. Ghidra reads the program by itself, and what it says is kept under the program's fingerprint: so it gets a copy
+ * of its own that has this fingerprint. A project is kept for itself, with or without the list of functions: that is only made from it.
+ */
+async function decompileIn(dir: string, opts: GhidraRequest, run: GhidraRun): Promise<DecompileCache> {
+  const project = join(dir, 'project'), kept = join(dir, 'decompiled.json');
+  /** What is in the project folder now. It changes when Ghidra or another File Lens writes there. */
+  const which = () => { const s = (f: string) => { try { return `${f} ${stampOf(statSync(join(project, f)))}`; } catch { return `${f} -`; } }; let all: string[] = []; try { all = databases(project); } catch { /* there is none */ } return ['p.gpr', ...all].map(s).join('\n'); };
+  const byItself = <T>(work: (ours: () => Promise<boolean>) => Promise<T> | T) => alone(project, work, (waited) => (run.ending ? 'Ghidra was stopped.' : waited > 15_000 ? BUSY : null));
+  const work = runFolder(dir), fresh = join(work, 'project');
+  try {
+    // The project that is there, when this program isn't in it: only that one may be replaced.
+    let poor = '';
+    const opened = await byItself(async () => {
+      // A File Lens that was ended while it replaced one: the old project goes back first.
+      if (!existsSync(project)) { const last = readdirSync(dir).filter((n) => n.startsWith(BEFORE)).sort().at(-1); if (last) renameSync(join(dir, last), project); }
+      const a = existsSync(join(project, 'p.gpr')) ? await startGhidra(opts, run, work, project, ['-process', '-recursive', '-noanalysis', '-readOnly']) : null;
+      poor = which(); return a;
+    });
+    const answer = (opened ?? await startGhidra(opts, run, work, fresh, ['-import', await ownCopy(opts.path, opts.sha256, join(work, 'program'), true)]))!;
+    let all!: DecompileCache;
+    await changeFile(kept, () => {
+      // Merge with earlier runs so a one-function request never drops the rest.
+      const prev = readDecompileCache(opts.cacheRoot, opts.sha256), byEntry = new Map((prev?.functions ?? []).map((f) => [f.entry, f]));
+      for (const f of answer.functions) byEntry.set(f.entry, f);
+      const functions = [...byEntry.values()].sort((a, b) => a.entry - b.entry);
+      all = {
+        sha256: opts.sha256, created: new Date().toISOString(), ghidraImageBase: answer.ghidraImageBase,
+        totalFunctions: Math.max(answer.totalFunctions, prev?.totalFunctions ?? 0), limit: answer.limit,
+        missing: [...new Set([...(prev?.missing ?? []), ...answer.missing])], functions, decompiled: functions.length,
+      };
+      return JSON.stringify(all);
+    });
+    // Another File Lens may have put a whole one there meanwhile: that stays, and nobody is working in the one that goes. Without a project
+    // the program is only imported again the next time.
+    if (!opened) try {
+      await byItself(async (ours) => {
+        if (which() !== poor || !await ours()) return;
+        const before = join(dir, `${BEFORE}${new Date().toISOString().replace(/[:.]/g, '-')}`); putInPlace(fresh, project, before);
+        // An empty one can go. One with programs in it was made or changed by a person: it stays beside the new one.
+        if (existsSync(before) && !databases(before).length) rmSync(before, { recursive: true, force: true });
+      });
+    } catch { /* in use by another program */ }
+    return all;
+  } finally { rmSync(work, { recursive: true, force: true }); }
+}
+
+/**
+ * Imports and analyses the program in a private Ghidra project, then decompiles the
+ * given function addresses (rizin's list, so both tools cover the same functions).
+ * The result is cached by SHA-256 so it is only paid for once per file.
+ */
+export async function runGhidra(opts: GhidraRequest): Promise<DecompileCache> {
+  if (!/^[0-9a-f]{64}$/.test(opts.sha256)) throw new Error('Bad SHA-256.');
+  if (ghidraRunning?.ending) await ghidraRunning.over;
+  if (ghidraRunning) throw new Error('Ghidra is already running.');
+  const dir = join(opts.cacheRoot, opts.sha256);
+  if (dir.split(/[\\/]/).some((part) => part.startsWith('.'))) throw new Error(`Ghidra cannot keep projects in a folder whose name starts with a dot: ${dir}`);
+  const run: GhidraRun = ghidraRunning = {}, work = decompileIn(dir, opts, run).finally(() => { ghidraRunning = null; });
+  run.over = work.then(() => undefined, () => undefined);
+  return work;
 }

@@ -98,4 +98,15 @@ describe('layout comparison in the build check', () => {
     expect(r.pages[0].differences[0].fix).toBe('move 585px up');
     expect(r.markdown).toContain('move 585px up');
   });
+  it('says what could not be compared instead of finding no fault in it', async () => {
+    const { compareWithOriginal } = await import('./rebuildCheck'), dir = mkdtempSync(join(tmp, 'gaps-')), at = (n: string) => join(dir, n);
+    const orig = JSON.parse(readFileSync(join(__dirname, '..', 'src', 'core', 'testdata', 'layout', 'test-page.desktop.layout.json'), 'utf8'));
+    const row = { x: 0, y: 100, w: 800, h: 200, mechanism: 'scrolls', direction: 'left', stepPx: 200, stepMs: 300, everyMs: 2000, backToStart: true };
+    mkdirSync(at('reference')); writeFileSync(at('reference/page-1-desktop.layout.json'), JSON.stringify({ ...orig, movingRows: [row], textLines: [{ text: 'Hello', x: 0, y: 0, w: 10, h: 10 }] })); writeFileSync(at('reference/page-1-desktop.plain.png'), 'x');
+    writeFileSync(at('copy.layout.json'), JSON.stringify({ ...orig, movingRows: undefined, textLines: undefined, missed: ['movingRows', 'textLines'] }));
+    const capture = { pages: [{ url: 'http://127.0.0.1:5000/#/', screenshots: [{ view: 'desktop', width: 1366, height: 900, file: at('copy.png'), layoutFile: at('copy.layout.json') }] }] };
+    const r = compareWithOriginal(dir, capture as never, { load: () => null, sideBySide: () => false })!;
+    expect(r.pages[0].movement).toBeUndefined(); expect(r.markdown).toContain('- Not compared: it could not be measured on the copy.'); expect(r.markdown).not.toContain('The copy has no row there that moves by itself');
+    expect(r.markdown).toContain('- Not compared: the lines of text could not be measured on the copy.'); expect(r.markdown).toContain('- Not compared: there is no usable picture without images of the copy.');
+  });
 });

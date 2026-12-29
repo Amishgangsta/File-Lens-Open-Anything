@@ -17,6 +17,7 @@
  * Prints a readable summary by default, or the full result as JSON with --json.
  */
 import { keepEvidence } from '../electron/evidenceStore';
+import { runTool } from './cleanRoom';
 import { TOOLS as baseTools, type Tool } from './tools';
 import { groupTools, serve } from './mcp';
 
@@ -230,9 +231,9 @@ export function summary(cmd: string, r: Record<string, any>): string { // eslint
     case 'bundle-import': { const x = r.report; out.push(x.verdict, `Imported ${x.site} (captured ${x.captured}) as capture ${x.capture}`, `Folder: ${x.folder}`); if (x.ledgers.length) out.push(`Checklists: ${x.ledgers.join(', ')}`); break; }
     case 'bundles': for (const b of r.report.bundles) out.push(`  ${b.name}  ${b.site}  captured ${b.captured}  ${b.files} files, ${b.tasks} tasks`); if (!r.report.bundles.length) out.push('No bundles yet.'); break;
     case 'ledger-build': case 'ledger-check': case 'ledger-mark': case 'ledger-show': { const x = r.report; const c = x.coverage;
-      if (x.name) out.push(`Ledger ${x.name}${x.source ? ` from ${x.source.label ?? x.source}` : ''}`); if (x.proven !== undefined && cmd === 'ledger-check') out.push(`This check: ${x.proven} proven, ${x.failed} not found`); if (x.changed) out.push(`Marked: ${x.changed.join(', ')}`);
+      if (x.name) out.push(`Ledger ${x.name}${x.source ? ` from ${x.source.label ?? x.source}` : ''}`); if (x.proven !== undefined && cmd === 'ledger-check') out.push(`This check: ${x.proven} proven, ${x.failed} not found${x.unknown ? `, ${x.unknown} not measured` : ''}`); if (x.changed) out.push(`Marked: ${x.changed.join(', ')}`);
       out.push(`${c.percent}% proven: ${c.proven} of ${c.inScope} in scope (${c.failed} failed, ${c.open} open, ${c.outOfScope} out of scope)`); for (const L of c.layers) out.push(`  ${L.layer.padEnd(17)} ${L.proven}/${L.total}${L.failed ? `  ${L.failed} failed` : ''}${L.open ? `  ${L.open} open` : ''}`);
-      if (cmd === 'ledger-show') { for (const k of x.checks) out.push(`Check ${k.at.slice(0, 19)} against ${k.against}: ${k.proven} proven, ${k.failed} not found`); for (const e of x.expectations) out.push(`  ${e.id.padEnd(16)} ${e.status.padEnd(12)} ${e.layer}: ${e.what}${e.where ? `  [${e.where}]` : ''}${e.note ? `  — ${e.note}` : ''}`); }
+      if (cmd === 'ledger-show') { for (const k of x.checks) out.push(`Check ${k.at.slice(0, 19)} against ${k.against}: ${k.proven} proven, ${k.failed} not found${k.unknown ? `, ${k.unknown} not measured` : ''}`); for (const e of x.expectations) out.push(`  ${e.id.padEnd(16)} ${e.status.padEnd(12)} ${e.layer}: ${e.what}${e.where ? `  [${e.where}]` : ''}${e.note ? `  — ${e.note}` : ''}`); }
       else for (const g of c.gaps.slice(0, 40)) out.push(`  ${g.id.padEnd(16)} ${g.status.padEnd(7)} ${g.layer}: ${g.what}${g.note ? `  — ${g.note}` : `  — needs ${g.needs}`}`);
       if (x.file) out.push(`Saved in ${x.file}`); break; }
     case 'ledgers': for (const l of r.report.ledgers) out.push(`  ${l.name}  ${l.percent}% (${l.proven}/${l.items})  from ${l.source}`); if (!r.report.ledgers.length) out.push('No rebuild ledgers yet.'); break;
@@ -580,7 +581,7 @@ export function summary(cmd: string, r: Record<string, any>): string { // eslint
     case 'pdf': out.push(`PDF ${r.version} · ${r.pages} page(s) · ${r.objects} objects`); /* falls through to findings */
     // eslint-disable-next-line no-fallthrough
     case 'program': case 'apk':
-      if (r.package) out.push(`${r.package.name} ${r.package.versionName ?? ''} (target SDK ${r.package.targetSdk ?? '?'}) · ${r.permissions.length} permissions · ${r.code.classes} classes · risk ${r.riskScore}`);
+      if (r.package) out.push(`${r.package.name} ${r.package.versionName ?? ''} (target SDK ${r.package.targetSdk ?? '?'}) · ${r.permissions.length} permissions · ${r.code.classes} classes · risk ${r.riskScore}${r.notRead ? ' (not everything was read, so a low score says nothing)' : ''}`);
       if (r.report) {
         const v = r.report.version ?? {};
         const name = [v.ProductName ?? v.FileDescription, v.ProductVersion ?? v.FileVersion].filter(Boolean).join(' ');
@@ -617,6 +618,7 @@ export function summary(cmd: string, r: Record<string, any>): string { // eslint
     case 'notebook': case 'nb-brief': case 'nb-finding': case 'nb-question': case 'nb-idea': case 'nb-plan': case 'nb-handoff': case 'nb-reset': { const x = r.report;
       if (x.notebooks) { for (const b of x.notebooks) out.push(`  ${b.target}  ${b.findings} finding(s), ${b.openQuestions} open question(s), ${b.testing} idea(s) being tested  ${b.lastChange}`); if (!x.notebooks.length) out.push('No notebooks yet.'); break; }
       const st = x.status; if (x.keptOld) out.push(`Started over; the old notebook is in ${x.keptOld}`);
+      if (x.earlier) out.push('This page has changed since your last notes. Earlier notebooks of this address (go on with one: --go_on_from <key>):', ...x.earlier.map((b: { key: string; findings: number; openQuestions: number; lastChange: string }) => `  ${b.key}  ${b.findings} finding(s), ${b.openQuestions} open question(s)  ${b.lastChange}`));
       out.push(`Brief: ${st.brief || '(none)'}`, `Findings: ${st.findings}`);
       if (st.openQuestions.length) out.push('Open questions:', ...st.openQuestions.map((q: { id: string; text: string; settle?: string }) => `  ${q.id}  ${q.text}${q.settle ? `  (settled by: ${q.settle})` : ''}`));
       if (st.testing.length) out.push('Being tested:', ...st.testing.map((i: { id: string; claim: string; prediction?: string; for: number; against: number }) => `  ${i.id}  ${i.claim}${i.prediction ? `  (prediction: ${i.prediction})` : ''}  for ${i.for} / against ${i.against}`));
@@ -724,7 +726,7 @@ export function summary(cmd: string, r: Record<string, any>): string { // eslint
     case 'setup-apply': { const x = r.report; out.push(x.note ?? `Installed: ${x.installed.join(' ')}`); if (x.nowFound?.length) out.push(`Now found: ${x.nowFound.join(', ')}`); if (x.stillMissing?.length) out.push(`Still missing: ${x.stillMissing.join(', ')}`); for (const b of x.byHand ?? []) out.push(`By hand: ${b.name}: ${b.how}`); break; }
     case 'evidence': { const x = r.report; if (x.targets) { for (const t of x.targets) out.push(`  ${t.name.padEnd(30)} ${String(t.records).padStart(5)} record(s)  ${t.last}  ${t.sha256.slice(0, 16)}`); if (!x.targets.length) out.push('No evidence kept yet.'); break; }
       out.push(`${x.total} record(s); ${Object.entries(x.operations).map(([k, v]) => `${k} ${v}`).join(' · ')}`, ...x.records.map((e: { id: string; operation: string; observation: string }) => `  ${e.id}  [${e.operation}] ${e.observation.slice(0, 160)}`)); break; }
-    case 'evidence-show': { const e = r.report.record; out.push(`${e.id}  ${e.target.name}  ${e.at}`, `  ${e.operation} · ${e.confidence} · ${e.source}`, `  ${e.observation}`, r.report.idMatches ? '  id matches its contents' : '  id does NOT match its contents (changed, or made by another File Lens version)'); break; }
+    case 'evidence-show': { const e = r.report.record; out.push(`${e.id}  ${e.target.name}  ${e.at}`, `  ${e.operation} · ${e.confidence} · ${e.source}`, `  ${e.observation}`, r.report.idMatches ? '  id matches its contents' : '  id does NOT match its contents: this record was changed after it was made'); break; }
     case 'evidence-export': out.push(`${r.report.records} record(s) written to ${r.report.file} (sha256 ${r.report.sha256.slice(0, 16)}…)`); break;
     case 'evidence-import': out.push(`${r.report.added} of ${r.report.records} record(s) added (exported ${r.report.exported} by File Lens ${r.report.fromFileLens}).`); break;
     case 'evidence-compare': { const x = r.report; out.push(`A: ${x.a}`, `B: ${x.b}`, x.summary, ...x.notes.map((nn: string) => `Note: ${nn}`), ...x.changed.slice(0, 30).map((c: { operation: string; source: string; before: string; after: string; edited?: boolean }) => `  ~ [${c.operation}] ${c.source}${c.edited ? '  (same id, different contents: edited)' : ''}\n      was: ${c.before.slice(0, 140)}\n      now: ${c.after.slice(0, 140)}`), ...x.onlyA.slice(0, 20).map((e: { observation: string }) => `  − ${e.observation.slice(0, 150)}`), ...x.onlyB.slice(0, 20).map((e: { observation: string }) => `  + ${e.observation.slice(0, 150)}`)); break; }
@@ -763,6 +765,8 @@ export function summary(cmd: string, r: Record<string, any>): string { // eslint
     case 'game-stop': out.push(r.stopped ? `Closed ${r.status?.title}.` : 'No game started from File Lens is running.'); break;
     case 'decompile': out.push(r.code ?? r.error ?? `Decompiled ${r.decompiled} functions (${r.failed} failed). Saved in ${r.cacheFolder}`); break;
   }
+  // What of a file was not read stands under every result that has it, so that the result does not look whole.
+  for (const w of ([r?.report ?? r].flat()[0]?.notRead ?? []) as string[]) if (!out.some((l) => l.includes(w))) out.push(`Not read: ${w}`);
   if (ev.length) out.push('', `Evidence: ${ev.length} record(s), e.g. ${ev[0].id} — ${ev[0].observation}`);
   return out.join('\n');
 }
@@ -782,7 +786,7 @@ export async function main(argv: string[]): Promise<number> {
     return 2;
   }
   try {
-    const result = await tool.run(args, (s) => process.stderr.write(`… ${s}\n`));
+    const result = await runTool(tool, args, (s) => process.stderr.write(`… ${s}\n`));
     if (startServer) { serve(); return 0; }
     try { keepEvidence((result as { evidence?: unknown } | null)?.evidence); } catch { /* keeping evidence must never fail a tool */ }
     console.log(json ? JSON.stringify(result, null, 1) : summary(cmd, result as Record<string, unknown>));

@@ -1,3 +1,17 @@
+# ============================================================
+# ORIGINAL SOFTWARE
+#
+# Creator: Randy Vickers
+# Software Architect: Randy Vickers
+# Copyright (c) 2026 Randy Vickers
+#
+# License: MIT
+# File Lens is distributed under the MIT License, permitting use,
+# modification, redistribution, and commercial application, subject to
+# preservation of the original copyright and license notices; attribution
+# to File Lens by Randy Vickers is encouraged.
+# See the LICENSE file.
+# ============================================================
 # NFS Most Wanted 5-1-0 (PSP) car model -> OBJ: every EAGL part (.o, ELF) in the car's .viv, triangle strips -> triangles.
 import struct, zlib, sys, os, re
 sys.path.insert(0, os.path.dirname(__file__)); from refpack import refpack

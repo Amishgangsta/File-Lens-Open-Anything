@@ -90,11 +90,13 @@ You can also drag a file onto the window. File Lens says what it is and opens th
 
 For a website, start with the **survey** at the top of the screen. Pick a level (1 Quick look, 2 Standard, 3 Deep, 4 Everything) and click **Run survey**. You get a table of every kind of page the site has: how many pages, whether they share one design, sign-in, languages, the companies each loads, and at level 3 and up the back end (API calls, AI providers and models, prices). The recommended rows are ticked; change the ticks if you like, then click **Scan these**. Surveys are saved: pick one from **Open a saved survey** to come back to it.
 
-To scan through your VPN, click **Firefox (your VPN)** above the page limits. File Lens uses your own Firefox, with your VPN add-on and sign-ins, when Firefox was started with its control switch (`firefox --remote-debugging-port 9222`, added to the Firefox launcher once). Switch your VPN on in Firefox, click **1. Use my Firefox**, then **2. Check VPN address**. A green line shows the address the scan will use; a red line means the VPN looks off. Tick **Scan signed in** if you want the scan to see what you see when signed in. Then run the scan as usual; File Lens closes only its own tabs.
+To scan through your VPN, click **Firefox (your VPN)** above the page limits. File Lens uses your own Firefox, with your VPN add-on and sign-ins, when Firefox was started with its control switch (`firefox --remote-debugging-port 9222`, added to the Firefox launcher once). Switch your VPN on in Firefox, click **1. Use my Firefox**, then **2. Check VPN address**. A green line shows the address the scan will use; a red line means the VPN looks off. Tick **Scan signed in** if you want the scan to see what you see when signed in; nothing is pressed there then. Then run the scan as usual; File Lens closes only its own tabs.
 
 Scanning a site again? Leave **Skip pages already scanned** ticked: the new scan skips pages earlier scans already did and starts on the ones they found but did not reach.
 
-Or skip the survey and click **Run full inspection** to follow links up to the page limit. You watch it live: the page as File Lens sees it, the step it is on, and each page ticking off. On every page File Lens presses each button, tab, switch and menu to see what it does (never sign-out, delete, buy or pay, and it never sends forms), so the copy can do the same.
+Or skip the survey and click **Run full inspection** to follow links up to the page limit. You watch it live: the page as File Lens sees it, the step it is on, and each page ticking off. With **Scan signed in**, File Lens presses nothing. Otherwise it tries the controls it finds in a fresh browser profile for each page. It skips form submit buttons and some actions it recognizes by their English labels. The report explains why pressing stopped, for example if a frame did not answer, a worker could send data or the page reached ten minutes.
+
+**Test only where you have permission.** The temporary profile keeps cookies and storage separate from your scan. During a press, GET and HEAD requests can still reach the site with cookies set in that profile. They can change something on the server even after the temporary profile is gone.
 
 When it finishes, the **Back end** tab shows what runs behind the site: its servers, every API call it made and what each answered, the outside companies it uses (payments, sign-in, age check, storage, tracking), the AI providers and models named in its code with their routes and costs, and its prices. It is saved as BACKEND.md in the scan folder, and the build uses it to give your copy a working local back end, not just the look. To read it again later, open the scan folder in File Lens and click BACKEND.md: the Overview shows it formatted.
 
@@ -136,7 +138,9 @@ The AI only reads. It does not change your file. Earlier questions and answers a
 The **DEEP** switch in the top bar decides how far File Lens may look:
 
 - **◉ Deep**: everything, including reading inside programs (code, decompiling).
-- **◌ Clean room**: only what is visible from outside (screens, words, layout, behaviour). Builds started in Clean room are told to work only from that.
+- **◌ Clean room**: only what is visible from outside (screens, words, layout, behaviour). Nothing from inside is read or shown, also not by the AI tools. Builds started in Clean room are told to work only from that.
+
+Switching back to **Deep** looks at the open file again; what you typed stays. Only you can switch to Deep, not a tool or an AI.
 
 ---
 

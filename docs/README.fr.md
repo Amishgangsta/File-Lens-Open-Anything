@@ -15,7 +15,7 @@ See the LICENSE file.
 ============================================================
 -->
 
-# File Lens 0.3.1 · Français
+# File Lens 0.3.2 · Français
 
 ## Plain-Sight
 

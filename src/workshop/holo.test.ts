@@ -13,7 +13,7 @@
 // See the LICENSE file.
 // ============================================================
 import { afterEach, expect, it, vi } from 'vitest';
-import { readStudy, shownFor } from './holo';
+import { inTurn, readStudy, shownFor } from './holo';
 
 afterEach(() => vi.unstubAllGlobals());
 const big = 64 << 20; // big enough to be read as many samples
@@ -57,4 +57,11 @@ it('gives no bytes of another file that took the place later', async () => {
 it('shows bytes only for the file and the place they came from', () => {
   const one = async () => null; const two = async () => null; const shown = { read: one, at: 0, text: 'aa bb' };
   expect(shownFor(shown, one, 0)).toBe('aa bb'); expect(shownFor(shown, two, 0)).toBe(''); expect(shownFor(shown, one, 16)).toBe('');
+});
+
+it('reads one place at a time and always the one the lens rests on', async () => {
+  const done: number[] = []; let together = 0, most = 0;
+  const ask = inTurn(async (at: number) => { most = Math.max(most, ++together); await new Promise((r) => setTimeout(r, 5)); done.push(at); together--; });
+  const first = ask(1); void ask(2); void ask(3); await first;
+  expect(done).toEqual([1, 3]); await ask(4); expect(done).toEqual([1, 3, 4]); expect(most).toBe(1);
 });

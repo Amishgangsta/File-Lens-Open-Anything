@@ -16,10 +16,10 @@
  *  Chrome Recorder JSON, Playwright traces), builds the report and saves REPORT.md and report.json. */
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'fs';
 import { basename, extname, join } from 'path';
-import JSZip from 'jszip';
 import { nativeImage } from 'electron';
 import { appReportMarkdown, buildAppReport, harRequests, readCss, readHtml, readRecorder, stepsFromTrace, type AppInput, type AppReport, type Request, type Shot, type Step } from '../src/core/appReport';
-import { readPlaywrightTrace } from '../src/core/netrec';
+import { openRecording, readPlaywrightTrace } from '../src/core/netrec';
+import { askedByTheSite, gaps, type WebsiteCapture } from '../src/core/website';
 
 const PICTURE = /\.(png|jpe?g|webp|gif|bmp)$/i;
 type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -35,14 +35,16 @@ export function timeFromName(name: string): number | undefined {
 function fromCapture(folder: string, into: AppInput) {
   const c = JSON.parse(readFileSync(join(folder, 'capture.json'), 'utf8')) as J;
   if (!into.name) { try { into.name = new URL(String(c.startUrl)).host; } catch { into.name = basename(folder); } }
-  for (const r of (c.requests ?? []) as J[]) into.requests.push({ method: String(r.method ?? 'GET'), url: String(r.url ?? ''), type: r.type ? String(r.type) : undefined, status: Number(r.status) || undefined, page: r.pageUrl ? String(r.pageUrl) : undefined, source: 'scan' });
+  for (const r of askedByTheSite((c.requests ?? []) as J[])) into.requests.push({ method: String(r.method ?? 'GET'), url: String(r.url ?? ''), type: r.type ? String(r.type) : undefined, status: Number(r.status) || undefined, page: r.pageUrl ? String(r.pageUrl) : undefined, source: 'scan' });
+  const unknown = gaps(c as WebsiteCapture);
+  if (unknown.length) (into.notes ??= []).push(`The scan could not measure everything, so what is missing here may still be there: ${unknown.slice(0, 12).join(' | ')}${unknown.length > 12 ? ` | and ${unknown.length - 12} more` : ''}`);
   let n = into.steps.length;
   for (const p of (c.pages ?? []) as J[]) {
     into.pages!.push({ url: String(p.url), title: p.title, headings: (p.headings ?? []).map((h: J) => (typeof h === 'string' ? h : String(h.text ?? ''))).filter(Boolean),
       buttons: p.buttons ?? [], forms: (p.forms ?? []).map((f: J) => ({ action: String(f.action ?? ''), method: String(f.method ?? 'GET').toUpperCase(), fields: (f.inputs ?? []).filter((i: J) => i.type !== 'hidden').map((i: J) => String(i.name || i.type)) })),
       colours: p.colours, fonts: p.fonts, source: 'scan' });
     into.steps.push({ n: ++n, kind: 'navigate', target: String(p.url), url: String(p.url), result: p.status ? `status ${p.status}` : undefined, source: 'scan' });
-    for (const i of (p.interactions ?? []) as J[]) into.steps.push({ n: ++n, kind: 'click', target: `${i.label}${i.kind && i.kind !== 'button' ? ` (${i.kind})` : ''}`, result: i.to ? `went to ${i.to}` : i.result, url: i.to, appeared: i.appeared, disappeared: i.disappeared, stays: true, source: 'scan (File Lens pressed it)' });
+    for (const i of (p.interactions ?? []) as J[]) into.steps.push({ n: ++n, kind: 'click', target: `${i.label}${i.near ? ` (${i.near})` : ''}${i.kind && i.kind !== 'button' ? ` (${i.kind})` : ''}`, result: i.to ? `went to ${i.to}` : i.result, url: i.to, appeared: i.appeared, disappeared: i.disappeared, stays: true, source: 'scan (File Lens pressed it)' });
     for (const s of (p.screenshots ?? []) as J[]) {
       const file = existsSync(String(s.file)) ? String(s.file) : join(folder, basename(String(s.file)));
       into.shots.push({ name: basename(file), url: String(p.url), view: s.view, width: s.width, height: s.height, file, source: 'scan' });
@@ -60,9 +62,10 @@ async function fromFile(path: string, into: AppInput) {
   }
   if (ext === '.css') { into.css.push({ name, facts: readCss(readFileSync(path, 'utf8')) }); return; }
   if (ext === '.zip') {
-    const zip = await JSZip.loadAsync(readFileSync(path));
+    const zip = await openRecording(readFileSync(path));
     if (!zip.file('trace.trace') && !Object.keys(zip.files).some((f) => f.endsWith('.trace'))) throw new Error(`${name}: not a Playwright trace (no trace.trace inside).`);
     const rec = await readPlaywrightTrace(zip);
+    into.notes!.push(...(rec.unread ?? []).map((w) => `${name}: ${w}`));
     for (const e of rec.entries) into.requests.push({ method: e.method, url: e.url, type: e.resourceType, status: e.status, start: e.start, mime: e.resBody?.mime, source: name } satisfies Request);
     into.steps.push(...stepsFromTrace(rec.actions ?? [], name).map((s, i) => ({ ...s, n: into.steps.length + i + 1 })));
     return;

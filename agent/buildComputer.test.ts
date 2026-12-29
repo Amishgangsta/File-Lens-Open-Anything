@@ -18,7 +18,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { afterAll, describe, expect, it } from 'vitest';
-import { baseDockerfile, chord, findSecrets, secretForms, tarMembers, tarWithout } from './buildComputer';
+import { baseDockerfile, chord, exportBuildEnvironment, findSecrets, searchBundle, secretForms, tarMembers, tarWithout } from './buildComputer';
 
 const dir = mkdtempSync(join(tmpdir(), 'fl-bpc-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -34,6 +34,42 @@ describe('build computers (pieces that need no Docker)', () => {
     for (const f of secretForms('hunter2-secret')) expect(findSecrets(Buffer.concat([Buffer.from('x='), f, Buffer.from(';')]), s)).toEqual(['pw']);
     expect(findSecrets(gzipSync(Buffer.from('token: hunter2-secret')), s)).toEqual(['pw']);
     expect(findSecrets(Buffer.from('nothing here'), s)).toEqual([]);
+  });
+  it('searches across gzip chunks and members within one allowance', () => {
+    const secrets = new Map([['pw', 'hunter2-secret']]);
+    const start = Buffer.concat([Buffer.alloc(1024 * 1024 - 3), Buffer.from('hunter2-')]);
+    const file = Buffer.concat([gzipSync(start), gzipSync(Buffer.from('secret'))]);
+    const all = { left: start.length + 6 };
+    expect(findSecrets(file, secrets, { all })).toEqual(['pw']);
+    expect(all.left).toBe(0);
+    expect(() => findSecrets(file, secrets, { all })).toThrow(/no room/);
+  });
+  it('never passes a file it could not search to the end', () => {
+    const s = new Map([['pw', 'hunter2-secret']]), why: string[] = [], partly = (w: string) => why.push(w);
+    const far = gzipSync(Buffer.concat([Buffer.alloc(5000), Buffer.from('hunter2-secret')])), near = gzipSync(Buffer.concat([Buffer.from('hunter2-secret'), Buffer.alloc(5000)]));
+    expect(findSecrets(far, s, { most: 1000, partly })).toEqual([]);
+    expect(findSecrets(near, s, { most: 1000, partly })).toEqual(['pw']);
+    expect(findSecrets(near.subarray(0, near.length - 12), s, { partly })).toEqual(['pw']);
+    expect(why).toEqual(['it unpacks to more than 1000 bytes', 'it unpacks to more than 1000 bytes', 'the gzip data is damaged or cut off']);
+    // Plain data after the gzip part was searched with the file as it is; the first byte of a next part means it is cut off.
+    expect(findSecrets(Buffer.concat([gzipSync(Buffer.from('x')), Buffer.from('plain')]), s)).toEqual([]);
+    expect(() => findSecrets(Buffer.concat([gzipSync(Buffer.from('x')), Buffer.from([0x1f])]), s)).toThrow(/damaged or cut off/);
+    // Zeros between two gzip parts end some readers, not all: what follows them is searched too.
+    expect(findSecrets(Buffer.concat([gzipSync(Buffer.from('x')), Buffer.alloc(9), gzipSync(Buffer.from('hunter2-secret'))]), s)).toEqual(['pw']);
+    expect(() => findSecrets(far, s, { most: 1000 })).toThrow(/Not searched to the end/);
+    expect(() => searchBundle({ 'a.gz': far }, s, { most: 1000 })).toThrow(/could not be searched for the declared secrets to the end: a\.gz \(it unpacks/);
+    // The limit is for all files together.
+    expect(() => searchBundle({ 'a.gz': far, 'b.gz': far }, new Map([['other', 'not-there']]), { all: 7000 })).toThrow(/: b\.gz \(/);
+    expect(() => searchBundle({ 'a.gz': far }, new Map([['other', 'not-there']]))).not.toThrow();
+  });
+  it('refuses the export when a typed secret cannot be searched for', async () => {
+    const id = '00000000-0000-0000-0000-000000000001', old = { ...process.env }; process.env.FILELENS_BUILD_STATE = join(dir, 'state'); process.env.XDG_CONFIG_HOME = join(dir, 'cfg-home');
+    try {
+      const secrets = join(dir, 'cfg-home/filelens/build-secrets'); mkdirSync(secrets, { recursive: true }); mkdirSync(join(dir, 'state', id), { recursive: true }); writeFileSync(join(secrets, 'empty'), '\n'); writeFileSync(join(secrets, 'short'), '123\n');
+      writeFileSync(join(dir, 'state', id, 'computer.json'), JSON.stringify({ capture: { stopped: 'x', checkpoints: [{ name: 'seed' }] }, consents: [], secretsUsed: ['gone', 'empty', 'short'] }));
+      await expect(exportBuildEnvironment(id, { directory: join(dir, 'bundle'), tasks: [{ name: 't', prompt: 'p', checks: [{ kind: 'contains', file: 'a', text: 'b' }] }] }))
+        .rejects.toThrow(/^Refused: .*gone: its file .*put it back.*empty: it is empty.*short: it is shorter than 4 bytes/);
+    } finally { process.env = old; }
   });
   it('reads and filters tar members (as fl writes them)', () => {
     const h = join(dir, 'home'); mkdirSync(join(h, '.config/app'), { recursive: true }); writeFileSync(join(h, 'notes.txt'), 'list'); writeFileSync(join(h, '.config/app/licence.key'), 'KEY');

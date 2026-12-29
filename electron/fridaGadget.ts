@@ -1,3 +1,17 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 /**
  * Frida tracing for Android apps on a phone that is not rooted. File Lens makes a "traceable
  * copy" of an app: the Frida gadget library is added and loaded from the app's own startup class,
@@ -10,13 +24,18 @@
  * the frida module; the gadget of the same version is downloaded once from Frida's releases.
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { cpus, homedir, tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join } from 'node:path';
-import JSZip from 'jszip';
+import { MB } from '../src/core/inflate';
+import { claimed, Zip } from '../src/core/zip';
 import { decodeAndroidManifest } from '../src/features/apk-lens/lib/decodeAndroidManifest';
 
 export type TraceEvent = { kind: string; api: string; detail: string; count: number; first: number; last: number; stack: string[]; caller?: string; value?: string };
+
+// Of one APK: the manifest (under 1 MB in real apps) and the DEX files, one at a time, until the start class is found (the largest real app measured unpacks to
+// 236 MB as a whole). Every part of it is packed again by repack.py, so what the whole app says it unpacks to has an end too: it is written to disk.
+const APK_ALL = 2048 * MB, MANIFEST_MOST = 16 * MB, DEX_MOST = 256 * MB, PACK_MOST = 4096 * MB;
 
 const toolsRoot = () => join(homedir(), 'Documents', 'File Lens', 'tools');
 
@@ -158,8 +177,8 @@ export async function makeTraceableCopy(apks: string[], deviceAbis: string[], pr
   if (t.missing.length) throw new Error(`Missing for tracing: ${t.missing.join('; ')}.`);
   const base = apks.find((a) => basename(a) === 'base.apk') ?? apks[0];
   const splits = apks.filter((a) => a !== base);
-  const zip = await JSZip.loadAsync(readFileSync(base));
-  const mf = decodeAndroidManifest(await zip.file('AndroidManifest.xml')!.async('arraybuffer'));
+  const zip = await Zip.open(readFileSync(base), APK_ALL);
+  const mf = decodeAndroidManifest((await zip.bytes(zip.file('AndroidManifest.xml')!, MANIFEST_MOST)).buffer as ArrayBuffer);
   if (mf.status !== 'decoded' || !mf.packageName) throw new Error('Could not read the app\'s manifest.');
   if (Object.keys(zip.files).some((n) => /^lib\/[^/]+\/libfrida-gadget\.so$/.test(n))) throw new Error(`This ${mf.packageName} already contains the Frida gadget: it is a traceable copy. Make the copy from the original app.`);
   const startClass = mf.application?.name ?? mf.application?.launcherActivity;
@@ -167,7 +186,8 @@ export async function makeTraceableCopy(apks: string[], deviceAbis: string[], pr
   // The app runs with the first device ABI it has native code for; without native code, the device's first ABI.
   const libAbis = new Set<string>();
   for (const f of [base, ...splits]) {
-    const z = f === base ? zip : await JSZip.loadAsync(readFileSync(f));
+    const z = f === base ? zip : await Zip.open(readFileSync(f), APK_ALL);
+    if (Object.values(z.files).reduce((n, p) => n + claimed(p), 0) > PACK_MOST) throw new Error(`${basename(f)} says it unpacks to more than ${PACK_MOST / MB} MB, which File Lens does not pack again. No traceable copy was made.`);
     for (const name of Object.keys(z.files)) { const m = /^lib\/([^/]+)\/[^/]+\.so$/.exec(name); if (m) libAbis.add(m[1]); }
   }
   const abi = deviceAbis.find((a) => libAbis.has(a)) ?? deviceAbis[0];
@@ -176,7 +196,6 @@ export async function makeTraceableCopy(apks: string[], deviceAbis: string[], pr
 
   const outDir = join(dirname(base), 'traceable');
   const work = join(process.env.FILELENS_WORK_DIR ?? tmpdir(), `filelens-trace-${process.pid}-${Date.now()}`);
-  mkdirSync(outDir, { recursive: true });
   mkdirSync(work, { recursive: true });
   const repack = join(dirname(fridaRunnerPath()), 'repack.py');
   const jobs = String(Math.max(1, Math.min(8, cpus().length)));
@@ -186,13 +205,16 @@ export async function makeTraceableCopy(apks: string[], deviceAbis: string[], pr
     // Only the DEX file that defines the start class is disassembled and rebuilt; everything else is copied as it is.
     const descriptor = `L${startClass.replace(/\./g, '/')};`;
     let dexName: string | undefined;
+    let dex: Buffer | undefined;
     for (const name of Object.keys(zip.files).filter((n) => /^classes\d*\.dex$/.test(n)).sort()) {
-      if (dexClassDescriptors(await zip.file(name)!.async('nodebuffer')).has(descriptor)) { dexName = name; break; }
+      const b = Buffer.from((await zip.bytes(zip.file(name)!, DEX_MOST)).buffer);
+      if (dexClassDescriptors(b).has(descriptor)) { dexName = name; dex = b; break; }
     }
-    if (!dexName) throw new Error(`The start class ${startClass} is not in the app's code.`);
+    if (!dexName || !dex) throw new Error(`The start class ${startClass} is not in the app's code.`);
     progress(`Disassembling ${dexName}…`);
     const dexFile = join(work, dexName);
-    writeFileSync(dexFile, await zip.file(dexName)!.async('nodebuffer'));
+    writeFileSync(dexFile, dex);
+    dex = undefined;
     const smaliDir = join(work, 'smali');
     await exec(t.baksmali!, ['d', '-j', jobs, '-o', smaliDir, dexFile]);
     const classFile = join(smaliDir, `${startClass.replace(/\./g, '/')}.smali`);
@@ -218,13 +240,16 @@ export async function makeTraceableCopy(apks: string[], deviceAbis: string[], pr
       await exec(t.python!, ['-I', repack, spec]);
       const aligned = join(work, `aligned-${basename(src)}`);
       await exec(t.zipalign!, ['-f', '-p', '4', unsigned, aligned]);
-      const out = join(outDir, basename(src));
+      const out = join(work, `signed-${basename(src)}`);
       await exec(t.apksigner!, ['sign', '--ks', key.ks, '--ks-pass', `pass:${key.pass}`, '--ks-key-alias', key.alias, '--out', out, aligned]);
       rmSync(`${out}.idsig`, { force: true });
       files.push(out);
     }
     progress('Checking the signature…');
     for (const f of files) await exec(t.apksigner!, ['verify', f]);
+    // Only now beside the originals: a failure on the way leaves no half of a copy there.
+    mkdirSync(outDir, { recursive: true });
+    for (const [i, src] of [base, ...splits].entries()) { const out = join(outDir, basename(src)); copyFileSync(files[i], out); files[i] = out; }
     writeFileSync(join(outDir, 'traceable.json'), JSON.stringify({ package: mf.packageName, versionName: mf.versionName, startClass, dex: dexName, abi, gadget: t.frida, made: new Date().toISOString(), files: files.map((f) => basename(f)) }, null, 1));
     return { package: mf.packageName, versionName: mf.versionName, startClass, abi, files, dir: outDir, gadgetVersion: t.frida!, notes };
   } finally {

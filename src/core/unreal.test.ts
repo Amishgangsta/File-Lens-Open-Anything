@@ -12,14 +12,18 @@
 // to File Lens by Randy Vickers is encouraged.
 // See the LICENSE file.
 // ============================================================
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createCipheriv, createHash } from 'node:crypto';
-import { deflateSync } from 'node:zlib';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { deflateSync, gzipSync } from 'node:zlib';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pakCheck, pakFileBytes, readPak, unrealVersionIn } from './unreal';
-import { aesKey, unrealUnpack } from '../../agent/unreal';
+import { ioChunkBytes, pakCheck, pakFileBytes, readPak, unrealVersionIn, type IoStore, readUtoc } from './unreal';
+import { aesKey, OODLE_NOTE, unrealExtract, unrealUnpack } from '../../agent/unreal';
+
+const disk = vi.hoisted(() => ({ free: undefined as undefined | number }));
+vi.mock('node:fs', async (real) => { const fs = await real<typeof import('node:fs')>(); return { ...fs, statfsSync: (p: string) => (disk.free === undefined ? fs.statfsSync(p) : { bavail: disk.free, bsize: 1 }) }; });
+afterEach(() => { disk.free = undefined; });
 
 // A small version-8 .pak built here: one stored file, one Zlib file in two blocks; optionally an encrypted index.
 const KEY = '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
@@ -75,6 +79,43 @@ describe('Unreal .pak', () => {
     expect(open.files.length).toBe(2);
     expect(() => aesKey('1234')).toThrow(/32 bytes/);
   });
+  it('takes no memory for what a damaged package says about a file', () => {
+    const { file, big } = makePak(false), readAt = readerOf(file), e = readPak(readAt, file.length).files.find((f) => f.path.endsWith('Big.bin'))!, get = (change: Partial<typeof e>) => () => pakFileBytes(readAt, { ...e, ...change }, unrealUnpack);
+    expect(Buffer.from(get({})()).equals(Buffer.from(big))).toBe(true); const stored = e.blocks.reduce((n, b) => n + b.end - b.start, 0);
+    for (const usize of [stored * 1032 + 1, 2 ** 31 - 1]) expect(get({ usize })).toThrow(/Big\.bin: it can not have [\d,]+ bytes, from what is stored for it: damaged package\.$/);
+    for (const big of [{ usize: 2 ** 31 }, { usize: 2 ** 52 }, { size: 2 ** 31 }]) expect(get(big), JSON.stringify(big)).toThrow(/Big\.bin is bigger than 2 GB, where File Lens stops\.$/);
+    const [a, b] = e.blocks; for (const blocks of [[a, a], [b, a], [{ start: a.end, end: a.start }, b]]) expect(get({ blocks })).toThrow(/its blocks lie over each other: damaged package\.$/);
+    expect(get({ method: 'Oodle', usize: 2 ** 31 - 1 })).toThrow(OODLE_NOTE); // says why, and takes nothing
+    // Blocks that have more in them than is stored for the file: said before the first of them is read.
+    let read = 0; const far = [a, { start: a.end, end: a.end + 2 ** 40 }]; expect(() => pakFileBytes((o, n) => { read += n; return readAt(o, n); }, { ...e, blocks: far }, unrealUnpack)).toThrow(/Big\.bin: its blocks have more in them than is stored for it: damaged package\.$/); expect(read).toBe(0);
+    for (const [method, pack] of [['Zlib', deflateSync], ['Gzip', gzipSync]] as const) { const d = pack(Buffer.alloc(50e6, 1)); expect(() => unrealUnpack(method, d, 65536)).toThrow('A block has more in it than the package says: damaged package.'); expect(unrealUnpack(method, pack(Buffer.alloc(9, 1)), 9)).toEqual(new Uint8Array(9).fill(1)); }
+    expect(() => unrealUnpack('Zlib', Buffer.from('nothing'), 9)).toThrow(/incorrect header check/);
+  });
+  it('takes a file from its blocks in a container, and says when they do not have all of it', () => {
+    const text = Buffer.from('x'.repeat(100)), z = deflateSync(Buffer.alloc(1000, 7)), ucas = Buffer.concat([text, z]), blocks = [{ offset: 100, csize: z.length, usize: 1000, method: 'Zlib' }, { offset: 0, csize: 100, usize: 100, method: '' }];
+    const get = (offset: number, length: number, more: Partial<IoStore> = {}) => ioChunkBytes({ blockSize: 1000, flags: [], partitionSize: 0, blocks, ...more } as unknown as IoStore, { id: '', type: '', offset, length, path: 'a.uasset' }, (_p, at, n) => new Uint8Array(ucas.subarray(at, at + n)), unrealUnpack);
+    const all = Buffer.concat([Buffer.alloc(1000, 7), text]); for (const [at, n] of [[0, 1100], [990, 30], [1000, 100], [5, 1], [0, 0]]) expect(Buffer.from(get(at, n)).equals(all.subarray(at, at + n)), `${at} ${n}`).toBe(true);
+    expect(() => get(0, 2 ** 40 - 1)).toThrow(/past the block table/); expect(() => get(1000, 900)).toThrow('a.uasset: it can not have 900 bytes, from what is stored for it: damaged package.');
+    expect(() => get(0, 1950, { blocks: [{ ...blocks[0] }, { ...blocks[0], usize: 900 }] })).toThrow(/a block has more in it/i); expect(() => get(0, 2100, { blocks: [blocks[0], blocks[1], blocks[1]] })).toThrow('a.uasset: unpacked 1200 bytes, expected 2100.');
+  });
+  it('does not follow a file list that names the same blocks again and again', () => {
+    const u32 = (...n: number[]) => Buffer.from(new Uint32Array(n).buffer), u64 = (n: number) => { const b = Buffer.alloc(8); b.writeBigUInt64LE(BigInt(n)); return b; }, str = (s: string) => Buffer.concat([u32(s.length + 1), Buffer.from(`${s}\0`)]);
+    // A version-11 package whose list has one file with 65,535 blocks under as many names as asked for.
+    const pak = (names: number) => {
+      const encoded = Buffer.concat([u32(((1 << 31) | (1 << 30) | (1 << 29) | (1 << 23) | (65535 << 6) | 0x20) >>> 0, 0, 65535 * 65536 - 1, 65535), u32(...new Array<number>(65535).fill(1))]), head = Buffer.concat([str('../../../'), u32(names), u64(0), u32(0), u32(1)]);
+      const at = head.length + 36 + 4 + encoded.length + 4, dir = Buffer.concat([u32(1), str('/'), u32(names), ...Array.from({ length: names }, (_, i) => Buffer.concat([str(`${i}.bin`), u32(0)]))]);
+      const methods = Buffer.alloc(160); methods.write('Zlib'); return new Uint8Array(Buffer.concat([head, u64(at), u64(dir.length), Buffer.alloc(20), u32(encoded.length), encoded, u32(0), dir, Buffer.alloc(17), u32(0x5a6f12e1, 11), u64(0), u64(at), Buffer.alloc(20), methods]));
+    };
+    const list = (names: number) => { const f = pak(names); return readPak(readerOf(f), f.length).files; };
+    expect(list(1)).toMatchObject([{ path: '../../../0.bin', method: 'Zlib', size: 65535, usize: 65535 * 65536 - 1 }]); expect(list(1)[0].blocks).toHaveLength(65535); expect(() => list(5)).toThrow(/names more blocks than it has/);
+  });
+  it('stops before the disk is full', () => {
+    const root = mkdtempSync(join(tmpdir(), 'fl-unreal-')), paks = join(root, 'Test', 'Content', 'Paks'), out = join(root, 'out'); mkdirSync(paks, { recursive: true }); writeFileSync(join(paks, 'x.pak'), makePak(false).file);
+    try {
+      disk.free = 100_000 + 99e6; const x = unrealExtract(root, out); expect([x.written, x.failedCount, x.reasons]).toEqual([0, 2, [{ reason: `There is not enough free space in ${out}.`, count: 2 }]]); expect(readdirSync(out)).toEqual([]);
+      disk.free = undefined; expect(unrealExtract(root, out)).toMatchObject({ written: 2, checked: 2, failedCount: 0 });
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
   it('finds the engine version in a program', () => {
     const t = '++UE5+Release-5.1-CL-23901901';
     const prog = new Uint8Array(200); Array.from(t).forEach((ch, i) => { prog[50 + i * 2] = ch.charCodeAt(0); });
@@ -116,4 +157,31 @@ describe.skipIf(!existsSync(CR))('Crypt Raider (Unreal 5.1, IoStore)', () => {
     expect(manifest.filter((p) => !ours.has(p))).toEqual([]);
     expect(r.oodleFiles).toBe(1429);
   }, 120_000);
+});
+
+describe('the table of a container (.utoc)', () => {
+  /** Version 2, nothing packed. `dirs`: name, first folder inside, next folder beside, first file. `files`: name, next file beside, chunk. */
+  const utoc = (names: string[], dirs: number[][], files: number[][], mount = '../../../') => {
+    const text = (t: string) => { const b = Buffer.alloc(5 + t.length); b.writeInt32LE(t.length + 1); b.write(t, 4, 'latin1'); return b; }, n32 = (...n: number[]) => { const b = Buffer.alloc(4 * n.length); n.forEach((x, i) => b.writeUInt32LE(x, 4 * i)); return b; };
+    const index = Buffer.concat([text(mount), n32(dirs.length, ...dirs.flat()), n32(files.length, ...files.flat()), n32(names.length), ...names.map(text)]), chunks = Math.max(1, ...files.map((f) => f[2] + 1)), head = Buffer.alloc(144);
+    head.write('-==--==--==--==-', 0, 'latin1'); head[16] = 2; [144, chunks, 0, 12, 0, 32, 65536, index.length, 1].forEach((x, i) => head.writeUInt32LE(x, 20 + 4 * i)); head[80] = 8;
+    return new Uint8Array(Buffer.concat([head, Buffer.alloc(chunks * 22), index]));
+  };
+  const NONE = 0xffffffff, paths = (b: Uint8Array) => readUtoc(b).chunks.map((c) => c.path);
+  it('names every file by the folders it is in', () => {
+    expect(paths(utoc(['Game', 'Maps', 'a.umap', 'b.umap', 'c.uasset'], [[NONE, 1, NONE, NONE], [0, 2, NONE, 2], [1, NONE, NONE, 0]], [[2, 1, 0], [3, NONE, 1], [4, NONE, 2]]))).toEqual(['../../../Game/Maps/a.umap', '../../../Game/Maps/b.umap', '../../../Game/c.uasset']);
+  });
+  it('refuses a folder or a file that comes up twice at once, instead of going round for ever', () => {
+    const twice = /Directory index loops: damaged/;
+    expect(() => readUtoc(utoc(['x'], [[NONE, 1, NONE, NONE], [0, 1, NONE, NONE]], []))).toThrow(twice); expect(() => readUtoc(utoc(['x'], [[NONE, 1, NONE, NONE], [0, NONE, 1, NONE]], []))).toThrow(twice);
+    expect(() => readUtoc(utoc(['x'], [[NONE, NONE, NONE, 0]], [[0, 0, 0]]))).toThrow(twice); expect(() => readUtoc(utoc(['x'], [[NONE, 7, NONE, NONE]], []))).toThrow(twice);
+    // 60 folders, each of them inside the one before twice over: walked without a mark that is 2 to the power of 60 steps.
+    const at = performance.now(), dirs = [[NONE, 1, NONE, NONE], ...Array.from({ length: 120 }, (_, i) => [0, i < 118 ? (i % 2 ? i + 2 : i + 3) : NONE, i % 2 ? NONE : i + 2, NONE])];
+    expect(() => readUtoc(utoc(['x'], dirs, []))).toThrow(twice); expect(performance.now() - at).toBeLessThan(1000);
+  });
+  it('refuses names that are longer than any system takes, and more of them than fit into memory', () => {
+    const long = 'n'.repeat(33_000), damaged = /longer names than there can be/; expect(() => readUtoc(utoc([long], [[NONE, NONE, NONE, 0]], [[0, NONE, 0]]))).toThrow(damaged);
+    // One folder name of 32,000 letters, and 40,000 files in it: 1.3 GB of names out of less than 2 MB.
+    const files = Array.from({ length: 40_000 }, (_, i) => [1, i + 1 < 40_000 ? i + 1 : NONE, i]); expect(() => readUtoc(utoc(['n'.repeat(32_000), 'a'], [[NONE, 1, NONE, NONE], [0, NONE, NONE, 0]], files))).toThrow(damaged);
+  });
 });

@@ -1,7 +1,21 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 import { describe, expect, it } from 'vitest';
 import { identifyFile, readPeHeader } from './triage';
 import { makeEvidence } from './evidence';
-import { addFinding, addIdea, addQuestion, addQuestionFull, answerQuestion, editQuestion, emptyNotebook, notebookStatus, notebookToMarkdown, setBrief, updateIdea, updatePlan, writeHandoff } from './notebook';
+import { addFinding, addIdea, addQuestion, addQuestionFull, answerQuestion, dropUnsaved, keepUnsaved, loadUnsaved, saveNotebook, typed, editQuestion, writeBrief, emptyNotebook, notebookStatus, notebookToMarkdown, setBrief, updateIdea, updatePlan, writeHandoff } from './notebook';
 
 function fakePe(opts: { dll: boolean; bits: 32 | 64; dotnet: boolean; signed: boolean }): Uint8Array {
   const b = new Uint8Array(1024);
@@ -103,5 +117,34 @@ describe('evidence and notebook', () => {
     expect(md).toContain('- Who signed it?');
     expect(md).toContain('Does it track location? — **No location calls found**');
     expect(md).toContain(`SHA-256:** \`${target.sha256}\``);
+  });
+  it('two tools that answer the same question one after the other: both answers stay, and dropping it says that it is answered', () => {
+    let n = addQuestionFull(emptyNotebook('k'), 'Who made it?', 'a name'); const id = n.questions[0].id, q = () => n.questions[0], last = () => n.journal![n.journal!.length - 1].what;
+    n = editQuestion(n, id, { answer: 'Somebody in Oslo' }); n = editQuestion(n, id, { answer: 'The signature says Acme' }); expect([q().status, q().answer]).toEqual(['answered', 'Somebody in Oslo\n\nThe signature says Acme']);
+    n = editQuestion(n, id, { answer: 'The signature says Acme' }); expect(q().answer).toBe('Somebody in Oslo\n\nThe signature says Acme');
+    for (const ch of [{ status: 'dropped' as const }, { status: 'open' as const }, { answer: '' }, { answer: 'Not needed', status: 'dropped' as const }]) expect(() => editQuestion(n, id, ch)).toThrow(/has an answer: Somebody in Oslo/);
+    n = editQuestion(n, id, { answer: 'Acme', replace: true }); expect(q().answer).toBe('Acme'); expect(last()).toMatch(/: Acme; before that: Somebody in Oslo/);
+    n = editQuestion(n, id, { status: 'dropped', replace: true }); expect([q().status, q().answer]).toEqual(['dropped', 'Acme']);
+    n = editQuestion(n, id, { text: 'Who signed it?' }); expect(last()).toContain('before that: Who made it?');
+  });
+  it('a settled idea is not dropped by the way, and notes, plan and handoff lose nothing', () => {
+    let n = addIdea(emptyNotebook('k'), 'It is packed'); const id = n.ideas![0].id, last = () => n.journal![n.journal!.length - 1].what;
+    n = updateIdea(n, id, { status: 'confirmed', support: ['ev_1'], note: 'UPX header' }); expect(() => updateIdea(n, id, { status: 'dropped' })).toThrow(/is confirmed: UPX header/);
+    n = updateIdea(n, id, { note: 'entropy 7.9' }); expect(n.ideas![0].note).toBe('UPX header\n\nentropy 7.9'); n = updateIdea(n, id, { note: 'UPX', status: 'testing', replace: true }); expect([n.ideas![0].note, n.ideas![0].status]).toEqual(['UPX', 'testing']); expect(last()).toContain('before that: UPX header');
+    n = updatePlan(n, { steps: ['Unpack it', 'Read it'] }); n = updatePlan(n, { done: ['Unpack it'] }); n = updatePlan(n, { steps: ['unpack it', 'Compare it'] });
+    expect(n.plan!.map((p) => [p.text, p.done])).toEqual([['Unpack it', true], ['Compare it', false]]); expect(last()).toBe('plan: 1 of 2 done; no longer in it: Read it'); n = updatePlan(n, { remove: ['unpack it'] }); expect(last()).toBe('plan: 0 of 1 done; no longer in it: Unpack it (done)');
+    n = writeHandoff(n, 'Unpacked.'); n = writeHandoff(n, 'Read it next.'); expect(last()).toBe('handoff written; before that: Unpacked.'); n = writeBrief(writeBrief(n, 'What is it'), 'What is it, and who made it?'); expect(last()).toBe('brief written');
+    const lines = n.journal!.length; n = typed(setBrief(n, 'What is it, and who made it? And when?'), 'brief', n.brief); expect(last()).toBe('brief written'); n = typed(setBrief(n, 'Something else'), 'brief', n.brief); expect(last()).toBe('brief written; before that: What is it, and who made it? And when?'); expect(n.journal).toHaveLength(lines + 2);
+  });
+  it('changes that never reached the disk are kept per window, also when the storage is full', () => {
+    const m = new Map<string, string>(); let room = Infinity; const storage = { get length() { return m.size; }, key: (i: number) => [...m.keys()][i] ?? null, getItem: (k: string) => m.get(k) ?? null, removeItem: (k: string) => { m.delete(k); }, clear: () => m.clear(),
+      setItem: (k: string, v: string) => { if ([...m].reduce((s, [a, b]) => s + (a === k ? 0 : b.length), v.length) > room) throw new Error('QuotaExceededError'); m.set(k, v); } } as Storage;
+    const key = `filelens.notebook.file.${'e'.repeat(64)}`, other = `filelens.notebook.file.${'f'.repeat(64)}`, before = emptyNotebook(key), mine = setBrief(before, 'typed'); expect(loadUnsaved(key, storage)).toEqual([]);
+    saveNotebook(before, storage); saveNotebook(setBrief(emptyNotebook(other), 'x'.repeat(5000)), storage); storage.setItem('settings', 'mine'); expect(keepUnsaved({ id: 'a', before, mine }, storage)).toBe(true); expect(keepUnsaved({ id: 'b', before, mine: setBrief(before, 'other window') }, storage)).toBe(true);
+    const [a] = loadUnsaved(key, storage); expect(loadUnsaved(key, storage)).toMatchObject([{ id: 'a', before, mine }, { id: 'b', before, mine: setBrief(before, 'other window') }]);
+    keepUnsaved({ id: 'a', before, mine: setBrief(before, 'typed on') }, storage); dropUnsaved(key, 'a', a.record, storage); expect(loadUnsaved(key, storage)).toHaveLength(2); // that window is still open and typed on
+    keepUnsaved({ id: 'a', before, mine }, storage); dropUnsaved(key, 'a', a.record, storage); expect(loadUnsaved(key, storage).map((u) => u.id)).toEqual(['b']); keepUnsaved({ id: 'a', before, mine }, storage); expect(loadUnsaved(other, storage)).toEqual([]);
+    room = 6000; const long = { id: 'a', before, mine: setBrief(before, 'y'.repeat(2000)) }; expect(keepUnsaved(long, storage)).toBe(true); expect([m.has(other), m.has(key), m.get('settings')]).toEqual([false, true, 'mine']); expect(loadUnsaved(key, storage)).toHaveLength(2);
+    room = 10; expect(keepUnsaved(long, storage)).toBe(false); dropUnsaved(key, 'a', undefined, storage); dropUnsaved(key, 'b', undefined, storage); storage.setItem = m.set.bind(m) as Storage['setItem']; storage.setItem(`${key}.unsaved.c`, '{"before":1'); expect(loadUnsaved(key, storage)).toEqual([]);
   });
 });

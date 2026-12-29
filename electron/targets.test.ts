@@ -14,10 +14,11 @@
 // ============================================================
 import { describe, expect, it } from 'vitest';
 import { createServer } from 'http';
-import { existsSync, mkdtempSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'fs';
+import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
-import { inspectPath, inspectUrl, normaliseUrl, readOpened, readOpenedFile } from './targets';
+import { createHash } from 'crypto';
+import { inspectPath, inspectUrl, normaliseUrl, ownCopy, readOpened, readOpenedFile } from './targets';
 import { identifyFile, identifyFolder, identifyWebsite } from '../src/core/triage';
 import { sample } from '../src/core/testSamples';
 
@@ -146,6 +147,17 @@ describe('websites', () => {
 
 describe('reading a file that was opened', () => {
   const text = (r: ReturnType<typeof readOpened>) => (r ? Buffer.from(r.bytes).toString() : null);
+  it('makes a copy of a file for another program, and only when it is the one that was asked for', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'filelens-copy-')), path = join(dir, 'app.exe'), sha = createHash('sha256').update('a program').digest('hex'), to = (n: string) => join(dir, n);
+    try {
+      writeFileSync(path, 'a program'); writeFileSync(to('app.pdb'), 'names'); writeFileSync(to('b.debug'), 'more names'); writeFileSync(to('notes.txt'), 'x');
+      expect(await ownCopy(path, sha, to('one'))).toBe(to('one/app.exe')); expect(readdirSync(to('one'))).toEqual(['app.exe']); expect(readFileSync(to('one/app.exe'), 'utf8')).toBe('a program');
+      await ownCopy(path, sha, to('two'), true); expect(readdirSync(to('two')).sort()).toEqual(['app.exe', 'app.pdb', 'b.debug']); expect(readFileSync(to('two/app.pdb'), 'utf8')).toBe('names');
+      writeFileSync(path, 'b program'); await expect(ownCopy(path, sha, to('three'))).rejects.toThrow(/changed or replaced meanwhile/); expect(readdirSync(to('three'))).toEqual([]);
+      await expect(ownCopy(to('none'), sha, to('four'))).rejects.toThrow(/ENOENT/);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+
   it('gives nothing once another file is at the same path, or the file itself was changed', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'filelens-stamp-')); const path = join(dir, 'a.bin');
     try {
@@ -157,6 +169,9 @@ describe('reading a file that was opened', () => {
       const two = await inspectPath(path); if (two.kind !== 'file') throw new Error('not a file');
       expect(text(readOpened(path, 0, 5, two.stamp))).toBe('other');
       expect(readOpenedFile(path, one.stamp)).toBeNull(); expect(readOpenedFile(path, two.stamp)?.toString()).toBe('other file');
+      // The same length, and the date put back: the file system still knows when it was written.
+      utimesSync(path, 1000, 1000); const three = readOpened(path, 0, 5)!; writeFileSync(path, 'OTHER FILE'); utimesSync(path, 1000, 1000); expect(statSync(path).mtimeMs).toBe(1e6);
+      expect(readOpened(path, 0, 5, three.stamp)).toBeNull(); expect(readOpenedFile(path, three.stamp)).toBeNull();
       writeFileSync(path, 'a longer text now'); expect(readOpened(path, 0, 5, two.stamp)).toBeNull();
       expect(readOpenedFile(path, two.stamp)).toBeNull(); expect(readOpenedFile(path)?.toString()).toBe('a longer text now');
     } finally { rmSync(dir, { recursive: true, force: true }); }

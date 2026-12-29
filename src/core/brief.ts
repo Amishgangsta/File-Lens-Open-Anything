@@ -1,9 +1,23 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 /**
  * Build briefs for websites and programs: what File Lens saw, organised so a builder can
  * make a copy of the original (screens, words, layout, features). Every item names where it was found.
  * (Android apps have their own, richer brief in features/apk-lens.)
  */
-import { summariseHosts, type CapturedForm, type WebsiteCapture } from './website';
+import { gaps, summariseHosts, type CapturedForm, type WebsiteCapture } from './website';
 
 export type BriefItem = { label: string; detail?: string; source: string };
 export type BriefSection = { id: string; title: string; summary: string; items: BriefItem[]; truncated?: boolean; totalCount?: number };
@@ -132,6 +146,9 @@ export function buildWebsiteBrief(c: WebsiteCapture): Brief {
     'Pages behind sign-in were not visited.',
   ];
   if (c.notVisited.length) unknowns.push(`${c.notVisited.length} more page(s) were found but not visited (page limit), e.g. ${c.notVisited.slice(0, 5).map(pathOf).join(', ')}.`);
+
+  const unmeasured = gaps(c);
+  if (unmeasured.length) unknowns.push(`What the scan could not measure: ${unmeasured.slice(0, 12).join(' | ')}${unmeasured.length > 12 ? ` | and ${unmeasured.length - 12} more` : ''}`);
 
   return {
     title: first?.title || site,

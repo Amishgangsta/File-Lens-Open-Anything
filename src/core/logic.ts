@@ -17,43 +17,64 @@
  * and digital CSV exports (Saleae Logic and others). Every channel becomes a list of level changes; File Lens's own
  * UART, I²C and SPI decoders read bytes from them, and it guesses which channels carry which. Pure functions.
  */
-import JSZip from 'jszip';
+import { MB } from './inflate';
+import { claimed, NotRead, Zip } from './zip';
 
 export interface Channel { name: string; initial: 0 | 1; edges: number[] } // times in seconds where the level flips
-export interface LogicCapture { format: 'sigrok session' | 'VCD' | 'CSV'; rate?: number; seconds: number; channels: Channel[]; analog: string[]; meta: Record<string, string>; notes: string[] }
+export interface LogicCapture { format: 'sigrok session' | 'VCD' | 'CSV'; rate?: number; seconds: number; channels: Channel[]; analog: string[]; meta: Record<string, string>; notes: string[];
+  /** What of the samples was not read, each with the reason (also in `notes`): what is decoded from them is not all there was. */
+  unread?: string[] }
 
 const HZ = (s: string) => { const m = /^\s*([\d.]+)\s*(g|m|k)?hz/i.exec(s); if (!m) return undefined; return Number(m[1]) * ({ g: 1e9, m: 1e6, k: 1e3 }[(m[2] ?? '').toLowerCase() as 'g'] ?? 1); };
 function ini(text: string) { const out: Record<string, Record<string, string>> = {}; let sec = ''; for (const l of text.split(/\r?\n/)) { const s = /^\s*\[(.+)\]\s*$/.exec(l); if (s) { sec = s[1]; out[sec] = {}; continue; } const kv = /^\s*([^=#;]+?)\s*=\s*(.*)$/.exec(l); if (kv && sec) out[sec][kv[1]] = kv[2].trim(); } return out; }
 
-/** Bits of fixed-rate samples (unitsize bytes each, bit i = channel i) to level-change lists. */
-function fromSamples(data: Uint8Array, unit: number, names: string[], rate: number): Channel[] {
-  const n = Math.floor(data.length / unit); const chans = names.map((name) => ({ name, initial: 0 as 0 | 1, edges: [] as number[] }));
+// A .sr session is a ZIP. All its samples are one stretch of memory: 1 GB is 8 channels at 24 MHz for 44 seconds, and may be one part (older sessions have
+// no pieces). Every change of level is kept as a number: 30,000,000 of them are some 300 MB. Sessions have some dozens of channels, not thousands.
+const SESSION_MOST = 1024 * MB, TEXT_MOST = 16 * MB, EDGES_MOST = 30_000_000, PROBES_MOST = 1024;
+
+/** Bits of fixed-rate samples (unitsize bytes each, bit i = channel i) to level-change lists. `read`: how many samples it got through. */
+function fromSamples(data: Uint8Array, unit: number, names: string[], rate: number): { channels: Channel[]; read: number } {
+  const n = Math.floor(data.length / unit); let edges = 0; const chans = names.map((name) => ({ name, initial: 0 as 0 | 1, edges: [] as number[] }));
   const prev = new Array(names.length).fill(-1);
-  for (let i = 0; i < n; i++) {
+  let i = 0;
+  for (; i < n && edges <= EDGES_MOST; i++) {
     for (let c = 0; c < names.length; c++) {
       const v = (data[i * unit + (c >> 3)] >> (c & 7)) & 1;
-      if (prev[c] < 0) { chans[c].initial = v as 0 | 1; prev[c] = v; } else if (v !== prev[c]) { chans[c].edges.push(i / rate); prev[c] = v; }
+      if (prev[c] < 0) { chans[c].initial = v as 0 | 1; prev[c] = v; } else if (v !== prev[c]) { chans[c].edges.push(i / rate); prev[c] = v; edges++; }
     }
   }
-  return chans;
+  return { channels: chans, read: i };
 }
 export async function readSigrok(b: Uint8Array): Promise<LogicCapture> {
-  const zip = await JSZip.loadAsync(b); const notes: string[] = [];
-  const ver = (await zip.file('version')?.async('string'))?.trim();
-  const m = ini((await zip.file('metadata')?.async('string')) ?? '');
+  const zip = await Zip.open(b, SESSION_MOST); const notes: string[] = [], unread: string[] = [];
+  const small = async (n: string) => { const f = zip.file(n); return f ? zip.text(f, TEXT_MOST) : undefined; };
+  let ver: string | undefined; try { ver = (await small('version'))?.trim(); } catch (e) { if (!(e instanceof NotRead)) throw e; notes.push(e.message); }
+  const m = ini((await small('metadata')) ?? '');
   const dev = m['device 1'] ?? Object.entries(m).find(([k]) => k.startsWith('device'))?.[1];
   if (!dev) throw new Error('No [device 1] in the session metadata.');
   const rate = HZ(dev.samplerate ?? '') ?? 1; if (!dev.samplerate) notes.push('No sample rate in the session; times are in samples.');
   const total = Number(dev['total probes'] ?? 0); const unit = Number(dev.unitsize ?? Math.max(1, Math.ceil(total / 8)));
+  if (total > PROBES_MOST) throw new Error(`The session metadata names ${total.toLocaleString('en-US')} channels: File Lens reads up to ${PROBES_MOST}.`);
   const names = Array.from({ length: total }, (_, i) => dev[`probe${i + 1}`] ?? `D${i}`);
   const cap = dev.capturefile ?? 'logic-1';
-  const parts = Object.keys(zip.files).filter((n) => n === cap || n.startsWith(`${cap}-`)).sort((a, c) => (Number(a.split('-').pop()) || 0) - (Number(c.split('-').pop()) || 0));
-  const chunks = await Promise.all(parts.map((p) => zip.file(p)!.async('uint8array')));
-  const all = new Uint8Array(chunks.reduce((a, c) => a + c.length, 0)); let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+  const parts = Object.keys(zip.files).filter((n) => !zip.files[n].dir && (n === cap || n.startsWith(`${cap}-`))).sort((a, c) => (Number(a.split('-').pop()) || 0) - (Number(c.split('-').pop()) || 0));
+  // One after the other, straight into one stretch of memory. A piece that is not read ends the recording there: what comes after it has no place in time.
+  const room = Math.min(SESSION_MOST, parts.reduce((a, p) => a + claimed(zip.files[p]), 0));
+  let all: Uint8Array = new Uint8Array(parts.length > 1 ? room : 0), o = 0;
+  for (const [i, p] of parts.entries()) {
+    let c: Uint8Array;
+    try { c = await zip.bytes(zip.files[p], SESSION_MOST); }
+    catch (e) { if (!(e instanceof NotRead) || !i) throw e; unread.push(`${e.message} The recording is shown up to there; ${parts.length - i} of ${parts.length} pieces of samples were not read.`); break; }
+    if (parts.length === 1) all = c; else all.set(c, o);
+    o += c.length;
+  }
+  all = all.subarray(0, o);
   const analog = Object.keys(dev).filter((k) => /^analog\d+$/.test(k)).map((k) => dev[k]);
   if (analog.length) notes.push(`${analog.length} analog channel(s) (${analog.join(', ')}) are listed but not read here.`);
   const meta: Record<string, string> = { 'session version': ver ?? '?', ...(m.global ?? {}), ...Object.fromEntries(Object.entries(dev).filter(([k]) => !/^probe\d+$/.test(k))) };
-  return { format: 'sigrok session', rate, seconds: Math.floor(all.length / unit) / rate, channels: fromSamples(all, unit, names, rate), analog, meta, notes };
+  const { channels, read } = fromSamples(all, unit, names, rate), seconds = Math.floor(all.length / unit);
+  if (read < seconds) unread.push(`More than ${EDGES_MOST.toLocaleString('en-US')} changes of level: only the first ${read.toLocaleString('en-US')} of ${seconds.toLocaleString('en-US')} samples were read.`);
+  return { format: 'sigrok session', rate, seconds: read / rate, channels, analog, meta, notes: [...notes, ...unread], ...(unread.length ? { unread } : {}) };
 }
 const VCD_UNIT: Record<string, number> = { s: 1, ms: 1e-3, us: 1e-6, ns: 1e-9, ps: 1e-12, fs: 1e-15 };
 export function readVcd(text: string): LogicCapture {

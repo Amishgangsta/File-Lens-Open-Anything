@@ -20,7 +20,7 @@
  * measurements); never from the site's code.
  */
 import type { CapturedPage, WebsiteCapture } from './website';
-import { summariseHosts } from './website';
+import { gaps, summariseHosts } from './website';
 import { layoutRules, type LayoutElement, type LayoutSpec } from './layoutSpec';
 import { describeForm } from './brief';
 
@@ -218,6 +218,9 @@ export function buildAssembly(c: WebsiteCapture, layouts: Array<PageLayouts | un
   if (parts.length) out.push(`- It is built from ${parts.length} reusable part${parts.length === 1 ? '' : 's'} (below), repeated across the pages.`);
   out.push('');
 
+  const unknown = gaps(c);
+  if (unknown.length) out.push('## What the scan could not measure', '', 'Of these nothing is known. It does not mean that there is nothing.', '', ...unknown.slice(0, 40).map((g) => `- ${g}`), ...(unknown.length > 40 ? [`- and ${unknown.length - 40} more`] : []), '');
+
   out.push('## Pages and how you move between them', '', '| # | Page | Address | Reached from the menu |', '|---|---|---|---|');
   const navPaths = new Set(pages.flatMap((p) => p.navLinks.map((l) => pathOf(l.href))));
   pages.forEach((p, i) => out.push(`| ${i + 1} | ${(p.title || pathOf(p.url)).replace(/\|/g, '/')} | ${pathOf(p.url)} | ${navPaths.has(pathOf(p.url)) ? 'yes' : 'no'} |`));
@@ -255,7 +258,7 @@ export function buildAssembly(c: WebsiteCapture, layouts: Array<PageLayouts | un
   if (once.length) out.push(`- Things move into place as the page shows: ${once.slice(0, 4).map((m) => `${m.what} (${m.durationMs}ms${m.delayMs ? ` after ${m.delayMs}ms` : ''}, ${m.easing})`).join('; ')}.`);
   const loops = motion.filter((m) => m.repeats === 'endless');
   if (loops.length) out.push(`- Things that keep moving: ${loops.slice(0, 4).map((m) => `${m.what} every ${m.durationMs}ms`).join('; ')}.`);
-  const pressed = pages.flatMap((p, i) => (p.interactions ?? []).filter((x) => x.result !== 'nothing seen').map((x) => ({ ...x, page: i + 1 })));
+  const pressed = pages.flatMap((p, i) => (p.interactions ?? []).filter((x) => x.result !== 'nothing seen' || x.held?.length).map((x) => ({ ...x, page: i + 1 })));
   if (pressed.length) {
     out.push('', '### What each control did when pressed (seen by File Lens)', '', 'Make each one do the same in the copy.', '');
     const q = (t: string[]) => t.slice(0, 4).map((x) => `"${x}"`).join(', ');
@@ -263,16 +266,21 @@ export function buildAssembly(c: WebsiteCapture, layouts: Array<PageLayouts | un
       const what = x.result === 'went to' || x.result === 'new window' || x.result === 'jumped to' ? `${x.result} ${x.to ?? ''}`.trim()
         : x.result === 'scrolled' ? 'scrolled the page'
         : [x.result, x.appeared.length ? `showed ${q(x.appeared)}` : '', x.disappeared.length ? `hid ${q(x.disappeared)}` : ''].filter(Boolean).join('; ');
-      out.push(`- Page ${x.page}: **${x.label}** (${x.kind}) — ${what}.`);
+      out.push(`- Page ${x.page}: **${x.label}**${x.near ? ` (${x.near})` : ''} (${x.kind}) — ${what}.${x.held?.length ? ` It wanted to send ${x.held.join(', ')}; File Lens held that back.` : ''}`);
     }
-    const quiet = pages.reduce((n, p) => n + (p.interactions ?? []).filter((x) => x.result === 'nothing seen').length, 0);
+    const quiet = pages.reduce((n, p) => n + (p.interactions ?? []).filter((x) => x.result === 'nothing seen' && !x.held?.length).length, 0);
     if (quiet) out.push(`- ${quiet} other control(s) showed no visible change when pressed (they may need typing first, or react only to hover).`);
   }
-  if (!navCount && !forms.length && !motion.length && !pressed.length) out.push('- Nothing interactive was seen beyond links.');
+  // Not pressed is not the same as nothing happens.
+  const numbers = (ns: number[]) => `page${ns.length === 1 ? '' : 's'} ${ns.join(', ')}`;
+  const unpressed = pages.flatMap((p, i) => (p.missed?.some((m) => m.step === 'controls') ? [i + 1] : [])), unwatched = pages.flatMap((p, i) => (p.missed?.some((m) => m.step === 'movement') || layouts[i]?.desktop?.missed?.includes('motion') ? [i + 1] : []));
+  if (unpressed.length) out.push(`- Not every control was pressed on ${numbers(unpressed)}: what the others do is not known.`);
+  if (unwatched.length) out.push(`- Movement could not be read on ${numbers(unwatched)}: there may be more than is listed here.`);
+  if (!navCount && !forms.length && !motion.length && !pressed.length && !unpressed.length && !unwatched.length) out.push('- Nothing interactive was seen beyond links.');
   out.push('');
 
   const services = serviceLines(c);
-  out.push('## Outside services it visibly uses', '', ...(services.length ? services : ['- None seen: everything came from the site itself.']), '');
+  out.push('## Outside services it visibly uses', '', ...(services.length ? services : ['- None seen: everything came from the site itself.']), '', 'Not listed: what service workers and shared workers of the site ask for by themselves, and part of what a page sends while it is left. A service used only there is missing here.', '');
 
   out.push('## Build it in this order', '');
   const steps = [

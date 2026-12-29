@@ -27,7 +27,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, w
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gunzipSync } from 'node:zlib';
+import { Inflate } from 'pako';
+import { MB, room, type Room } from '../src/core/inflate';
+import { named } from '../src/core/zip';
 
 // ── Where Docker runs ──────────────────────────────────────────────────────────
 
@@ -219,7 +221,9 @@ export function actOnBuildComputer(id: string, a: Act) {
       case 'scroll': { if (a.x !== undefined) { const [x, y] = pt(a.x, a.y!); await xu(['mousemove', '--sync', String(x), String(y)]); } const b = { up: '4', down: '5', left: '6', right: '7' }[a.direction ?? 'down']; await withMods(() => xu(['click', '--repeat', String(a.amount ?? 3), '--delay', '40', b])); detail = `${a.direction ?? 'down'} ${a.amount ?? 3}`; break; }
       case 'type': { if (!a.text) throw new Error('Give text to type.'); await typeText(xu, a.text); detail = `${a.text.length} character(s)`; break; }
       case 'type_secret': { const h = a.secret ?? ''; if (!/^[a-z0-9][a-z0-9._-]{0,62}$/.test(h)) throw new Error('A secret handle is lower-case letters, digits, . _ -'); const f = secretFile(h); if (!existsSync(f)) throw new Error(`No secret file ${f}: create it yourself (only its handle is recorded).`);
-        await typeText(xu, readFileSync(f, 'utf8').replace(/\r?\n$/, '')); if (!c.secretsUsed.includes(h)) c.secretsUsed.push(h); c.log.push({ at: new Date().toISOString(), action: 'type_secret', detail: h }); save(c); return { typed: 'secret', handle: h, notes: ['No screenshot is taken after a secret; later screenshots can show an unmasked field.'] }; }
+        const value = readFileSync(f, 'utf8').replace(/\r?\n$/, ''), why = unsearchable(value);
+        if (!c.secretsUsed.includes(h)) { c.secretsUsed.push(h); save(c); } // noted before the typing: one that fails half way has typed a part of it
+        await typeText(xu, value); c.log.push({ at: new Date().toISOString(), action: 'type_secret', detail: h }); save(c); return { typed: 'secret', handle: h, notes: ['No screenshot is taken after a secret; later screenshots can show an unmasked field.', ...(why ? [`This secret cannot be searched for (${why}), so the export of this computer will be refused. Use one of 4 characters or more, on a new computer.`] : [])] }; }
       case 'key': { const k = chord(a.keys ?? []); if (!k) throw new Error('Give keys, e.g. ["ctrl+s"] or ["Control", "s"].'); await xu(['key', '--repeat', String(a.repeat ?? 1), '--delay', '60', k]); detail = k; break; }
       case 'wait': await new Promise((r) => setTimeout(r, Math.min(a.ms ?? a.duration_ms ?? 1000, 60_000))); detail = `${a.ms ?? a.duration_ms ?? 1000} ms`; break;
       case 'reset': { const seed = c.capture?.checkpoints.some((k) => k.name === 'seed') || c.fromBundle; if (!seed) throw new Error('Nothing to reset to: no seed checkpoint (and not a bundle).'); await fl(c, ['restore', 'seed'], { timeoutMs: 120_000 }); await new Promise((r) => setTimeout(r, 2500)); detail = 'seed restored, app relaunched'; result = { reset: true }; break; }
@@ -354,10 +358,70 @@ export function recordBuildConsent(id: string, k: { kind: 'licence' | 'seed_sign
 
 /** Every form a secret might take in a file: as is, UTF-16, hex, base64, URL-encoded. */
 export function secretForms(s: string): Buffer[] { const b = Buffer.from(s); return [b, Buffer.from(s, 'utf16le'), Buffer.from(b.toString('hex')), Buffer.from(b.toString('hex').toUpperCase()), Buffer.from(b.toString('base64').replace(/=+$/, '')), Buffer.from(encodeURIComponent(s))].filter((x, i, a) => x.length >= 4 && a.findIndex((y) => y.equals(x)) === i); }
-export function findSecrets(bytes: Buffer, secrets: Map<string, string>): string[] {
-  const hits: string[] = []; const scan = (b: Buffer) => { for (const [h, v] of secrets) if (!hits.includes(h) && secretForms(v).some((f) => b.includes(f))) hits.push(h); };
-  scan(bytes); if (bytes[0] === 0x1f && bytes[1] === 0x8b) { try { scan(gunzipSync(bytes)); } catch { /* not gzip after all */ } }
+/** Why a secret cannot be searched for; nothing when it can. */
+const unsearchable = (v: string) => (!v ? 'it is empty' : Buffer.byteLength(v) < 4 ? 'it is shorter than 4 bytes, and so short a value is not searched for as plain text' : '');
+/** The secrets typed on a computer, as they are searched for. One that cannot be searched for stops the export: nobody would have looked for it. */
+function typedSecrets(handles: string[]): Map<string, string> {
+  const found = new Map<string, string>(), no: string[] = [];
+  for (const h of handles) {
+    const f = secretFile(h);
+    if (!existsSync(f)) { no.push(`${h}: its file ${f} is gone (put it back for the export)`); continue; }
+    const v = readFileSync(f, 'utf8').replace(/\r?\n$/, ''), why = unsearchable(v);
+    if (why) no.push(`${h}: ${why} (if ${f} was changed since it was typed, put the value back; if not, capture again on a new computer with a secret of 4 characters or more)`); else found.set(h, v);
+  }
+  if (no.length) throw new Error(`Refused: these declared secrets were typed, and the bundle cannot be searched for them: ${no.join('; ')}.`);
+  return found;
+}
+// What one gzip file may unpack to, and all of them in one bundle together (which is about time). A home folder's
+// gzip files are logs and caches of some MB.
+const GZIP_MOST = 512 * MB, GZIP_ALL = 4096 * MB;
+/**
+ * Which of the secrets are in the file, also inside it when it is gzip. A gzip file that can't be unpacked to its end (too large, damaged, cut off) is
+ * searched as far as it goes and then given to `partly` with the reason: what was found there counts, but finding nothing says nothing. Without a
+ * `partly` that is an error, so that a search that was not finished can't pass for a clean one.
+ */
+export function findSecrets(bytes: Buffer, secrets: Map<string, string>, o: { most?: number; all?: Room; partly?: (why: string) => void } = {}): string[] {
+  const patterns = Array.from(secrets, ([handle, value]) => ({ handle, forms: secretForms(value) }));
+  const hits: string[] = [];
+  const scan = (b: Buffer) => { for (const { handle, forms } of patterns) if (!hits.includes(handle) && forms.some((f) => b.includes(f))) hits.push(handle); };
+  scan(bytes);
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b && bytes[2] === 8) { // gzip: its mark and the one way of packing it has
+    const all = o.all ?? room(GZIP_ALL), most = Math.max(0, Math.min(o.most ?? GZIP_MOST, all.left));
+    let longest = 1;
+    for (const { forms } of patterns) for (const f of forms) longest = Math.max(longest, f.length);
+    const why = searchPieces(bytes, most, longest, scan, all);
+    if (why) (o.partly ?? ((w) => { throw new Error(`Not searched to the end: ${w}.`); }))(why);
+  }
   return hits;
+}
+/** Unpacks a gzip file piece by piece as far as it goes and searches each, with the end of the one before it. Says why it did not get through; nothing when it did. */
+function searchPieces(src: Buffer, most: number, longest: number, scan: (b: Buffer) => void, all: Room): string {
+  const over = most ? `it unpacks to more than ${most >= MB ? `${Math.floor(most / MB)} MB` : `${most} bytes`}` : 'no room is left after the gzip files before it', damaged = 'the gzip data is damaged or cut off', stop = new Error(over);
+  let tail: Buffer = Buffer.alloc(0), n = 0;
+  const add = (p: Uint8Array) => {
+    const b = Buffer.concat([tail, p.subarray(0, most - n)]); scan(b); tail = Buffer.from(b.subarray(Math.max(0, b.length - longest + 1)));
+    const took = Math.min(p.length, most - n); n += took; all.left -= took; if (took < p.length) throw stop;
+  };
+  try {
+    // One gzip file may be several put behind one another. What follows the last one and is not gzip is stored as it is, so it was searched with the file.
+    let at = 0;
+    for (;;) {
+      // Zeros may stand between two of them: some readers go on after them.
+      while (at && at < src.length && src[at] === 0) at++;
+      if (src[at] !== 0x1f || src[at + 1] !== 0x8b || src[at + 2] !== 8) break;
+      const z = new Inflate({ chunkSize: MB }), s = (z as unknown as { strm: { output: Uint8Array | null; next_out: number; next_in: number; avail_out: number } }).strm;
+      z.onData = (p) => add(p as Uint8Array);
+      z.onEnd = () => {};
+      // Without "this is the last", the unpacker is only done when it has seen the end of the gzip data: a cut off file does not pass.
+      if (z.push(src.subarray(at), false) && (z as unknown as { ended: boolean }).ended) { at += s.next_in; continue; }
+      // What was unpacked before a damaged place is still in the unpacker.
+      if (s.output && s.next_out && s.avail_out > 0) add(s.output.subarray(0, s.next_out));
+      return damaged;
+    }
+    // One or two bytes of a next gzip file: cut off just there.
+    if (at < src.length && src.length - at < 3 && src[at] === 0x1f && (src.length - at === 1 || src[at + 1] === 0x8b)) return damaged;
+  } catch (e) { return e === stop ? over : damaged; }
+  return '';
 }
 /** The members of a tar file, with their bytes (plain ustar/GNU, enough for what fl writes). */
 export function tarMembers(t: Buffer): { name: string; data: Buffer }[] {
@@ -379,6 +443,18 @@ export function tarWithout(t: Buffer, drop: Set<string>): Buffer {
   parts.push(Buffer.alloc(1024)); return Buffer.concat(parts);
 }
 
+/** The last look before a bundle is given out. It is refused when a secret is found, and also when a file could not be searched to its end. */
+export function searchBundle(files: Record<string, string | Buffer>, secrets: Map<string, string>, o: { most?: number; all?: number } = {}) {
+  const hits: string[] = [], partly: string[] = [], all = room(o.all ?? GZIP_ALL);
+  const search = (b: Buffer, where: string) => { for (const h of findSecrets(b, secrets, { most: o.most, all, partly: (why) => partly.push(`${where} (${why})`) })) hits.push(`${h} in ${where}`); };
+  for (const [f, v] of Object.entries(files)) { const b = Buffer.isBuffer(v) ? v : Buffer.from(v); search(b, f); if (f === 'seed.tar') for (const m of tarMembers(b)) search(m.data, `seed ~/${m.name}`); }
+  const no = [
+    hits.length ? `declared secrets appear in the bundle: ${[...new Set(hits)].join('; ')}. Withhold those files (withhold) or remove the secret from the app's saved state.` : '',
+    partly.length ? `these files could not be searched for the declared secrets to the end: ${named(partly).join('; ')}. Withhold them (withhold, up to 48 KiB each) or remove them from the app's saved state.` : '',
+  ].filter(Boolean);
+  if (no.length) throw new Error(`Refused: ${no.join(' Also, ')}`);
+}
+
 function validTask(t: Task) {
   if (!t || typeof t !== 'object' || !/^[a-z0-9][a-z0-9._-]{0,62}$/.test(t.name ?? '')) throw new Error('Each task needs a name (lower-case letters, digits, . _ -).');
   if (!t.prompt?.trim()) throw new Error(`Task ${t.name} needs a prompt (the request in the person's words).`);
@@ -395,6 +471,7 @@ export function exportBuildEnvironment(id: string, o: { tasks: Task[]; directory
     if (!Array.isArray(o.tasks) || !o.tasks.length) throw new Error('Give at least one task.'); for (const t of o.tasks) validTask(t);
     if (new Set(o.tasks.map((t) => t.name)).size !== o.tasks.length) throw new Error('Task names must differ.');
     if (o.seed_sign_in && !c.consents.some((k) => k.kind === 'seed_sign_in')) throw new Error('Seeding sign-in state needs the person\'s seed_sign_in consent (record_build_consent).');
+    const secrets = typedSecrets(c.secretsUsed); // first: without them nothing is given out, so nothing needs to be made
     // Every task: fails on the seed (each of its non-guard checks), passes at its end, its near miss fails one check.
     const record: unknown[] = [];
     for (const t of o.tasks) { const end = t.end ?? 'end'; if (!names.includes(end)) throw new Error(`Task ${t.name}: there is no checkpoint ${end}.`);
@@ -430,10 +507,9 @@ export function exportBuildEnvironment(id: string, o: { tasks: Task[]; directory
     for (const t of o.tasks) files[`tasks/${t.name}.json`] = JSON.stringify(t, null, 2);
     files['README.md'] = `# ${name}: build environment\n\nA Linux desktop (Ubuntu 24.04, 1280×800) with ${app.command} installed${pk ? ` (${(c.source.packages ?? []).join(', ')})` : ''}, its home folder seeded from a captured session, and ${o.tasks.length} task(s):\n\n${o.tasks.map((t) => `- **${t.name}**: ${t.prompt}`).join('\n')}\n\nBuild and run: \`docker build -t ${name.toLowerCase()} . && docker run -d --name ${name.toLowerCase()} ${name.toLowerCase()}\`. Check a task: \`docker exec -i ${name.toLowerCase()} fl verify live < tasks/NAME.json\`. Reset: \`docker exec ${name.toLowerCase()} /usr/local/lib/fl/data/reset\`.\n${withheldSpec.length ? `\n## Withheld sign-in / licence state\n\nThese files were left out of the seed. To include them, set each environment variable to the file's bytes in base64 when starting the container (\`docker run -e ${withheldSpec[0].env}=… \`):\n\n${withheldSpec.map((w) => `- \`${w.env}\` → \`~/${w.file}\` (${w.bytes} bytes)`).join('\n')}\n` : ''}\nMade with File Lens (build computer ${c.id}).\n`;
     for (const [f, v] of Object.entries(files)) { mkdirSync(dirname(join(tmp, f)), { recursive: true }); writeFileSync(join(tmp, f), v, f.startsWith('data/') ? { mode: 0o755 } : undefined); }
-    const secrets = new Map(c.secretsUsed.filter((h) => existsSync(secretFile(h))).map((h) => [h, readFileSync(secretFile(h), 'utf8').replace(/\r?\n$/, '')]));
-    if (secrets.size) { const hits: string[] = [];
-      for (const [f, v] of Object.entries(files)) { const b = Buffer.isBuffer(v) ? v : Buffer.from(v); for (const h of findSecrets(b, secrets)) hits.push(`${h} in ${f}`); if (f === 'seed.tar') for (const m of tarMembers(b)) for (const h of findSecrets(m.data, secrets)) hits.push(`${h} in seed ~/${m.name}`); }
-      if (hits.length) { rmSync(tmp, { recursive: true, force: true }); throw new Error(`Refused: declared secrets appear in the bundle: ${[...new Set(hits)].join('; ')}. Withhold those files (withhold) or remove the secret from the app's saved state.`); } }
+    if (secrets.size) {
+      try { searchBundle(files, secrets); } catch (e) { rmSync(tmp, { recursive: true, force: true }); throw e; }
+    }
     mkdirSync(dirname(o.directory), { recursive: true }); if (existsSync(o.directory)) rmSync(o.directory, { recursive: true }); renameSync(tmp, o.directory);
     return { directory: o.directory, name, tasks: record, withheld_files: withheldSpec.map(({ file, handle, bytes, env }) => ({ file, handle, env, bytes })), consents: c.consents.length, files: Object.keys(files).sort(), next: 'Witness each task on a fresh computer: start_build_computer with source.bundle, then check_build_task stage seed (with a directory), after_edit, near_miss, after_reset.' };
   });

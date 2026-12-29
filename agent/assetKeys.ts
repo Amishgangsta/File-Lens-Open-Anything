@@ -21,7 +21,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { settingsPath } from './settingsStore';
+import { changeSettings, settingsIn, settingsPath, type Settings } from './settingsStore';
 
 export const PROVIDERS = { fal: 'FAL_KEY', openai: 'OPENAI_API_KEY', meshy: 'MESHY_API_KEY', openrouter: 'OPENROUTER_API_KEY', xai: 'XAI_API_KEY' } as const;
 type Provider = keyof typeof PROVIDERS;
@@ -51,10 +51,10 @@ export function keySet(provider: string, key: string) {
   writeEnvFile([...readEnvFile().filter(([n]) => n !== PROVIDERS[p]), [PROVIDERS[p], k]]); return keyStatus();
 }
 /** Remove a key from keys.env and from the app's saved keys (the environment is left alone: unset it yourself). */
-export function keyRemove(provider: string) {
+export async function keyRemove(provider: string) {
   const p = check(provider); writeEnvFile(readEnvFile().filter(([n]) => n !== PROVIDERS[p]));
-  try { const s = JSON.parse(readFileSync(settingsPath(), 'utf8')) as { assetKeys?: Record<string, unknown> };
-    if (s.assetKeys?.[p]) { s.assetKeys = Object.fromEntries(Object.entries(s.assetKeys).filter(([k]) => k !== p)); writeFileSync(settingsPath(), JSON.stringify(s, null, 2)); } } catch { /* no app settings */ }
+  const saved = (s: Settings) => (s.assetKeys ?? {}) as Record<string, unknown>;
+  if (saved(settingsIn(settingsPath()) ?? {})[p]) await changeSettings(settingsPath(), (s) => ({ ...s, assetKeys: Object.fromEntries(Object.entries(saved(s)).filter(([k]) => k !== p)) }));
   const st = keyStatus(); const left = st.providers.find((x) => x.provider === p)!;
   return { ...st, note: left.hasKey ? `Still set in the ${left.where.join(', ')}.` : `${p} key removed.` };
 }

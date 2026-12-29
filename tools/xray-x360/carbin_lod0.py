@@ -1,3 +1,17 @@
+# ============================================================
+# ORIGINAL SOFTWARE
+#
+# Creator: Randy Vickers
+# Software Architect: Randy Vickers
+# Copyright (c) 2026 Randy Vickers
+#
+# License: MIT
+# File Lens is distributed under the MIT License, permitting use,
+# modification, redistribution, and commercial application, subject to
+# preservation of the original copyright and license notices; attribution
+# to File Lens by Randy Vickers is encouraged.
+# See the LICENSE file.
+# ============================================================
 # Forza Motorsport 3 close-up car model (*_lod0.carbin): sections (material, index list of 2- or 4-byte indices,
 # strips restarting at 0xFFFF / 0xFFFFFF) come BEFORE their part's vertex list ([2][count][stride]); positions as in carbin.py.
 import struct, re, sys

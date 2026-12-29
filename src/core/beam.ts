@@ -18,7 +18,10 @@
  * options, source path) and the documentation chunk (module and function docs, EEP 48). Nothing is run. Written from
  * the published BEAM file and external term formats.
  */
-import { inflate } from 'pako';
+import { inflateWithin, MB } from './inflate';
+
+/** Both say how far they unpack, and no real module comes near this. */
+const TERM_MOST = 256 * MB;
 
 export interface BeamFunction { name: string; arity: number; label?: number }
 export interface BeamDoc { kind: string; name: string; arity: number; signature?: string; doc?: string; hidden?: boolean }
@@ -54,7 +57,7 @@ class Etf {
   /** Positioned at the start of the term (inflating a compressed one). */
   open(): Etf {
     if (this.u8() !== 131) throw new Error('not a term');
-    if (this.b[this.p] === 80) { this.p++; const n = this.u32(); const raw = inflate(this.b.subarray(this.p)); if (raw.length !== n) throw new Error('bad compressed term'); return new Etf(raw); }
+    if (this.b[this.p] === 80) { this.p++; const n = this.u32(); const raw = inflateWithin(this.b.subarray(this.p), Math.min(n, TERM_MOST)); if (raw.length !== n) throw new Error('bad compressed term'); return new Etf(raw); }
     return this;
   }
   /** The first k elements of a tuple, without reading the rest. */
@@ -182,7 +185,7 @@ export function readBeam(b: Uint8Array): BeamReport {
     const lit = chunk.get('LitT');
     if (lit && lit.length >= 4) {
       const n = new DataView(lit.buffer, lit.byteOffset).getUint32(0);
-      const raw = n === 0 ? lit.subarray(4) : inflate(lit.subarray(4));
+      const raw = n === 0 ? lit.subarray(4) : inflateWithin(lit.subarray(4), Math.min(n, TERM_MOST));
       r.literals = new DataView(raw.buffer, raw.byteOffset).getUint32(0);
     }
     const attr = chunk.get('Attr');

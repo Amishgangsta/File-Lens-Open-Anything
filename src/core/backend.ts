@@ -19,16 +19,16 @@
  * was found. A copy can then rebuild the back end too, as a local stand-in, not just the look.
  * What the servers do inside, out of sight, is not visible and is not guessed.
  */
-import { siteOf } from './website';
+import { askedByTheSite, siteOf } from './website';
 
-export type BackendRequest = { url: string; method: string; type: string; status?: number; mimeType?: string; pageUrl?: string };
+export type BackendRequest = { url: string; method: string; type: string; status?: number; mimeType?: string; pageUrl?: string; otherFrame?: boolean | 'unknown'; /** Never left: File Lens held it back while it pressed a control. */ held?: true };
 /** A JSON answer the site sent (from network.har), for the shape of each API call's answer. */
 export type BackendAnswer = { url: string; method: string; status: number; requestBody?: string; body: string };
 export type BackendInput = { startUrl: string; requests: BackendRequest[]; scripts: Array<{ file: string; text: string }>; answers?: BackendAnswer[] };
 
 export type ServiceKind = 'payments' | 'sign-in' | 'age check' | 'bot check' | 'storage and media' | 'hosting' | 'analytics' | 'advertising' | 'monitoring' | 'fonts' | 'support chat' | 'email' | 'database' | 'AI';
 export type BackendServer = { host: string; own: boolean; requests: number; role: string };
-export type BackendApiCall = { name: string; group: string; style: 'tRPC' | 'GraphQL' | 'REST'; method: string; host: string; count: number; status?: number; pages: string[]; answerShape?: string; sample?: string };
+export type BackendApiCall = { name: string; group: string; style: 'tRPC' | 'GraphQL' | 'REST'; method: string; host: string; count: number; /** How many of them File Lens held back. */ held?: number; status?: number; pages: string[]; answerShape?: string; sample?: string };
 export type BackendService = { name: string; kind: ServiceKind; seenIn: string[] };
 export type BackendModel = { id: string; name?: string; provider?: string; model?: string; route?: string; cost?: string; enabled?: boolean; extra?: string; source: string };
 export type BackendPrice = { label: string; values: Record<string, string | number>; source: string };
@@ -171,16 +171,17 @@ function callsOf(r: BackendRequest, requestBody?: string): Call[] {
 export function mapBackend(input: BackendInput): BackendMap {
   const startHost = hostOf(input.startUrl); const site = siteOf(startHost);
   const own = (h: string) => !!h && siteOf(h) === site;
+  const requests = askedByTheSite(input.requests);
 
   // Servers
   const hostCount = new Map<string, { n: number; types: Set<string> }>();
-  for (const r of input.requests) { const h = hostOf(r.url); if (!h) continue; const e = hostCount.get(h) ?? { n: 0, types: new Set<string>() }; e.n++; e.types.add(r.type); hostCount.set(h, e); }
+  for (const r of requests) { const h = hostOf(r.url); if (!h) continue; const e = hostCount.get(h) ?? { n: 0, types: new Set<string>() }; e.n++; e.types.add(r.type); hostCount.set(h, e); }
 
   // API calls, with answers matched by address
   const answersBy = new Map<string, BackendAnswer[]>();
   for (const a of input.answers ?? []) { const k = `${a.method} ${a.url}`; answersBy.set(k, [...(answersBy.get(k) ?? []), a]); }
   const api = new Map<string, BackendApiCall>();
-  for (const r of input.requests) {
+  for (const r of requests) {
     const h = hostOf(r.url);
     // An API call: an /api-like address, or a fetch that answered JSON (page data such as Next.js RSC is not).
     if (!own(h) || !(API_PATH.test(pathOf(r.url)) || (['XHR', 'Fetch', 'EventSource', 'WebSocket'].includes(r.type) && (r.type === 'WebSocket' || /json|event-stream/i.test(r.mimeType ?? ''))))) continue;
@@ -191,7 +192,7 @@ export function mapBackend(input: BackendInput): BackendMap {
     calls.forEach((c, i) => {
       const k = `${c.style} ${c.name}`;
       const e = api.get(k) ?? { ...c, method: r.method, host: h, count: 0, pages: [] };
-      e.count++; if (r.status) e.status = r.status;
+      e.count++; if (r.held) e.held = (e.held ?? 0) + 1; if (r.status) e.status = r.status;
       const pg = r.pageUrl ? pathOf(r.pageUrl) : ''; if (pg && !e.pages.includes(pg) && e.pages.length < 6) e.pages.push(pg);
       if (!e.answerShape && parsed !== undefined) {
         // A tRPC batch answers with one entry per call, in order.
@@ -292,7 +293,7 @@ export function backendMarkdown(b: BackendMap): string {
   for (const g of groups) {
     out.push(`### ${g}`, '');
     for (const a of b.api.filter((x) => x.group === g)) {
-      out.push(`- **${a.name}** — ${a.style}, ${a.method} ${a.host}, called ${a.count}×${a.status ? `, answered ${a.status}` : ''}${a.pages.length ? `, from ${a.pages.join(', ')}` : ''}`);
+      out.push(`- **${a.name}** — ${a.style}, ${a.method} ${a.host}, called ${a.count}×${a.held ? ` (${a.held === a.count ? '' : `${a.held}× `}held back by File Lens while it pressed a control)` : ''}${a.status ? `, answered ${a.status}` : ''}${a.pages.length ? `, from ${a.pages.join(', ')}` : ''}`);
       if (a.answerShape) out.push(`  - answer: \`${a.answerShape}\``);
       if (a.sample) out.push(`  - example: \`${a.sample.replace(/`/g, "'")}\``);
     }

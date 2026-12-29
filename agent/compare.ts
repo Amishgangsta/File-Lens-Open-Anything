@@ -1,3 +1,17 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 /**
  * Version comparison: inspects two files (or folders) of the same kind and lists what was
  * added and removed in each part (permissions, imports, classes, findings…). Shared by the
@@ -68,12 +82,15 @@ export async function facetsOf(path: string): Promise<Facets> {
     sets.Components = uniq(r.components.map((c) => `${c.kind} ${c.name}${c.exported ? ' (exported)' : ''}`));
     sets.Findings = uniq(r.findings.map((f) => `${f.severity.toUpperCase()}: ${f.title}`));
     sets['Native libraries'] = uniq(r.nativeLibraries.files);
+    if (r.notRead) facts[NOT_READ] = r.notRead.join('; ');
   } else if (k === 'jar' || k === 'java-class') {
     const r = await E.inspectJava(path, { limit: 100000 });
     for (const [key, v] of Object.entries(r.manifest)) if (/Version|Main-Class|Title|Name/.test(key)) facts[`Manifest: ${key}`] = v;
     sets.Classes = uniq(r.classes.map((c) => c.name));
     sets.Packages = uniq(r.packages.map((p) => p.name));
     sets.Findings = uniq(r.findings.map((f) => f.title));
+    const left = r.findings.find((f) => f.id === 'not-read')?.locations;
+    if (left) facts[NOT_READ] = left.join('; ');
   } else if (k === 'electron-app' || k === 'asar') {
     const r = await E.inspectElectron(path);
     facts['App version'] = r.packageJson?.version ?? '?';
@@ -90,9 +107,12 @@ export async function facetsOf(path: string): Promise<Facets> {
   return { ...base, facts, sets };
 }
 
+/** A part that was not read was not compared. */
+const NOT_READ = 'Not read';
+
 export function diffFacets(a: Facets, b: Facets): Comparison {
   const labels = uniq([...Object.keys(a.facts), ...Object.keys(b.facts)]);
-  const facts = labels.map((l) => ({ label: l, a: a.facts[l] ?? '—', b: b.facts[l] ?? '—' })).filter((f) => f.a !== f.b);
+  const facts = labels.map((l) => ({ label: l, a: a.facts[l] ?? '—', b: b.facts[l] ?? '—' })).filter((f) => f.a !== f.b || f.label === NOT_READ); // said even when both sides lack the same
   const facetNames = uniq([...Object.keys(a.sets), ...Object.keys(b.sets)]);
   const diffs: FacetDiff[] = facetNames.map((facet) => {
     const A = new Set(a.sets[facet] ?? []), B = new Set(b.sets[facet] ?? []);

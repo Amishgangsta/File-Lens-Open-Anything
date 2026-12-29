@@ -16,7 +16,9 @@
  * Unity games on disk (agent and desktop app): version, product, code (IL2CPP or Mono), assemblies, classes with their
  * fields and methods (and, for IL2CPP, each method's address in GameAssembly), scenes, asset files and bundles.
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { freemem } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { readIl2CppMetadata, il2cppTypeText, type Il2CppMetadata } from '../src/core/il2cpp';
 import { isUnitySerialized, readBundle, readSerialized, UNITY_PLATFORM, type UnityObject } from '../src/core/unity';
@@ -31,6 +33,18 @@ import { deflateSync } from 'node:zlib';
 import { decompileType, findIlspy } from '../electron/ilspy';
 
 const MAX_FILE = 1024 * 1024 * 1024;
+/** Free, inactive and speculative memory, from what a Mac's vm_stat says. */
+export function macMemory(said: string): number | null {
+  const page = Number(/page size of (\d+) bytes/.exec(said)?.[1]), pages = (of: string) => Number(new RegExp(`^Pages ${of}:\\s+(\\d+)`, 'm').exec(said)?.[1]);
+  const all = (pages('free') + pages('inactive') + pages('speculative')) * page; return Number.isFinite(all) ? all : null;
+}
+/** The memory that can be had now. A Mac names only what lies idle, almost nothing; what it keeps of files it has read can be had as well. */
+function memory(): number {
+  if (process.platform === 'darwin') try { const all = macMemory(execFileSync('vm_stat', { encoding: 'utf8', timeout: 3000 })); if (all !== null) return all; } catch { /* then what it names */ }
+  return process.availableMemory?.() ?? freemem();
+}
+/** What an unpacked bundle may take: most of that, never more. */
+const room = () => memory() * 0.75;
 const read = (f: string) => new Uint8Array(readFileSync(f));
 
 /** The game's "<Name>_Data" folder, from the game folder, the data folder itself, or a file inside either. */
@@ -47,12 +61,14 @@ export function unityDataDir(path: string): string {
   throw new Error(`No Unity game data found at ${path} (looked for a "<Name>_Data" folder with globalgamemanagers).`);
 }
 
-/** The IL2CPP program: GameAssembly.dll/.so next to the data folder (PC), or lib/<abi>/libil2cpp.so (Android, 64-bit first). */
+/** Where an Android app keeps its IL2CPP program, 64-bit first. */
+export const ANDROID_PROGRAMS = ['arm64-v8a', 'x86_64', 'armeabi-v7a', 'x86'].map((abi) => `lib/${abi}/libil2cpp.so`);
+/** The IL2CPP program: GameAssembly.dll/.so next to the data folder (PC), or lib/<abi>/libil2cpp.so (Android). */
 function programOf(data: string): string | undefined {
   const game = dirname(data);
   const apkRoot = basename(data) === 'Data' && basename(dirname(data)) === 'bin' ? dirname(dirname(dirname(data))) : undefined;
   const list = [join(game, 'GameAssembly.dll'), join(game, 'GameAssembly.so'),
-    ...(apkRoot ? ['arm64-v8a', 'x86_64', 'armeabi-v7a', 'x86'].map((abi) => join(apkRoot, 'lib', abi, 'libil2cpp.so')) : [])];
+    ...(apkRoot ? ANDROID_PROGRAMS.map((p) => join(apkRoot, p)) : [])];
   return list.find(existsSync);
 }
 
@@ -117,7 +133,7 @@ async function readContent(data: string, key: string) {
         nameAll(rel, undefined, s.objects);
         add(rel, isScene ? 'scene' : basename(f) === 'globalgamemanagers' ? 'settings' : 'assets', s.objects);
       } else if (b[0] === 0x55 && new TextDecoder().decode(b.subarray(0, 7)) === 'UnityFS') {
-        const r = readBundle(b);
+        const r = readBundle(b, room());
         if (r.error) { files.push({ file: rel, kind: 'bundle', objects: 0, byKind: {}, error: r.error }); continue; }
         const objs: UnityObject[] = [];
         for (const x of r.files) if (x.data && isUnitySerialized(x.data)) { const s = readSerialized(x.data); if (x.path === 'globalgamemanagers' && !settingsSeen) { unityVersion = s.unityVersion; platform = s.platform; settingsSeen = true; } else if (!unityVersion) { unityVersion = s.unityVersion; platform = s.platform; } objs.push(...s.objects); nameAll(rel, x.path, s.objects); if (/^level\d+$/.test(x.path)) sceneNames.push(`${rel}: ${x.path}`); sceneNames.push(...s.containerPaths.filter((c) => c.endsWith('.unity'))); for (const y of s.scripts) scripts.set(`${y.assembly}|${y.namespace}.${y.className}`, y); }
@@ -234,6 +250,9 @@ function remember<T>(key: string, make: () => T): T {
   return v;
 }
 
+/** Lets go of everything that was kept for the next question (the files it came from are about to be removed). */
+export function forget() { metaCache.clear(); contentCache.clear(); recent.clear(); }
+
 function openUnit(data: string, file: string, unit?: string) {
   const full = resolve(data, file);
   if (relative(data, full).startsWith('..')) throw new Error('That file is outside the game data.');
@@ -245,7 +264,7 @@ function openUnit(data: string, file: string, unit?: string) {
 }
 
 function openBundleUnit(full: string, stamp: string, file: string, unit: string) {
-  const bu = remember(`bundle|${stamp}`, () => readBundle(read(full)));
+  const bu = remember(`bundle|${stamp}`, () => readBundle(read(full), room()));
   const f = bu.files.find((x) => x.path === unit);
   if (!f?.data) throw new Error(`No ${unit} in ${file}.`);
   return { bytes: f.data, s: readSerialized(f.data), neighbour: (p: string) => {
@@ -302,6 +321,25 @@ export function unityAssetFile(path: string, file: string, id: string, unit?: st
 
 const safeName = (s: string) => [...s].map((c) => (c.charCodeAt(0) < 32 || '\\/:*?"<>|'.includes(c) ? '_' : c)).join('').slice(0, 120) || 'unnamed';
 
+/**
+ * Saves something in a folder and never over anything: the file system itself says whether the name is free, also when somebody else writes there at
+ * the same moment, or a link has that name. A name that is taken, by something saved just now (`used`) or by a file of yours, gets a number. The
+ * same file from an earlier time is left as it is.
+ */
+function saveBeside(dir: string, base: string, ext: string, bytes: Uint8Array, used: Set<string>): void {
+  mkdirSync(dir, { recursive: true });
+  for (let i = 1; ; i++) {
+    const file = join(dir, i === 1 ? `${base}.${ext}` : `${base} (${i}).${ext}`), key = file.toLowerCase(); if (used.has(key)) continue;
+    let fd: number; try { fd = openSync(file, 'wx'); } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw err;
+      const same = (() => { try { return statSync(file).size === bytes.length && Buffer.compare(readFileSync(file), bytes) === 0; } catch { return false; } })();
+      if (!same) continue; used.add(key); return;
+    }
+    try { writeFileSync(fd, bytes); } catch (err) { closeSync(fd); rmSync(file, { force: true }); throw err; } // no half of a file
+    closeSync(fd); used.add(key); return;
+  }
+}
+
 /** Takes pictures, sounds, models and text out of a Unity game into a folder, one subfolder per kind. */
 export async function unityExport(path: string, outDir: string, opts: { query?: string; kind?: string; limit?: number } = {}) {
   const data = unityDataDir(path);
@@ -319,10 +357,7 @@ export async function unityExport(path: string, outDir: string, opts: { query?: 
       const a = unityAssetFile(path, o.file, o.id, o.unit);
       const dir = join(outDir, a.kind);
       const base = o.projectPath ? safeName(basename(o.projectPath).replace(/\.[^.]+$/, '')) : safeName(a.name);
-      let name = `${base}.${a.ext}`; for (let i = 2; used.has(join(dir, name).toLowerCase()); i++) name = `${base} (${i}).${a.ext}`;
-      used.add(join(dir, name).toLowerCase());
-      mkdirSync(dir, { recursive: true });
-      writeFileSync(join(dir, name), a.bytes);
+      saveBeside(dir, base, a.ext, a.bytes, used);
       saved[a.kind] = (saved[a.kind] ?? 0) + 1;
       if (a.note) notes[a.note.replace(/\(CRC-32 [0-9a-f]+\) /, '')] = (notes[a.note.replace(/\(CRC-32 [0-9a-f]+\) /, '')] ?? 0) + 1;
     } catch (e) { failed.push({ name: o.name, kind: o.kind, error: e instanceof Error ? e.message : String(e) }); }

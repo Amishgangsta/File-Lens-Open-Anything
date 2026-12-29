@@ -1,6 +1,21 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { spawn, execFileSync, type ChildProcessWithoutNullStreams } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -8,12 +23,15 @@ const LS = '/usr/bin/ls';
 const hasRizin = (() => { try { execFileSync('rizin', ['-v']); return true; } catch { return false; } })();
 const out = mkdtempSync(join(tmpdir(), 'fl-agent-'));
 const bin = join(out, 'filelens.mjs');
+// A home of its own: what these tests look at is kept there, not in the home of whoever runs them.
+const home = join(out, 'home'), env = { ...process.env, HOME: home, USERPROFILE: home, XDG_CONFIG_HOME: join(home, '.config'), XDG_DATA_HOME: join(home, '.local', 'share') };
+mkdirSync(home);
 
 beforeAll(() => { execFileSync('node', [join(__dirname, '..', 'scripts', 'build-agent.mjs'), out]); }, 120_000);
 afterAll(() => rmSync(out, { recursive: true, force: true }));
 
 function cli(...args: string[]): { code: number; stdout: string; stderr: string } {
-  try { return { code: 0, stdout: execFileSync('node', [bin, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000 }), stderr: '' }; }
+  try { return { code: 0, stdout: execFileSync('node', [bin, ...args], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 120_000 }), stderr: '' }; }
   catch (e) { const x = e as { status: number; stdout: string; stderr: string }; return { code: x.status, stdout: x.stdout, stderr: x.stderr }; }
 }
 
@@ -62,7 +80,7 @@ describe.skipIf(!hasRizin || !existsSync(LS))('MCP server over stdio', () => {
   };
 
   beforeAll(() => {
-    p = spawn('node', [bin, 'mcp']);
+    p = spawn('node', [bin, 'mcp'], { env });
     p.stdout.on('data', (d: Buffer) => {
       buf += d.toString();
       let i;
@@ -107,4 +125,43 @@ describe.skipIf(!hasRizin || !existsSync(LS))('MCP server over stdio', () => {
     const unknown = await call('resources/list');
     expect((unknown.error as { code: number }).code).toBe(-32601);
   }, 30_000);
+});
+
+describe.skipIf(process.platform === 'win32' || !existsSync(LS))('File Lens told to end in the middle of a Ghidra run', () => {
+  const tools = join(out, 'tools'), child = join(tools, 'child'), alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  const until = async (what: () => boolean) => { for (let i = 0; i < 400 && !what(); i++) await new Promise((r) => setTimeout(r, 50)); return what(); };
+  const ask = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'filelens_decompile', arguments: { path: LS, function: '0x4da0', engine: 'ghidra' } } }) + '\n';
+  const with_ = { ...env, PATH: `${tools}:${process.env.PATH}` }, ghidra = async () => { expect(await until(() => existsSync(child) && !!readFileSync(child, 'utf8').trim())).toBe(true); const pid = Number(readFileSync(child, 'utf8')); expect(alive(pid)).toBe(true); return pid; };
+  // Stands in for Ghidra: works on and on, in a process of its own.
+  beforeAll(() => { mkdirSync(tools); writeFileSync(join(tools, 'analyzeHeadless'), `#!/bin/sh\nsleep 300 &\necho $! > "${child}"\nwait\n`); chmodSync(join(tools, 'analyzeHeadless'), 0o755); });
+  it.each(['mcp', 'command line'])('takes Ghidra with it (%s)', async (how) => {
+    rmSync(child, { force: true }); const s = how === 'mcp' ? spawn('node', [bin, 'mcp'], { env: with_ }) : spawn('node', [bin, 'decompile', LS, '0x4da0', '--engine', 'ghidra'], { env: with_ });
+    const ended = new Promise((r) => s.once('exit', (code) => r(code))); if (how === 'mcp') s.stdin.write(ask);
+    const pid = await ghidra(); s.kill('SIGTERM'); expect(await ended).toBe(143); expect(alive(pid)).toBe(false);
+  }, 60_000);
+  it('ends by itself when the program that started it is gone', async () => {
+    rmSync(child, { force: true });
+    const starter = spawn('node', ['-e', `const s = require('child_process').spawn('node', [${JSON.stringify(bin)}, 'mcp'], { stdio: ['pipe', 'pipe', 'ignore'] }); s.stdin.write(${JSON.stringify(ask)}); console.log(s.pid);`], { env: with_ });
+    let server = 0; starter.stdout.on('data', (d: Buffer) => { server = Number(String(d)); });
+    const pid = await ghidra(); expect(alive(server)).toBe(true); starter.kill('SIGKILL');
+    expect(await until(() => !alive(pid) && !alive(server))).toBe(true);
+  }, 60_000);
+  it('still answers when only the questions have ended', async () => {
+    const s = spawn('node', [bin, 'mcp'], { env }); let text = ''; s.stdout.on('data', (d: Buffer) => { text += d; });
+    const ended = new Promise((r) => s.once('exit', (code) => r(code))); s.stdin.end(JSON.stringify({ jsonrpc: '2.0', id: 7, method: 'tools/call', params: { name: 'filelens_functions', arguments: { path: LS } } }) + '\n');
+    expect(await ended).toBe(0); expect(JSON.parse(text)).toMatchObject({ id: 7, result: { isError: false } });
+  }, 60_000);
+});
+
+describe.skipIf(process.platform === 'win32' || !existsSync(LS))('a program that is replaced while it is open', () => {
+  it('is read again, and only then', async () => {
+    const s = spawn('node', [bin, 'mcp'], { env }), file = join(out, 'program'), lines: string[] = []; let rest = '', id = 0;
+    s.stdout.on('data', (d: Buffer) => { rest += d; const all = rest.split('\n'); rest = all.pop()!; lines.push(...all); });
+    const put = (bytes: Buffer) => { writeFileSync(file, bytes); return createHash('sha256').update(bytes).digest('hex'); };
+    const read = async () => { const me = ++id, t0 = Date.now(); s.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: me, method: 'tools/call', params: { name: 'filelens_disassemble', arguments: { path: file, function: '0x4da0', max_instructions: 5 } } }) + '\n'); for (;;) { const l = lines.map((x) => JSON.parse(x)).find((m) => m.id === me); if (l) return { ...JSON.parse(l.result.content[0].text), ms: Date.now() - t0 }; await new Promise((r) => setTimeout(r, 5)); } };
+    const one = readFileSync(LS), other = Buffer.from(one); other[other.length - 1] ^= 1; // the same size, another file
+    const sha1 = put(one), a = await read(), again = await read(); expect(a.evidence[0].target.sha256).toBe(sha1); expect(again.evidence[0].target.sha256).toBe(sha1); expect(again.ms).toBeLessThan(a.ms / 2); // kept open
+    const sha2 = put(other); expect((await read()).evidence[0].target.sha256).toBe(sha2); expect(sha2).not.toBe(sha1);
+    s.stdin.end();
+  }, 60_000);
 });

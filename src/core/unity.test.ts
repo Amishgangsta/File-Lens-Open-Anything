@@ -17,31 +17,7 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { isUnitySerialized, lz4Block, readBundle, readSerialized } from './unity';
 import { readIl2CppMetadata } from './il2cpp';
-
-const be32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255];
-const le32 = (n: number) => [n & 255, (n >>> 8) & 255, (n >>> 16) & 255, (n >>> 24) & 255];
-const le64 = (n: number) => [...le32(n), 0, 0, 0, 0];
-const be64 = (n: number) => [0, 0, 0, 0, ...be32(n)];
-const ascii = (s: string) => [...new TextEncoder().encode(s)];
-const ustr = (s: string) => { const b = ascii(s); return [...le32(b.length), ...b, ...new Array((4 - (b.length % 4)) % 4).fill(0)]; };
-
-/** A version-22 serialized file with a Texture2D "hero" and a MonoScript, as Unity writes one (no type trees). */
-function makeSerialized(): Uint8Array {
-  const objData = [ustr('hero'), [...ustr('PlayerMove'), ...le32(0), ...new Array(16).fill(0), ...ustr('PlayerMove'), ...ustr('Game'), ...ustr('Assembly-CSharp.dll')]];
-  const meta: number[] = [...ascii('2021.3.1f1'), 0, ...le32(19), 0, ...le32(2)];
-  for (const cls of [28, 115]) meta.push(...le32(cls), 0, 0xff, 0xff, ...new Array(16).fill(0));
-  meta.push(...le32(2));
-  let off = 0;
-  const objs: number[][] = objData.map((d, i) => { const e = [...le64(i + 1), ...le64(off), ...le32(d.length), ...le32(i)]; off += d.length; return e; });
-  const headerLen = 48;
-  for (const e of objs) { while ((headerLen + meta.length) % 4) meta.push(0); meta.push(...e); }
-  meta.push(...le32(0), ...le32(0), ...le32(0), 0);
-  const dataOffset = Math.ceil((headerLen + meta.length) / 16) * 16;
-  const head = [...new Array(8).fill(0), ...be32(22), ...be32(0), 0, 0, 0, 0, ...be32(meta.length), ...be64(0), ...be64(dataOffset), ...be64(0)];
-  const out = new Uint8Array(dataOffset + off);
-  out.set([...head, ...meta]); let p = dataOffset; for (const d of objData) { out.set(d, p); p += d.length; }
-  return out;
-}
+import { ascii, be32, be64, makeSerialized } from './testUnity';
 
 describe('Unity data files', () => {
   it('reads version, objects and names from a serialized file', () => {
@@ -65,6 +41,29 @@ describe('Unity data files', () => {
     expect(r.files.map((f) => f.path)).toEqual(['CAB-1']);
     expect(isUnitySerialized(r.files[0].data!)).toBe(true);
     expect(readSerialized(r.files[0].data!).objects[0].name).toBe('hero');
+  });
+
+  it('takes no memory for what a damaged bundle says about itself', () => {
+    // A small file: `blocks` are [unpacked size, stored size, how it is packed (0 not, 1 LZMA, 2 LZ4)].
+    const bundle = (blocks: number[][], o: { blockCount?: number; nodeCount?: number; info?: number } = {}) => {
+      const info = [...new Array(16).fill(0), ...be32(o.blockCount ?? blocks.length), ...blocks.flatMap(([u, c, f]) => [...be32(u), ...be32(c), 0, f]), ...be32(o.nodeCount ?? 1), ...be64(0), ...be64(8), ...be32(4), ...ascii('CAB-1'), 0];
+      return new Uint8Array([...ascii('UnityFS'), 0, ...be32(6), ...ascii('5.x.x'), 0, ...ascii('2021.3.1f1'), 0, ...be64(0), ...be32(info.length), ...be32(o.info ?? info.length), ...be32(o.info ? 0x41 : 0x40), ...info, ...new Array(64).fill(7)]);
+    };
+    expect(readBundle(bundle([[64, 64, 0]])).error).toBeUndefined();
+    for (const n of [0x7fffffff, 0xffffffff, 1000]) { expect(() => readBundle(bundle([[64, 64, 0]], { blockCount: n }))).toThrow(/list of contents is damaged/); expect(() => readBundle(bundle([[64, 64, 0]], { nodeCount: n }))).toThrow(/list of contents is damaged/); }
+    for (const blocks of [[[0xf0000000, 64, 2]], [[0xf0000000, 0xf0000000, 0]], [[64, 65, 0]], [[64, 32, 0], [64, 33, 2]]]) expect(readBundle(bundle(blocks)), JSON.stringify(blocks)).toMatchObject({ files: [{ path: 'CAB-1', data: undefined }], error: expect.stringMatching(/^The bundle is damaged: /) });
+    expect(readBundle(bundle([[0xf0000000, 32, 1], [0xf0000000, 32, 1]])).error).toMatch(/not as long as it says/);
+    expect(() => lz4Block(new Uint8Array([0x10, 97]), 0xf0000000)).toThrow(/damaged/);
+    // A list that is not packed is as long as it says, and has the same limit: otherwise it could name millions of files.
+    const loose = (stored: number, size: number) => { const b = bundle([[64, 64, 0]]), at = b.indexOf(0x32, 12) + 11 + 8, v = new DataView(b.buffer); v.setUint32(at, stored); v.setUint32(at + 4, size); return b; };
+    const own = new DataView(bundle([[64, 64, 0]]).buffer).getUint32(bundle([[64, 64, 0]]).indexOf(0x32, 12) + 11 + 8); expect(readBundle(loose(own, own)).error).toBeUndefined();
+    for (const [stored, size] of [[own, own - 1], [own, 0], [own + 1, own]]) expect(readBundle(loose(stored, size)).error, `${stored} ${size}`).toMatch(/list of contents is damaged/);
+    const long = new Uint8Array(20e6); long.set(loose(17e6, 17e6)); expect(readBundle(long).error).toMatch(/list of contents is damaged/);
+    // Asked for in full, whatever is claimed: the biggest piece of memory this takes. (The list of contents may be 16 MB, which no real one comes near.)
+    const real = globalThis.Uint8Array; let most = 0; const biggest = (b: Uint8Array, room?: number) => { most = 0; globalThis.Uint8Array = new Proxy(real, { construct: (t, a) => { if (typeof a[0] === 'number') most = Math.max(most, a[0]); return Reflect.construct(t, a) as object; } }); try { return readBundle(b, room); } finally { globalThis.Uint8Array = real; } };
+    for (const info of [17e6, 1e9, 3.9e9]) expect(biggest(bundle([[64, 64, 0]], { info })).error, String(info)).toMatch(/list of contents is damaged/); expect(most).toBeLessThan(1e6);
+    expect(biggest(bundle([[3.9e9, 32, 1]])).error).toMatch(/not as long as it says/); expect(most).toBeLessThan(1e6); // LZMA has a limit as well
+    expect(biggest(bundle([[64, 64, 0]]), 32).error).toBe('It would take 1 MB unpacked, and File Lens stops at 0 MB on this computer now.'); expect(most).toBeLessThan(1e6);
   });
 });
 
@@ -163,5 +162,9 @@ describe('LZMA', () => {
     const want = new Uint8Array([...new TextEncoder().encode('File Lens reads LZMA. '.repeat(40)), ...Array.from({ length: 256 }, (_, i) => i)]);
     const src = Uint8Array.from('5d0000010000231a49866741bdcbb6d22676d71c569e41fc6724139b51bac18d631964571a8b023a454da6cb0702cbe4f5cb281dc5519e14d6a7ab94a0778b9f7a35dbc4cf59796a4a1cb08b1afa840aea2b029d3470b926c98d6ae7a408eb96c2df9eda02baae9e6126955bba6f8186170dac01710c2f67df6e5c86c7e2a3f6c7cc3caa909fd0552144b32b7692674ffe0fed12c5e1a67a8369bde946f38dfd747eecb650dc850b9c0a329aa87b48e0ab4239ce3e5a127d1f09e7705704c1d4a2270993dddb429bb443cf17f75b100569803b7ffe921653e749ec0fc2e73945b8c388a9b7ddbf34246fa3d91e4c66de61be79b7fd101c88c39391d8ebc31fce20dd312aeaefe79409e0f98efffd069000'.match(/../g)!.map((h) => parseInt(h, 16)));
     expect(lzmaDecode(src, want.length)).toEqual(want);
+    // Into a place that is there already, without another piece of memory of that size.
+    const place = new Uint8Array(want.length + 20).fill(7); lzmaDecode(src, want.length, 0, place.subarray(10, 10 + want.length)); expect(place.subarray(10, 10 + want.length)).toEqual(want); expect([place[9], place[10 + want.length]]).toEqual([7, 7]);
+    // Cut off, it ends there: it doesn't go on to make something out of nothing.
+    expect(() => lzmaDecode(src.subarray(0, src.length - 60), 1 << 28)).toThrow(/ends too early/);
   });
 });

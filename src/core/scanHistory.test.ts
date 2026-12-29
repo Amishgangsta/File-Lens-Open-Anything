@@ -31,6 +31,14 @@ describe('scan history', () => {
     expect(h.next.map(pageKey).sort()).toEqual(['https://s.test/broken', 'https://s.test/four', 'https://s.test/later', 'https://s.test/three'].sort());
   });
 
+  it('does not count a scan made in Clean room once Deep is on', () => {
+    const outside = { ...a, clean: true }, inside = { ...b, clean: false };
+    expect(scanHistory([outside, inside], 's.test', true).scans).toBe(2);
+    const deep = scanHistory([outside, inside], 's.test', false); expect(deep.scans).toBe(1); expect(deep.done.map(pageKey)).toEqual(['https://s.test/two']); expect(deep.next.map(pageKey)).toContain('https://s.test/one');
+    // Captures from before 0.3.2 don't say; what is in them tells.
+    expect(scanHistory([{ ...a, scripts: [{}] }, b], 's.test', false).scans).toBe(1);
+  });
+
   it('treats a trailing slash and #section as the same page', () => {
     expect(pageKey('https://s.test/a/#x')).toBe(pageKey('https://s.test/a'));
     expect(pageKey('https://s.test/#/route')).not.toBe(pageKey('https://s.test/'));

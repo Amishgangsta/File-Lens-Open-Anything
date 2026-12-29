@@ -16,6 +16,7 @@
  * Deep Lens MCP server over stdio (newline-delimited JSON-RPC 2.0), no dependencies.
  * Same operations as the command line, as tools named deeplens_*.
  */
+import { runTool } from '../../agent/cleanRoom';
 import { registerBuiltins } from './plugins/index';
 import { createInterface } from 'node:readline';
 import { createCase, addTarget, targets, evidence, timeline, checkIntegrity, runRecipe } from './core/case';
@@ -76,7 +77,7 @@ export async function handle(msg: Json): Promise<Json | undefined> {
       const tool = TOOLS.find((t) => t.name === params.name);
       if (!tool) return fail(-32602, `unknown tool ${params.name}`);
       try {
-        const out = await tool.run((params.arguments ?? {}) as Json);
+        const out = await runTool({ ...tool, title: `Deep Lens: ${tool.description.split('.')[0]}` }, (params.arguments ?? {}) as Json);
         return reply({ content: [{ type: 'text', text: JSON.stringify(out, null, 1) }] });
       } catch (e) {
         return reply({ content: [{ type: 'text', text: e instanceof Error ? e.message : String(e) }], isError: true });

@@ -1,5 +1,19 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 // File Lens: decompile functions with Ghidra and write JSON.
-// Arguments: <output.json> <base address the caller uses> <limit> [address ... | @file-of-addresses]
+// Arguments: <output.json> <base address the caller uses> <limit> [address ... | @file-of-addresses] [sha256=<of the file>]
 // With no addresses, decompiles every non-thunk function up to <limit>.
 // Where Ghidra has no function at a requested address, one is created in memory
 // (the project is opened read-only, so nothing is saved).
@@ -26,9 +40,30 @@ public class FileLensDecompile extends GhidraScript {
     return b.toString();
   }
 
+  /** Where File Lens notes the fingerprint of the file it imported. */
+  private static final String NOTES = "File Lens", FILE = "SHA-256 of the file";
+
+  /**
+   * A person can put other programs into the project, or replace the one that was there. The script is run for each of them, and only the one with
+   * this fingerprint counts: as Ghidra wrote it down when it read the file, or as File Lens did. One that nobody can tell anything of is another one.
+   */
+  private boolean isIt(String sha256) {
+    return !sha256.isEmpty() && (sha256.equalsIgnoreCase(currentProgram.getExecutableSHA256())
+      || sha256.equalsIgnoreCase(currentProgram.getOptions(NOTES).getString(FILE, "")));
+  }
+
   @Override
   public void run() throws Exception {
-    String[] args = getScriptArgs();
+    List<String> given = new ArrayList<>(Arrays.asList(getScriptArgs()));
+    String file = ""; boolean imported = false;
+    for (Iterator<String> i = given.iterator(); i.hasNext();) {
+      String a = i.next();
+      if (a.startsWith("sha256=")) { file = a.substring(7); i.remove(); } else if (a.equals("imported")) { imported = true; i.remove(); }
+    }
+    // Just now imported from File Lens's own copy, whose fingerprint is known. Ghidra itself writes down that of the part it read, which can be another.
+    if (imported && !file.isEmpty() && !isIt(file)) currentProgram.getOptions(NOTES).setString(FILE, file);
+    if (!isIt(file)) { println("FILELENS_OTHER_PROGRAM " + currentProgram.getName()); return; }
+    String[] args = given.toArray(new String[0]);
     long base = currentProgram.getImageBase().getOffset();
     long callerBase = Long.decode(args[1]);
     int limit = Integer.parseInt(args[2]);

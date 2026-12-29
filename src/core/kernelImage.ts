@@ -48,18 +48,23 @@ const COMP_MAGIC: [Compression, number[]][] = [
 const at = (b: Uint8Array, o: number, m: number[]) => m.every((x, k) => b[o + k] === x);
 export const compressionAt = (b: Uint8Array, o = 0): Compression | undefined => COMP_MAGIC.find(([, m]) => at(b, o, m))?.[0];
 
-/** LZ4 legacy frames (the Linux kernel's lz4 format): magic, then blocks of u32 size + LZ4 block (up to 8 MiB out). */
-export function lz4Legacy(b: Uint8Array): Uint8Array {
-  const parts: Uint8Array[] = []; let total = 0;
+/** What one block of it has at most. */
+const LZ4_BLOCK = 8 << 20;
+/** LZ4 legacy frames (the Linux kernel's lz4 format): magic, then blocks of u32 size + LZ4 block (up to 8 MiB out). `most`: as with the other methods (agent/unpack.ts). */
+export function lz4Legacy(b: Uint8Array, most = 1024 * 1024 * 1024): Uint8Array {
+  // Every block goes right into its place. Each has room for 8 MB, but only what is really in it counts.
+  let all = new Uint8Array(2 * LZ4_BLOCK), total = 0;
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   for (let o = 4; o + 4 <= b.length;) {
     const n = dv.getUint32(o, true);
     if (n === 0x184c2102) { o += 4; continue; }
     if (n === 0 || o + 4 + n > b.length) break;
-    const out = lz4Block(b.subarray(o + 4, o + 4 + n), 8 << 20); parts.push(out); total += out.length; o += 4 + n;
+    // Twice as much room each time, but never more than the most there can be and one block.
+    if (total + LZ4_BLOCK > all.length) { const wider = new Uint8Array(Math.min(2 * all.length, most + LZ4_BLOCK)); wider.set(all.subarray(0, total)); all = wider; }
+    total += lz4Block(b.subarray(o + 4, o + 4 + n), LZ4_BLOCK, all.subarray(total, total + LZ4_BLOCK)).length; o += 4 + n;
+    if (total > most) throw new Error('LZ4 data is damaged: it has more in it than any kernel');
   }
-  const all = new Uint8Array(total); let p = 0; for (const x of parts) { all.set(x, p); p += x.length; }
-  return all;
+  return all.slice(0, total);
 }
 
 const latin = (b: Uint8Array) => new TextDecoder('latin1').decode(b);

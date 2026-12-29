@@ -16,6 +16,7 @@
  * Desktop app (local): a small web server on 127.0.0.1 with a one-time key, serving the light-table
  * page and a JSON API over the same core the command line uses. Cases live under one root folder.
  */
+import { cleanRoomOn } from '../../../agent/settingsStore';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { readFileSync, readdirSync, existsSync, mkdirSync, statSync } from 'node:fs';
@@ -59,6 +60,8 @@ async function listDrives(root: string) {
 
 import { PAGE_HTML } from './page';
 
+/** Clean room: the page can be open from before; what it asks for is refused like everywhere else. */
+export const DEEP_LENS_REFUSED = 'Clean room is on: Deep Lens examines targets from the inside, so it is not used. Switch to Deep in the title bar of File Lens to allow it.';
 export function startUi(opts: { root?: string; port?: number; open?: boolean } = {}): Promise<{ link: string; close: () => void }> {
   registerBuiltins();
   const root = resolve(opts.root ?? join(homedir(), 'DeepLens-cases'));
@@ -86,6 +89,7 @@ export function startUi(opts: { root?: string; port?: number; open?: boolean } =
       const host = req.headers.host ?? '';
       if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)) return send(res, 403, 'bad host', 'text/plain');
       const p = url.pathname;
+      if (p !== '/' && cleanRoomOn()) return send(res, 403, { error: DEEP_LENS_REFUSED });
       if (p === '/') return send(res, 200, PAGE_HTML.replace('__KEY__', key).replace('__VERSION__', DEEP_LENS_VERSION), 'text/html; charset=utf-8');
       if (p === '/api/meta') return send(res, 200, { root, version: DEEP_LENS_VERSION, plugins: allPlugins().map(({ id, name, auto, describes }) => ({ id, name, auto, describes })), recipes: loadRecipes() });
       if (p === '/api/cases') return send(res, 200, readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(join(root, d.name, 'case.json'))).map((d) => ({ dir: d.name, ...openCase(join(root, d.name)), targets: targets(join(root, d.name)).length })));

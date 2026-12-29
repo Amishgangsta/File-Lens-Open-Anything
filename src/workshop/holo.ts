@@ -13,11 +13,12 @@
 // See the LICENSE file.
 // ============================================================
 /** What each plate gives the 3D workshop to draw. A panel calls useHolo(plate, data); in the Normal look nobody listens. */
+import type { Activity } from './inspection';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { studyFile, type HoloData, type Reader } from './model';
 
 export type Study = NonNullable<Awaited<ReturnType<typeof studyFile>>> & { size: number; read: Reader };
-export type Holo = { data: HoloData; pick?: (id: string) => void; study?: Study };
+export type Holo = { data: HoloData; activity?: Activity; pick?: (id: string) => void; study?: Study };
 
 let holos: Record<string, Holo> = {};
 let quiet = false;
@@ -30,15 +31,15 @@ export const useQuiet = () => useSyncExternalStore(subscribe, () => quiet);
 export function setQuiet(v: boolean) { if (quiet !== v) { quiet = v; changed(); } }
 
 /** Shows data as this plate's hologram while the panel is there. Keep `data` the same object until it really changes. */
-export function useHolo(plate: string, data: HoloData | null | undefined, pick?: (id: string) => void, study?: Study | null) {
+export function useHolo(plate: string, data: HoloData | null | undefined, pick?: (id: string) => void, study?: Study | null, activity?: Activity) {
   const latest = useRef(pick);
   useEffect(() => { latest.current = pick; });
   useEffect(() => {
     if (!data) return;
-    const mine: Holo = { data, pick: (id) => latest.current?.(id), study: study ?? undefined };
+    const mine: Holo = { data, activity, pick: (id) => latest.current?.(id), study: study ?? undefined };
     holos = { ...holos, [plate]: mine }; changed();
     return () => { if (holos[plate] === mine) { const next = { ...holos }; delete next[plate]; holos = next; changed(); } };
-  }, [plate, data, study]);
+  }, [plate, data, study, activity]);
 }
 
 export type StudySource = { key: string; path?: string; stamp?: string; file?: File; dol?: boolean };
@@ -61,6 +62,16 @@ export async function readStudy(s: StudySource, going: () => boolean): Promise<S
 export type Shown = { read?: Reader; at: number; text: string };
 /** Their text, or nothing while they still belong to another file or another place. */
 export const shownFor = (s: Shown, read: Reader | undefined, at: number) => (s.read === read && s.at === at ? s.text : '');
+
+/** One job at a time. Whatever is asked for meanwhile waits, and of that only the newest is done: a lens that wanders on faster than
+    the file answers still gets its bytes, and the place where it comes to rest is always read. */
+export function inTurn<T>(work: (job: T) => Promise<void>) {
+  let waiting: T[] = [], busy = false;
+  return async (job: T) => {
+    waiting = [job]; if (busy) return; busy = true;
+    try { while (waiting.length) { const now = waiting[0]; waiting = []; await work(now); } } finally { busy = false; }
+  };
+}
 /** The open file's real layout. Only read in 3D and never in Clean room, which promises not to look inside. */
 export function useStudy(source: StudySource | null, enabled: boolean): Study | null {
   const [got, setGot] = useState<{ key: string; study: Study } | null>(null);

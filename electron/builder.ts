@@ -35,6 +35,7 @@ import { basename, dirname, isAbsolute, join, resolve } from 'path';
 import { homedir } from 'os';
 
 import { engineStack, findEngines } from './engines';
+import { buildFromOutside } from './projects';
 
 export type BuildStack = 'web' | 'apple' | 'rust' | 'godot' | 'unity' | 'unreal';
 
@@ -334,10 +335,17 @@ export function startBuild(
   /** The program to run instead of the AI's own (tests). */
   command?: string,
 ): RunningBuild {
+  const onlyClean = buildFromOutside(req.projectDir);
   if (req.refine) {
     if (!existsSync(join(req.projectDir, 'BRIEF.md')) || !existsSync(join(req.projectDir, 'app'))) throw new Error(`${req.projectDir} has no earlier build (BRIEF.md and app/) to improve.`);
+    // Only a build that was in Clean room from the first day goes on there. (Before 0.3.2 a build started by a tool didn't say: that counts as Deep.)
+    if (req.cleanRoom && !onlyClean) throw new Error('Clean room is on: this build was worked on in Deep, so its folder can hold what was read inside the original. It is not continued. Switch to Deep in the title bar to go on with it.');
+    const record = join(req.projectDir, 'REQUEST.json');
+    if (!req.cleanRoom && onlyClean) writeFileSync(record, JSON.stringify({ ...JSON.parse(readFileSync(record, 'utf8')) as Partial<BuildRequest>, cleanRoom: false }, null, 2));
   } else if (existsSync(req.projectDir) && readdirSync(req.projectDir).some((n) => !['BRIEF.md', 'REQUEST.json', 'build-activity.log', 'reference', '.filelens-assets', '.github', ...AI_FILES].includes(n))) {
     throw new Error(`The folder ${req.projectDir} already has files in it. Choose an empty or new folder.`);
+  } else if (req.cleanRoom && !onlyClean && existsSync(req.projectDir) && readdirSync(req.projectDir).length) {
+    throw new Error(`Clean room is on: the folder ${req.projectDir} holds something from an earlier build that was worked on in Deep. Choose an empty or new folder.`);
   }
   mkdirSync(req.projectDir, { recursive: true });
   if (!req.refine) writeFileSync(join(req.projectDir, 'BRIEF.md'), req.briefMarkdown);

@@ -1,3 +1,17 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 /** The workflow File Lens writes into iPhone/Mac builds (.github/workflows/apple-build.yml). */
 export const APPLE_WORKFLOW = `# Written by File Lens into an iPhone/Mac build. Compiles the SwiftUI app in app/ on GitHub's
 # macOS machines (no signing), runs it in the iPhone simulator and keeps screenshots.

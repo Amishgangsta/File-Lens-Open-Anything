@@ -20,16 +20,22 @@
  * checking that nothing in it is missing or changed.
  */
 import { createHash } from 'node:crypto';
-import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, isAbsolute, join, relative, resolve } from 'node:path';
 import JSZip from 'jszip';
+import { MB } from '../src/core/inflate';
 import type { Ledger } from '../src/core/ledger';
 import { ledgerCoverage } from '../src/core/ledger';
+import { claimed, Zip } from '../src/core/zip';
 import { RUN_PY } from './bundle/runPy';
 import { ledgersDir, listLedgers, loadLedger } from './ledger';
 import { buildStandinFolder } from './standin';
 import { capturesDir, loadCapture } from './webCompare';
+
+// A bundle is unpacked into the temporary folder, which on some computers is memory. A website capture with its screenshots is some hundreds of MB at most;
+// each file is read whole to check its SHA-256.
+const BUNDLE_ALL = 2048 * MB, FILE_MOST = 512 * MB;
 
 export const bundlesDir = () => join(homedir(), '.config', 'filelens', 'bundles');
 const sha = (f: string) => createHash('sha256').update(readFileSync(f)).digest('hex');
@@ -65,7 +71,10 @@ export async function exportBundle(capture: string, o: { out?: string; name?: st
   const man: BundleManifest = { kind: 'filelens-environment', version: 1, made: new Date().toISOString(), name: basename(dir), site: c.startUrl, captured: c.startedAt, ledgers: ledgers.map((l) => l.name), tasks, files: all, notes };
   writeFileSync(join(dir, 'MANIFEST.json'), JSON.stringify(man, null, 1));
   let zipFile: string | undefined;
-  if (o.zip !== false) { const z = new JSZip(); const top = z.folder(basename(dir))!; for (const f of files(dir)) top.file(relative(dir, f), readFileSync(f), relative(dir, f) === 'run.py' ? { unixPermissions: 0o755 } : {}); zipFile = `${dir}.zip`; writeFileSync(zipFile, await z.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', platform: 'UNIX' })); }
+  // No .zip that File Lens would not open again. The folder is the whole bundle, and a folder is taken as it is, whatever its size.
+  const sizes = files(dir).map((f) => statSync(f).size), fits = sizes.every((n) => n <= FILE_MOST) && sizes.reduce((a, n) => a + n, 0) <= BUNDLE_ALL;
+  if (o.zip !== false && !fits) notes.push(`No .zip was made: it would hold a file over ${FILE_MOST / MB} MB or over ${BUNDLE_ALL / MB} MB in all, more than File Lens opens. Take the folder itself.`);
+  if (o.zip !== false && fits) { const z = new JSZip(); const top = z.folder(basename(dir))!; for (const f of files(dir)) top.file(relative(dir, f), readFileSync(f), relative(dir, f) === 'run.py' ? { unixPermissions: 0o755 } : {}); zipFile = `${dir}.zip`; writeFileSync(zipFile, await z.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', platform: 'UNIX' })); }
   return { folder: dir, zip: zipFile, site: c.startUrl, captured: c.startedAt, files: all.length + 1, bytes: all.reduce((a, f) => a + f.bytes, 0), ledgers: man.ledgers, tasks: tasks.length, notes };
 }
 
@@ -73,13 +82,21 @@ export async function exportBundle(capture: string, o: { out?: string; name?: st
 async function openBundle(ref: string): Promise<string> {
   const p = resolve(ref); if (!existsSync(p)) throw new Error(`${ref}: not found.`);
   if (statSync(p).isDirectory()) { if (!existsSync(join(p, 'MANIFEST.json'))) throw new Error(`${ref}: no MANIFEST.json, so not a File Lens environment bundle.`); return p; }
-  const z = await JSZip.loadAsync(readFileSync(p)); const dest = mkdtempSync(join(tmpdir(), 'filelens-bundle-'));
-  for (const [name, f] of Object.entries(z.files)) {
-    if (f.dir) continue; const out = resolve(dest, name); if (!out.startsWith(dest + '/')) throw new Error(`Refused: ${name} would land outside the bundle folder.`);
-    mkdirSync(resolve(out, '..'), { recursive: true }); writeFileSync(out, await f.async('nodebuffer'));
+  const z = await Zip.open(readFileSync(p), BUNDLE_ALL);
+  if (Object.values(z.files).reduce((n, f) => n + claimed(f), 0) > BUNDLE_ALL) throw new Error(`${ref}: not opened, it says it unpacks to more than ${BUNDLE_ALL / MB} MB.`);
+  const dest = mkdtempSync(join(tmpdir(), 'filelens-bundle-'));
+  // A bundle is of use whole or not at all: what is refused on the way leaves nothing behind.
+  try {
+    for (const [name, f] of Object.entries(z.files)) {
+      if (f.dir) continue; const out = resolve(dest, name); if (!out.startsWith(dest + '/')) throw new Error(`Refused: ${name} would land outside the bundle folder.`);
+      mkdirSync(resolve(out, '..'), { recursive: true }); writeFileSync(out, await z.bytes(f, FILE_MOST));
+    }
+    const man = files(dest).find((f) => basename(f) === 'MANIFEST.json'); if (!man) throw new Error(`${ref}: no MANIFEST.json inside, so not a File Lens environment bundle.`);
+    return resolve(man, '..');
+  } catch (e) {
+    rmSync(dest, { recursive: true, force: true });
+    throw e;
   }
-  const man = files(dest).find((f) => basename(f) === 'MANIFEST.json'); if (!man) throw new Error(`${ref}: no MANIFEST.json inside, so not a File Lens environment bundle.`);
-  return resolve(man, '..');
 }
 /** Check every file of a bundle against its MANIFEST. */
 export async function verifyBundle(ref: string) {

@@ -1,3 +1,17 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 /** Shapes shared by the code view (main process) and its screen. */
 export type CodeFunction = { addr: number; name: string; size: number; blocks: number; callers: number; callees: number; isImport: boolean };
 export type CodeOp = { addr: number; bytes: string; text: string; type: string; jump?: number; target?: string };

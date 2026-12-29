@@ -13,7 +13,7 @@
 // See the LICENSE file.
 // ============================================================
 /** PNG pictures read by File Lens itself (all colour types, 1–16 bits, plain or interlaced), as RGBA. */
-import { inflate } from 'pako';
+import { inflateWithin } from './inflate';
 
 export interface Picture { width: number; height: number; rgba: Uint8Array }
 
@@ -21,18 +21,22 @@ export function decodePng(bytes: Uint8Array): Picture {
   const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
   if (bytes.length < 33 || sig.some((v, i) => bytes[i] !== v)) throw new Error('Not a PNG picture.');
   const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let w = 0, h = 0, depth = 0, type = 0, interlace = 0; let palette: Uint8Array | undefined; let trns: Uint8Array | undefined; const idat: Uint8Array[] = [];
+  let w = 0, h = 0, depth = 0, type = 0, compression = 0, filter = 0, interlace = 0; let palette: Uint8Array | undefined; let trns: Uint8Array | undefined; const idat: Uint8Array[] = [];
   for (let o = 8; o + 8 <= bytes.length;) {
     const len = dv.getUint32(o), name = String.fromCharCode(...bytes.subarray(o + 4, o + 8)), body = bytes.subarray(o + 8, o + 8 + len);
-    if (name === 'IHDR') { w = dv.getUint32(o + 8); h = dv.getUint32(o + 12); depth = body[8]; type = body[9]; interlace = body[12]; }
+    if (name === 'IHDR') { w = dv.getUint32(o + 8); h = dv.getUint32(o + 12); depth = body[8]; type = body[9]; compression = body[10]; filter = body[11]; interlace = body[12]; }
     else if (name === 'PLTE') palette = body; else if (name === 'tRNS') trns = body; else if (name === 'IDAT') idat.push(body); else if (name === 'IEND') break;
     o += 12 + len;
   }
   if (!w || !h) throw new Error('PNG without a header.');
   if (w * h > 120_000_000) throw new Error(`Picture too large (${w}×${h}).`);
   const all = new Uint8Array(idat.reduce((n, b) => n + b.length, 0)); let p = 0; for (const b of idat) { all.set(b, p); p += b.length; }
-  const raw = inflate(all);
   const ch = ({ 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 } as Record<number, number>)[type]; if (!ch) throw new Error(`Unknown PNG colour type ${type}.`);
+  // What the allowance below is worked out from has to be what a picture can really have.
+  const depths = ({ 0: [1, 2, 4, 8, 16], 2: [8, 16], 3: [1, 2, 4, 8], 4: [8, 16], 6: [8, 16] } as Record<number, number[]>)[type];
+  if (!depths.includes(depth) || compression !== 0 || filter !== 0 || (interlace !== 0 && interlace !== 1)) throw new Error('PNG with a header that can not be: damaged.');
+  // Each row has one byte more than its picture points take. In seven passes the rows are shorter and there are more of them.
+  const raw = inflateWithin(all, (Math.ceil((w * ch * depth) / 8) + 1) * h * (interlace ? 2 : 1) + 64);
   const bpp = Math.max(1, (ch * depth) >> 3), out = new Uint8Array(w * h * 4);
   const passes = interlace ? [[0, 0, 8, 8], [4, 0, 8, 8], [0, 4, 4, 8], [2, 0, 4, 4], [0, 2, 2, 4], [1, 0, 2, 2], [0, 1, 1, 2]] : [[0, 0, 1, 1]];
   let at = 0;

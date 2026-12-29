@@ -356,7 +356,7 @@ export function DreamcastXray({ target, kind, facts, onOpenPath }: { target: Tar
   useEffect(() => {
     if (!readable || !api?.targetInspectPath || !target.path) return;
     let alive = true;
-    void api.targetInspectPath(target.path).then((r) => { if (alive) setTracks(r.ok && r.result.kind === 'file' ? parseGdi(new TextDecoder().decode(new Uint8Array(r.result.head))) : null); });
+    void api.targetInspectPath(target.path).then((r) => { if (alive) setTracks(r.ok && 'head' in r.result ? parseGdi(new TextDecoder().decode(new Uint8Array(r.result.head))) : null); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target.sha256, readable]);

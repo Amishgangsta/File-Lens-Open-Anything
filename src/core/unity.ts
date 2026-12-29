@@ -19,7 +19,7 @@
  * Serialized file versions 9 to 22 (Unity 5 to 2023); bundles compressed with LZ4 or not at all (LZMA is named, not read).
  */
 
-import { lzmaDecode } from './lzma';
+import { LZMA_MOST, lzmaDecode } from './lzma';
 
 export const UNITY_CLASS: Record<number, string> = {
   1: 'GameObject', 2: 'Component', 4: 'Transform', 8: 'Behaviour', 11: 'AudioManager', 12: 'ParticleAnimator', 13: 'InputManager', 18: 'EditorExtension',
@@ -250,9 +250,12 @@ export function readSerialized(b: Uint8Array): UnitySerialized {
   return { version, unityVersion, platform, typeTree, bigEndian, trees: types.map((t) => t.tree), objects, externals, scripts, containerPaths: [...new Set(containerPaths)] };
 }
 
-/** LZ4 block decompression (the format Unity uses for bundles). */
-export function lz4Block(src: Uint8Array, outSize: number): Uint8Array {
-  const out = new Uint8Array(outSize);
+/** One byte of LZ4 stands for 255 bytes at most. */
+const LZ4_MOST = 255;
+/** LZ4 block decompression (the format Unity uses for bundles), into `into` when there is a place for it. */
+export function lz4Block(src: Uint8Array, outSize: number, into?: Uint8Array): Uint8Array {
+  if (outSize > src.length * LZ4_MOST) throw new Error('LZ4 data is damaged.');
+  const out = into ?? new Uint8Array(outSize);
   let s = 0, o = 0;
   while (s < src.length) {
     const token = src[s++];
@@ -273,8 +276,14 @@ export function lz4Block(src: Uint8Array, outSize: number): Uint8Array {
 
 export type UnityBundle = { unityVersion: string; formatVersion: number; compression: string; files: { path: string; size: number; data?: Uint8Array }[]; error?: string };
 
-/** Opens a UnityFS asset bundle and gives back the files inside it. */
-export function readBundle(b: Uint8Array): UnityBundle {
+/** Bigger than any real one. A bundle that is damaged, or made to do harm, can ask for any amount of memory. */
+const BUNDLE_MOST = 4e9;
+/** Its list of contents has 10 bytes for every 128 KB, and a line for every file. */
+const LIST_MOST = 16e6;
+/** What so many stored bytes can become at most. */
+const canBe = (stored: number, f: number) => stored * ((f & 0x3f) === 1 ? LZMA_MOST : LZ4_MOST);
+/** Opens a UnityFS asset bundle and gives back the files inside it. `most`: how much memory they may take, all together. */
+export function readBundle(b: Uint8Array, most = BUNDLE_MOST): UnityBundle {
   const r = new Reader(b);
   if (r.cstr() !== 'UnityFS') throw new Error('Not a Unity asset bundle (UnityFS).');
   const formatVersion = r.u32(); r.cstr();
@@ -287,25 +296,33 @@ export function readBundle(b: Uint8Array): UnityBundle {
   if (!(flags & 0x80)) r.p += cInfo;
   if (flags & 0x200) r.align(16);
   const dataStart = r.p;
-  const unpack = (data: Uint8Array, size: number, f: number) => {
+  /** Unpacks a part, right into its place when there is one: with a second copy of it, a big part would take twice the memory. */
+  const unpack = (data: Uint8Array, size: number, f: number, into?: Uint8Array) => {
     const c = f & 0x3f;
-    if (c === 0) return data;
-    if (c === 2 || c === 3) return lz4Block(data, size);
-    if (c === 1) return lzmaDecode(data, size);
+    if (c === 0) { into?.set(data); return data; }
+    if (c === 2 || c === 3) return lz4Block(data, size, into);
+    if (c === 1) return lzmaDecode(data, size, 0, into);
     throw new Error(`Bundle data compressed with ${kind(f)}, which File Lens does not unpack yet.`);
   };
   let info: Uint8Array;
-  try { info = unpack(b.subarray(infoAt, infoAt + cInfo), uInfo, flags); }
+  try {
+    if (cInfo > b.length || Math.max(cInfo, uInfo) > LIST_MOST || ((flags & 0x3f) ? uInfo > canBe(cInfo, flags) : uInfo !== cInfo)) throw new Error('The bundle\'s list of contents is damaged.');
+    info = unpack(b.subarray(infoAt, infoAt + cInfo), uInfo, flags);
+  }
   catch (e) { return { unityVersion, formatVersion, compression: kind(flags), files: [], error: e instanceof Error ? e.message : String(e) }; }
   const ir = new Reader(info); ir.skip(16);
-  const blocks = [...Array(ir.i32())].map(() => ({ u: ir.u32(), c: ir.u32(), f: ir.u16() }));
-  const nodes = [...Array(ir.i32())].map(() => ({ offset: ir.u64(), size: ir.u64(), flags: ir.u32(), path: ir.cstr() }));
+  const list = (least: number) => { const n = ir.i32(); if (n < 0 || n * least > info.length - ir.p) throw new Error('The bundle\'s list of contents is damaged.'); return [...Array(n)]; };
+  const blocks = list(10).map(() => ({ u: ir.u32(), c: ir.u32(), f: ir.u16() }));
+  const nodes = list(21).map(() => ({ offset: ir.u64(), size: ir.u64(), flags: ir.u32(), path: ir.cstr() }));
   let error: string | undefined;
   let whole: Uint8Array | undefined;
   try {
-    whole = new Uint8Array(blocks.reduce((n, x) => n + x.u, 0));
+    const total = blocks.reduce((n, x) => n + x.u, 0), stored = blocks.reduce((n, x) => n + x.c, 0);
+    if (stored > b.length - dataStart || blocks.some((x) => ((x.f & 0x3f) === 0 ? x.u !== x.c : x.u > canBe(x.c, x.f)))) throw new Error('The bundle is damaged: its parts are not as long as it says.');
+    if (total > Math.min(most, BUNDLE_MOST)) throw new Error(`It would take ${Math.ceil(total / 1e6).toLocaleString('en-US')} MB unpacked, and File Lens stops at ${Math.floor(Math.min(most, BUNDLE_MOST) / 1e6).toLocaleString('en-US')} MB${most < BUNDLE_MOST ? ' on this computer now' : ''}.`);
+    whole = new Uint8Array(total);
     let s = dataStart, o = 0;
-    for (const x of blocks) { whole.set(unpack(b.subarray(s, s + x.c), x.u, x.f), o); s += x.c; o += x.u; }
+    for (const x of blocks) { unpack(b.subarray(s, s + x.c), x.u, x.f, whole.subarray(o, o + x.u)); s += x.c; o += x.u; }
   } catch (e) { error = e instanceof Error ? e.message : String(e); whole = undefined; }
   return { unityVersion, formatVersion, compression: kind(blocks[0]?.f ?? flags), error,
     files: nodes.map((n) => ({ path: n.path, size: n.size, data: whole?.subarray(n.offset, n.offset + n.size) })) };

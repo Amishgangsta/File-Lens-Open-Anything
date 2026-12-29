@@ -14,6 +14,7 @@
 // ============================================================
 import { currentLanguage, tr } from '../../locales/ui';
 import { useEffect, useRef, useState } from 'react';
+import { FromInside } from '../../app/CleanRoom';
 import { MarkdownView } from './TextContents';
 
 const field = 'rounded border border-slate-600 bg-slate-900 px-2 py-1 text-xs text-slate-100 focus:border-cyan-500 focus:outline-none disabled:opacity-50';
@@ -245,10 +246,10 @@ export function AiPanel({ target, onClose, open = true, onBusy }: { target?: str
         <div className="mt-3"><AiSettings /></div>
         <h3 className="mt-4 text-sm font-semibold text-slate-100">{tr("Ask the AI to tear it down")}</h3>
         <p className="text-[11px] text-slate-400">{tr("The AI chosen for tearing down uses every File Lens tool on the target and answers with the evidence. It only reads.")}</p>
-        <div className="mt-2"><AskAi key={target ?? ''} target={target} onBusy={onBusy} /></div>
+        <div className="mt-2"><FromInside key={target ?? ''}><AskAi target={target} onBusy={onBusy} /></FromInside></div>
         <h3 className="mt-5 text-sm font-semibold text-slate-100">{tr("Joint Analysis")}</h3>
         <p className="text-[11px] text-slate-400">{tr("Two AIs answer the same question separately, check each other's answers against the evidence, and agree on one report. Disagreements are kept in the report. It only reads.")}</p>
-        <div className="mt-2"><JointAi target={target} /></div>
+        <div className="mt-2"><FromInside><JointAi target={target} /></FromInside></div>
       </div>
     </div>
   );

@@ -67,6 +67,27 @@ English · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md) · [Por
 
 PlainSight is a separate download. On Linux, install [PlainSight 1.4.0 or newer](https://github.com/Amishgangsta/Plain-Sight/releases/latest) for **Explain this**. For the AppImage, make it executable and keep its original filename in `~/Applications`, `~/AppImages` or `~/.local/bin`.
 
+## What's new in 0.3.2
+
+### Explore a website in 3D
+
+Open a website capture in the **3D** workshop. Choose **Layers** to see what makes up a page, **Devices** to compare the captured screen sizes, or **Files** to explore resources across the capture. Select a different page to see how it was built.
+
+### See what a button did
+
+On a site you have permission to test, run a full inspection with **Scan signed in** off. File Lens tries controls in a temporary browser profile and records what changed. The report explains when it stopped or skipped a control. Turn **Scan signed in** on to skip automatic clicks.
+
+**Use a test site.** A click can still change data on the server, even after File Lens discards the temporary profile. Read [what File Lens presses and what it skips](#what-happens-when-file-lens-tries-a-control) before scanning.
+
+### Inspect files and keep your notes
+
+- **Android packages.** Follow the inspection in the workshop as File Lens reads the package. The layers reflect entries found in the APK.
+- **Clean room.** The desktop app, command line and AI tools share the inspection setting. Switch back to **Deep** in the app to inspect file contents.
+- **Notebooks.** File Lens merges edits when the desktop app and command line save notes on the same file.
+- **Large files.** New limits on archive expansion and image decoding help keep a small compressed file from exhausting memory.
+
+[Download File Lens](#download-and-install) · [Getting started](docs/USER-GUIDE.md) · [Website inspection](#website-inspection)
+
 ## What's new in 0.3.1
 
 Everything that changed since 0.3.0, and how to use it.
@@ -126,7 +147,7 @@ The switch and the 3D texts are in all ten languages. Deep Lens follows the look
 
 ### How to update the AppImage
 
-1. **Download 0.3.1 yourself once.** Version 0.3.0 has no update address, so AppImage managers cannot update it.
+1. **If you have 0.3.0, download a newer AppImage once.** Version 0.3.0 has no update address, so AppImage managers cannot update it.
 2. **For later versions, use an AppImage manager** such as AppImageUpdate. Open the File Lens AppImage in it and check for updates.
 3. **Let it download the changes.** It uses the `.zsync` file beside the new release to fetch only the parts that differ.
 
@@ -267,6 +288,12 @@ Choose how many pages and link levels to explore. The initial settings are eight
 The browser and HAR totals cover different records. The browser count tracks observed requests. The HAR lists saved HTTP transactions and may include extra downloads for resources the browser did not report. Some intermediate redirects may be missing from browser events. A retry can follow a redirect and return only the final response. Check server logs if you need to confirm every hop. Firefox limits response-body capture to 50 MiB per body and 300 MiB overall. Check the recording for missing responses.
 
 Use the built-in browser or connect to your own Firefox session. Firefox can use your existing add-ons and sign-ins.
+
+#### What happens when File Lens tries a control?
+
+With **Scan signed in** off, File Lens opens each page in a temporary profile. It records the effects of clicks on controls such as tabs and switches. Look in the report for controls it skipped and the reason a test stopped. Each page has a ten-minute limit for these checks.
+
+File Lens skips form submit buttons and recognizes some purchase, delete and sign-out actions by their English labels. It can miss other wording or languages. Requests using GET or HEAD can still reach the server with cookies and change site data. Only run these checks where you have permission and can safely test changes. Selecting **Scan signed in** disables automatic clicks.
 
 #### Firefox Setup
 
@@ -645,7 +672,7 @@ An MCP-capable agent can be configured to call the available inspection tools. C
 "/opt/File Lens/resources/agent/filelens-agent" mcp
 
 # AppImage: extract it once, then run the agent from the extracted folder
-./FileLens-0.3.1-x86_64.AppImage --appimage-extract
+./FileLens-0.3.2-x86_64.AppImage --appimage-extract
 ./squashfs-root/resources/agent/filelens-agent help
 ./squashfs-root/resources/agent/filelens-agent mcp
 
@@ -685,10 +712,10 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 
 | Component | Current Documented State |
 |:--|:--|
-| File Lens desktop | 0.3.1 with English and nine language previews |
+| File Lens desktop | 0.3.2 with English and nine language previews |
 | Linux x86-64 | Debian package and AppImage. The PlainSight handoff requires a separate Linux installation of PlainSight. |
 | Windows x64 | Unsigned installer. Package contents verified on Linux. Native launch untested. |
-| macOS (experimental) | Unsigned and unnotarized. The 0.2.6 agent ran on Apple silicon. 0.3.1 has not been run on a Mac. Desktop launch untested. See the [0.2.6 release notes](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/tag/v0.2.6) for failures in the broader Mac test suite. |
+| macOS (experimental) | Unsigned and unnotarized. The 0.2.6 agent ran on Apple silicon. 0.3.2 has not been run on a Mac. Desktop launch untested. See the [0.2.6 release notes](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/tag/v0.2.6) for failures in the broader Mac test suite. |
 | Deep Lens | Built into File Lens: Deep Lens tab, `filelens deep` command line, MCP tools, and 22 forensic plug-ins |
 | Game Enhancement | Built into File Lens: Games tab, start-menu entry, 5 CLI/MCP tools; rendering enhancements working; experimental native recompilation; broader remastering under development |
 | Commercial case study | Lock Witness publicly listed on Google Play |
@@ -700,18 +727,18 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 
 **New to File Lens? Start with the [Getting Started Guide](docs/USER-GUIDE.md).** It covers installation, configuring AI provider integration (Claude, Codex, Grok, Gemini, OpenCode, or OpenRouter), target selection, analysis, and software reconstruction.
 
-[File Lens 0.3.1](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest) has all ten language choices. Choose the package for your system.
+[File Lens 0.3.2](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest) has all ten language choices. Choose the package for your system.
 
 | System | Download |
 |---|---|
-| Linux x86-64 | [AppImage](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.1/FileLens-0.3.1-x86_64.AppImage) or [Debian / Ubuntu](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.1/filelens_0.3.1_amd64.deb) |
-| Windows x64 | [Setup EXE](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.1/FileLens-Setup-0.3.1.exe) |
-| macOS (experimental) | [Apple silicon ZIP](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.1/FileLens-0.3.1-mac-arm64.zip) or [Intel ZIP](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.1/FileLens-0.3.1-mac-x64.zip) |
+| Linux x86-64 | [AppImage](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.2/FileLens-0.3.2-x86_64.AppImage) or [Debian / Ubuntu](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.2/filelens_0.3.2_amd64.deb) |
+| Windows x64 | [Setup EXE](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.2/FileLens-Setup-0.3.2.exe) |
+| macOS (experimental) | [Apple silicon ZIP](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.2/FileLens-0.3.2-mac-arm64.zip) or [Intel ZIP](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.2/FileLens-0.3.2-mac-x64.zip) |
 
-Download [SHA256SUMS.txt](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.1/SHA256SUMS.txt) alongside your package. On Linux, run `sha256sum --ignore-missing -c SHA256SUMS.txt` and confirm your filename shows OK before continuing.
+Download [SHA256SUMS.txt](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.2/SHA256SUMS.txt) alongside your package. On Linux, run `sha256sum --ignore-missing -c SHA256SUMS.txt` and confirm your filename shows OK before continuing.
 
-- AppImage — run `chmod +x FileLens-0.3.1-x86_64.AppImage`, then `./FileLens-0.3.1-x86_64.AppImage`.
-- Debian or Ubuntu — run `sudo apt install ./filelens_0.3.1_amd64.deb`.
+- AppImage — run `chmod +x FileLens-0.3.2-x86_64.AppImage`, then `./FileLens-0.3.2-x86_64.AppImage`.
+- Debian or Ubuntu — run `sudo apt install ./filelens_0.3.2_amd64.deb`.
 
 JADX and the Ghidra script are bundled. The command-line agent ships with every installation in `resources/agent/` and runs on File Lens's built-in Node.js, so a separate Node.js installation is not needed. The exact commands for Linux and Windows are under [Built for Analysts and AI Agents](#built-for-analysts-and-ai-agents); `mcp` starts the MCP server. Optional helpers are installed separately and accessible through the system PATH: rizin (code view), Ghidra (C-like decompilation), ILSpy `ilspycmd` (.NET source), Java, and bubblewrap and strace (Linux sandbox). For Java source, File Lens looks for a JAR named `vineflower*.jar` in `~/tools`, `~/.local/share`, or `/opt/re-tools`.
 

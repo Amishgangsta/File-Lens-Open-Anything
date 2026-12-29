@@ -19,6 +19,8 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { PLAINSIGHT_TYPES, atLeast, plainsightPath, plainsightVersion, viewInPlainSight } from './plainsight';
 
 const root = mkdtempSync(join(tmpdir(), 'fl-ps-'));
+// The shared temporary folder also gets folders from explain.test.ts, which can run at the same time: these tests count, so they use their own.
+const shared = process.env.TMPDIR; process.env.TMPDIR = root;
 /** A stand-in PlainSight install: launcher + .venv/bin/python, with the given script body. */
 function install(name: string, body: string) {
   const d = join(root, name); mkdirSync(join(d, '.venv', 'bin'), { recursive: true }); writeFileSync(join(d, '.venv', 'bin', 'python'), '');
@@ -26,7 +28,7 @@ function install(name: string, body: string) {
 }
 const sample = join(root, 'app.js'); writeFileSync(sample, 'fetch("/api")');
 const saved = process.env.PLAINSIGHT_BIN;
-afterAll(() => { if (saved === undefined) delete process.env.PLAINSIGHT_BIN; else process.env.PLAINSIGHT_BIN = saved; });
+afterAll(() => { if (saved === undefined) delete process.env.PLAINSIGHT_BIN; else process.env.PLAINSIGHT_BIN = saved; if (shared === undefined) delete process.env.TMPDIR; else process.env.TMPDIR = shared; });
 
 describe('View in PlainSight', () => {
   it('offers only the file types PlainSight reads', () => {

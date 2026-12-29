@@ -18,12 +18,15 @@
  * and Playwright trace ZIPs. Every request gets one shape (WebEntry) with a `source` saying where
  * in the file it came from. Pure functions; the bodies stay as bytes.
  */
-import JSZip from 'jszip';
-import pako from 'pako';
+import { THEIRS } from './website';
+import { inflateWithin, MB, room, TooMuch, type Room } from './inflate';
+import { claimed, named, NotRead, Zip } from './zip';
 
 export type Header = [string, string];
 export interface WebBody { size: number; wireSize?: number; mime?: string; bytes?: Uint8Array; text?: string; note?: string; sha1?: string }
 export interface WebEntry {
+  /** The capture kept no answer of it (not the site's own). */
+  notKept?: true;
   n: number; source: string;
   start?: number; time?: number; timings?: Record<string, number>;
   method: string; url: string; scheme: string; host: string; path: string; query: Header[];
@@ -43,11 +46,31 @@ export interface WebRecording {
   quic?: QuicConnection[]; actions?: TraceAction[]; console?: TraceConsole[];
   trace?: { browser?: string; platform?: string; title?: string; viewport?: string; screenshots: number; snapshots: number; language?: string };
   notes: string[];
+  /** What of a ZIP was not read, each with the reason (also in `notes`). */
+  unread?: string[];
 }
 /** Decoder for encodings pako cannot do (br, zstd); the agent passes Node's zlib. */
-export type Decoder = (encoding: string, b: Uint8Array) => Uint8Array | undefined;
+/** `most`: how far it may unpack. */
+export type Decoder = (encoding: string, b: Uint8Array, most: number) => Uint8Array | undefined;
+/** One answer, and all of one recording (in a ZIP: everything unpacked from it, the bodies once more when they were compressed inside it). */
+const BODY_MOST = 256 * MB, RECORDING_MOST = 1024 * MB;
+// In a ZIP. A session's timers and flags, and the head of a request or answer, are some KB; a trace of a long test is some tens of MB of text, and one line
+// of it a few MB at most. Lines, headers, actions and messages are kept as objects, so all of them together are counted too: a real recording of 10,000
+// requests has some 300,000, and 2,000,000 are a few hundred MB of memory.
+const BODIES_FULL = 'Over 200 MB of saved bodies: the rest are not loaded.';
+const XML_MOST = 4 * MB, INDEX_MOST = 64 * MB, TRACE_MOST = 256 * MB, LINE_MOST = 32 * MB, HEAD_MOST = 256 * 1024, RECORDS_MOST = 2_000_000;
+/** The reasons go to the notes; with nothing at all read, the recording is refused, so that an empty one is not taken for what it holds. */
+function tell(rec: WebRecording, why: string[]) {
+  if (!why.length) return rec;
+  if (!rec.entries.length && !rec.actions?.length && !rec.console?.length) throw new Error(`Nothing of this recording could be read. ${named(why, 3).join(' ')}`);
+  rec.unread = named(why); rec.notes.push(...rec.unread);
+  return rec;
+}
+export const openRecording = (b: Uint8Array) => Zip.open(b, RECORDING_MOST);
 
 const utf8 = new TextDecoder('utf-8');
+/** For the texts in a ZIP: a byte order mark at the beginning stays. */
+const utf8Keep = new TextDecoder('utf-8', { ignoreBOM: true });
 const latin1 = (b: Uint8Array) => { let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return s; };
 const enc = new TextEncoder();
 const header = (h: Header[], name: string) => h.find(([k]) => k.toLowerCase() === name)?.[1];
@@ -68,15 +91,16 @@ function splitUrl(url: string) {
 
 const TEXTY = /(^text\/|json|javascript|ecmascript|xml|html|x-www-form-urlencoded|svg|csv|graphql|yaml)/i;
 /** Undo Content-Encoding and make text when it is text. */
-export function makeBody(raw: Uint8Array, headers: Header[], decoder?: Decoder, mime?: string): WebBody {
+export function makeBody(raw: Uint8Array, headers: Header[], decoder?: Decoder, mime?: string, all: Room = room(BODY_MOST)): WebBody {
   const m = mime ?? header(headers, 'content-type'); let b = raw; let note: string | undefined;
   const encs = (header(headers, 'content-encoding') ?? '').toLowerCase().split(',').map((x) => x.trim()).filter((x) => x && x !== 'identity').reverse();
   for (const e of encs) {
     try {
-      if (e === 'gzip' || e === 'x-gzip') b = pako.ungzip(b);
-      else if (e === 'deflate') { try { b = pako.inflate(b); } catch { b = pako.inflateRaw(b); } }
-      else { const d = decoder?.(e, b); if (!d) { note = `${e}-compressed; File Lens could not undo it here`; break; } b = d; }
-    } catch { note = `marked ${e} but did not decode; shown as stored`; b = raw; break; }
+      const o = { most: BODY_MOST };
+      if (e === 'gzip' || e === 'x-gzip') b = inflateWithin(b, all, o);
+      else if (e === 'deflate') { try { b = inflateWithin(b, all, o); } catch (x) { if (x instanceof TooMuch) throw x; b = inflateWithin(b, all, { ...o, raw: true }); } }
+      else { const d = decoder?.(e, b, Math.max(1, Math.min(BODY_MOST, all.left))); all.left -= d?.length ?? 0; if (!d) { note = `${e}-compressed; File Lens could not undo it here`; break; } b = d; }
+    } catch (x) { note = x instanceof TooMuch ? `${e}: ${x.message.replace(/^It/, 'it').replace(/\.$/, '')}; shown as stored` : `marked ${e} but did not decode; shown as stored`; b = raw; break; }
   }
   const body: WebBody = { size: b.length, wireSize: raw.length !== b.length ? raw.length : undefined, mime: m, bytes: b, note };
   if (!note && (TEXTY.test(m ?? '') || (!m && looksText(b)))) body.text = utf8.decode(b);
@@ -92,7 +116,9 @@ function scalarFields(o: J): Record<string, string | number | boolean> | undefin
   for (const [k, v] of Object.entries(o)) if (k.startsWith('_') && ['string', 'number', 'boolean'].includes(typeof v) && String(v).length < 300) r[k] = v as string | number | boolean;
   return Object.keys(r).length ? r : undefined;
 }
-function harEntry(e: J, n: number, source: string, resource?: (sha1: string) => Uint8Array | undefined): WebEntry {
+/** The bodies a trace saved beside its lines. `body` is undefined for one that is not there; `gone` says that it is there and was not read. */
+interface Saved { body: (sha1: string, mime?: string) => WebBody | undefined; gone: (sha1: string) => boolean }
+function harEntry(e: J, n: number, source: string, saved?: Saved): WebEntry {
   const req: J = e.request ?? {}, res: J = e.response ?? {}, url = String(req.url ?? '');
   const u = splitUrl(url);
   const reqHeaders = hdrs(req.headers), resHeaders = hdrs(res.headers);
@@ -103,16 +129,18 @@ function harEntry(e: J, n: number, source: string, resource?: (sha1: string) => 
   if (e.timings && typeof e.timings === 'object') { const t: Record<string, number> = {}; for (const [k, v] of Object.entries(e.timings as J)) if (typeof v === 'number' && v >= 0 && !k.startsWith('_')) t[k] = v; entry.timings = t; }
   const pd: J | undefined = req.postData;
   if (pd) {
-    const raw = typeof pd.text === 'string' ? enc.encode(pd.text) : pd._sha1 && resource ? resource(pd._sha1) : undefined;
-    if (raw) { const b = makeBody(raw, [], undefined, pd.mimeType); b.text ??= typeof pd.text === 'string' ? pd.text : undefined; entry.reqBody = b; }
+    const b = typeof pd.text === 'string' ? makeBody(enc.encode(pd.text), [], undefined, pd.mimeType) : pd._sha1 && saved ? saved.body(pd._sha1, pd.mimeType) : undefined;
+    if (b) { b.text ??= typeof pd.text === 'string' ? pd.text : undefined; entry.reqBody = b; }
     else if (Array.isArray(pd.params)) entry.reqBody = { size: 0, mime: pd.mimeType, text: pd.params.map((p: J) => `${p.name}=${p.value ?? (p.fileName ? `<file ${p.fileName}>` : '')}`).join('&') };
   }
   const c: J = res.content ?? {};
   const mime = c.mimeType || header(resHeaders, 'content-type');
-  if (typeof c.text === 'string') {
+  // A File Lens capture only notes what others asked for: that there is nothing more is meant, not an empty answer of the site.
+  if (c.comment === THEIRS) { entry.notKept = true; entry.resBody = { size: 0, mime, note: THEIRS }; }
+  else if (typeof c.text === 'string') {
     if (c.encoding === 'base64') { const b = fromBase64(c.text); entry.resBody = { ...makeBody(b, [], undefined, mime), size: b.length }; }
     else entry.resBody = { size: typeof c.size === 'number' && c.size >= 0 ? c.size : enc.encode(c.text).length, mime, text: c.text };
-  } else if (c._sha1 && resource) { const b = resource(c._sha1); entry.resBody = b ? makeBody(b, [], undefined, mime) : { size: c.size ?? 0, mime, sha1: c._sha1, note: `body ${c._sha1} is not in the archive` }; if (b) entry.resBody.sha1 = c._sha1; }
+  } else if (c._sha1 && saved) { const b = saved.body(c._sha1, mime); entry.resBody = b ?? { size: c.size ?? 0, mime, sha1: c._sha1, note: `body ${c._sha1} ${saved.gone(c._sha1) ? 'was not read' : 'is not in the archive'}` }; if (b) entry.resBody.sha1 = c._sha1; }
   else if (typeof c.size === 'number' && c.size > 0) entry.resBody = { size: c.size, mime, note: 'the body was not saved in the recording' };
   const err = e._error ?? res._error ?? (res.status === 0 ? res._failureText ?? e._failureText : undefined);
   if (err) entry.error = String(err);
@@ -155,6 +183,7 @@ const obj = (v: TV | undefined) => (v && typeof v === 'object' && !(v instanceof
 const tHeaders = (v: TV | undefined): Header[] => (Array.isArray(v) ? v.map((x) => (Array.isArray(x) ? [str(x[0]), str(x[1])] as Header : ['', ''] as Header)) : []);
 export const isMitm = (b: Uint8Array) => /^\d{1,9}:\d{1,9}:[a-z_]+[;,]/.test(latin1(b.subarray(0, 40)));
 export function readMitm(b: Uint8Array, decoder?: Decoder): WebRecording {
+  const all = room(RECORDING_MOST);
   const rec: WebRecording = { format: 'mitmproxy', entries: [], pages: [], notes: [] }; const other: Record<string, number> = {};
   let p = 0, i = 0;
   while (p < b.length) {
@@ -176,8 +205,8 @@ export function readMitm(b: Uint8Array, decoder?: Decoder): WebRecording {
       method: str(rq.method), url, ...splitUrl(url), httpVersion: str(rq.http_version) || undefined, reqHeaders, resHeaders,
       status: rs ? Number(rs.status_code) : undefined, statusText: rs ? str(rs.reason) || undefined : undefined,
       serverIp: str((Array.isArray(sc?.peername) ? sc.peername : Array.isArray(sc?.address) ? sc.address : [])[0]) || undefined, clientIp: str((Array.isArray(cc?.peername) ? cc.peername : [])[0]) || undefined };
-    if (rq.content instanceof Uint8Array && rq.content.length) e.reqBody = makeBody(rq.content, reqHeaders, decoder);
-    if (rs?.content instanceof Uint8Array) e.resBody = makeBody(rs.content, resHeaders, decoder);
+    if (rq.content instanceof Uint8Array && rq.content.length) e.reqBody = makeBody(rq.content, reqHeaders, decoder, undefined, all);
+    if (rs?.content instanceof Uint8Array) e.resBody = makeBody(rs.content, resHeaders, decoder, undefined, all);
     const er = obj(fl.error); if (er) e.error = str(er.msg);
     const ws = obj(fl.websocket);
     if (ws && Array.isArray(ws.messages)) { e.protocol = 'websocket'; e.messages = ws.messages.map((m) => { const a = Array.isArray(m) ? m : []; const c = a[2] instanceof Uint8Array ? a[2] : enc.encode(str(a[2])); return { dir: a[1] ? 'sent' : 'received', time: Number(a[3]) * 1000 || undefined, text: a[0] === 2 ? `(binary ${c.length} bytes)` : utf8.decode(c), size: c.length }; }); }
@@ -193,43 +222,53 @@ export function readMitm(b: Uint8Array, decoder?: Decoder): WebRecording {
 }
 
 // ── Fiddler SAZ ────────────────────────────────────────────────────────────
-function rawHttp(b: Uint8Array) {
+function rawHttp(b: Uint8Array, cut?: () => void) {
   let end = -1, sep = 4;
   for (let i = 0; i + 3 < b.length; i++) if (b[i] === 13 && b[i + 1] === 10 && b[i + 2] === 13 && b[i + 3] === 10) { end = i; break; }
   if (end < 0) for (let i = 0; i + 1 < b.length; i++) if (b[i] === 10 && b[i + 1] === 10) { end = i; sep = 2; break; }
-  const head = latin1(b.subarray(0, end < 0 ? b.length : end)).split(/\r?\n/);
+  if ((end < 0 ? b.length : end) > HEAD_MOST) cut?.();
+  const head = latin1(b.subarray(0, Math.min(end < 0 ? b.length : end, HEAD_MOST))).split(/\r?\n/);
   const headers: Header[] = head.slice(1).filter((l) => l.includes(':')).map((l) => [l.slice(0, l.indexOf(':')).trim(), l.slice(l.indexOf(':') + 1).trim()]);
   let body = end < 0 ? new Uint8Array() : b.subarray(end + sep);
   if (/chunked/i.test(header(headers, 'transfer-encoding') ?? '')) body = dechunk(body);
   return { first: head[0] ?? '', headers, body };
 }
 function dechunk(b: Uint8Array): Uint8Array {
-  const parts: Uint8Array[] = []; let p = 0;
-  while (p < b.length) {
-    let e = p; while (e < b.length && b[e] !== 10) e++;
-    const size = parseInt(latin1(b.subarray(p, e)).split(';')[0].trim(), 16); if (!Number.isFinite(size) || size === 0) break;
-    parts.push(b.subarray(e + 1, e + 1 + size)); p = e + 1 + size + 2;
-  }
-  const out = new Uint8Array(parts.reduce((a, x) => a + x.length, 0)); let o = 0; for (const x of parts) { out.set(x, o); o += x.length; } return out;
+  // Gone through twice (the length, then the bytes): millions of tiny chunks kept one by one would take gigabytes.
+  const each = (add: (x: Uint8Array) => void) => {
+    let p = 0;
+    while (p < b.length) {
+      let e = p; while (e < b.length && b[e] !== 10) e++;
+      const size = parseInt(latin1(b.subarray(p, e)).split(';')[0].trim(), 16); if (!Number.isFinite(size) || size <= 0) break;
+      add(b.subarray(e + 1, e + 1 + size)); p = e + 1 + size + 2;
+    }
+  };
+  let n = 0; each((x) => { n += x.length; });
+  const out = new Uint8Array(n); let o = 0; each((x) => { out.set(x, o); o += x.length; }); return out;
 }
 const xmlAttrs = (s: string) => Object.fromEntries([...s.matchAll(/([\w:-]+)="([^"]*)"/g)].map((m) => [m[1], m[2].replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')]));
-export async function readSaz(zip: JSZip, decoder?: Decoder): Promise<WebRecording> {
+export async function readSaz(zip: Zip, decoder?: Decoder): Promise<WebRecording> {
+  const all = zip.room, why: string[] = []; let records = 0;
+  /** A part of a session; undefined when it is not there or was not read (and then it is said). */
+  const part = async (n: string, most: number) => { const f = zip.file(n); if (!f) return undefined; try { return await zip.bytes(f, most); } catch (e) { if (!(e instanceof NotRead)) throw e; why.push(e.message); return undefined; } };
   const rec: WebRecording = { format: 'Fiddler SAZ', entries: [], pages: [], notes: [] };
   const ids = Object.keys(zip.files).map((n) => /^raw\/(\d+)_c\.txt$/i.exec(n)).filter((m): m is RegExpExecArray => !!m).sort((a, b) => Number(a[1]) - Number(b[1]));
   for (const m of ids) {
     const id = m[1], base = `raw/${id}_`;
-    const c = await zip.file(m[0])!.async('uint8array');
-    const s = await zip.file(`${base}s.txt`)?.async('uint8array'); const x = await zip.file(`${base}m.xml`)?.async('string');
-    const rq = rawHttp(c); const [method = '', target = '', ver] = rq.first.split(' ');
+    if (records > RECORDS_MOST) { why.push(`Only the first ${rec.entries.length.toLocaleString('en-US')} of ${ids.length.toLocaleString('en-US')} sessions were read: the recording holds too many headers and sessions.`); break; }
+    const c = await part(m[0], BODY_MOST); if (!c) continue;
+    const s = await part(`${base}s.txt`, BODY_MOST); const xb = await part(`${base}m.xml`, XML_MOST); const x = xb && utf8Keep.decode(xb);
+    const cut = (name: string) => () => why.push(`${name}: only the first ${HEAD_MOST / 1024} KB of its headers were read.`);
+    const rq = rawHttp(c, cut(m[0])); const [method = '', target = '', ver] = rq.first.split(' ');
     const host = header(rq.headers, 'host') ?? '';
     const url = /^[a-z]+:\/\//i.test(target) ? target : method === 'CONNECT' ? `https://${target}` : `http://${host}${target}`;
     const e: WebEntry = { n: rec.entries.length + 1, source: `${base}c.txt${s ? `, ${base}s.txt` : ''}${x ? `, ${base}m.xml` : ''}`, method, url, ...splitUrl(url), httpVersion: ver, reqHeaders: rq.headers, resHeaders: [] };
     if (method === 'CONNECT') e.protocol = 'tunnel';
-    if (rq.body.length) e.reqBody = makeBody(rq.body, rq.headers, decoder);
+    if (rq.body.length) e.reqBody = makeBody(rq.body, rq.headers, decoder, undefined, all);
     if (s && s.length) {
-      const rs = rawHttp(s); const sm = /^(HTTP\/[\d.]+)\s+(\d{3})\s*(.*)$/.exec(rs.first);
-      e.status = sm ? Number(sm[2]) : undefined; e.statusText = sm?.[3] || undefined; e.resHeaders = rs.headers; e.resBody = makeBody(rs.body, rs.headers, decoder);
-    }
+      const rs = rawHttp(s, cut(`${base}s.txt`)); records += rs.headers.length; const sm = /^(HTTP\/[\d.]+)\s+(\d{3})\s*(.*)$/.exec(rs.first);
+      e.status = sm ? Number(sm[2]) : undefined; e.statusText = sm?.[3] || undefined; e.resHeaders = rs.headers; e.resBody = makeBody(rs.body, rs.headers, decoder, undefined, all);
+    } else if (!s && zip.file(`${base}s.txt`)) e.resBody = { size: 0, note: 'the answer was not read' };
     if (x) {
       const tm = xmlAttrs(/<SessionTimers\s([^>]*?)\/?>/.exec(x)?.[1] ?? '');
       e.start = ms(tm.ClientBeginRequest) ?? ms(tm.ClientConnected); const done = ms(tm.ClientDoneResponse) ?? ms(tm.ServerDoneResponse);
@@ -242,14 +281,16 @@ export async function readSaz(zip: JSZip, decoder?: Decoder): Promise<WebRecordi
       if (Object.keys(t).length) e.timings = t;
       const flags: Record<string, string> = {}; for (const f of x.matchAll(/<SessionFlag\s([^>]*?)\/?>/g)) { const a = xmlAttrs(f[1]); if (a.N) flags[a.N] = a.V ?? ''; }
       e.clientIp = flags['x-clientip']?.replace(/^::ffff:/, ''); e.serverIp = flags['x-hostip']; e.process = flags['x-processinfo'];
+      records += Object.keys(flags).length;
       const prod: Record<string, string> = {}; for (const [k, v] of Object.entries(flags)) if (!['x-clientip', 'x-hostip', 'x-processinfo'].includes(k)) prod[k] = v; if (Object.keys(prod).length) e.producer = prod;
       const sa = xmlAttrs(/<Session\s([^>]*?)>/.exec(x)?.[1] ?? ''); if (sa.SID) e.source += ` (session ${sa.SID})`;
     }
+    records += 1 + rq.headers.length;
     rec.entries.push(e);
   }
-  const idx = zip.file('_index.htm'); if (idx) { const h = await idx.async('string'); const v = /Fiddler\s*v?([\d.]+)/i.exec(h); if (v) rec.creator = `Fiddler ${v[1]}`; }
+  const h = await part('_index.htm', INDEX_MOST); if (h) { const v = /Fiddler\s*v?([\d.]+)/i.exec(utf8Keep.decode(h)); if (v) rec.creator = `Fiddler ${v[1]}`; }
   if (!ids.length) rec.notes.push('No raw/NN_c.txt sessions were found in this archive.');
-  return rec;
+  return tell(rec, why);
 }
 
 // ── qlog (QUIC, HTTP/3) ────────────────────────────────────────────────────
@@ -313,22 +354,42 @@ function actionParams(p: J | undefined) {
   for (const [k, v] of Object.entries(p)) { if (v === undefined || k === 'timeout' || k === 'strict') continue; keep.push(`${k}=${/pass(word)?|secret|token/i.test(k) ? '•••' : short(v, 120)}`); }
   return keep.join(', ');
 }
-export async function readPlaywrightTrace(zip: JSZip): Promise<WebRecording> {
+export async function readPlaywrightTrace(zip: Zip): Promise<WebRecording> {
   const rec: WebRecording = { format: 'Playwright trace', entries: [], pages: [], actions: [], console: [], trace: { screenshots: 0, snapshots: 0 }, notes: [] };
-  const names = Object.keys(zip.files);
-  const lines = async (n: string) => (await zip.file(n)!.async('string')).split('\n').map((l, i) => [l, i + 1] as const).filter(([l]) => l.trim());
-  const res = new Map<string, Uint8Array>(); let resBytes = 0;
-  for (const n of names) if (n.startsWith('resources/') && !zip.files[n].dir) {
-    const f = zip.files[n] as unknown as { _data?: { uncompressedSize?: number } }; const size = f._data?.uncompressedSize ?? 0;
-    if (resBytes + size > 200 * 1024 * 1024) { rec.notes.push('Over 200 MB of saved bodies: the rest are not loaded.'); break; }
-    resBytes += size; res.set(n.slice('resources/'.length), await zip.file(n)!.async('uint8array'));
+  const names = Object.keys(zip.files), why: string[] = []; let records = 0, notJson = 0;
+  const skip = (e: unknown) => { if (!(e instanceof NotRead)) throw e; why.push(e.message); };
+  /** The lines of a trace file one by one (all of them at once could be millions of texts). */
+  async function* lines(n: string): AsyncGenerator<readonly [string, number]> {
+    let text: string; try { text = await zip.text(zip.files[n], TRACE_MOST); } catch (e) { skip(e); return; }
+    for (let at = 0, ln = 1; at <= text.length; ln++) {
+      if (records > RECORDS_MOST) { why.push(`${n}: not read after line ${ln - 1}: the recording holds too many lines, headers and messages.`); return; }
+      let end = text.indexOf('\n', at); if (end < 0) end = text.length;
+      if (end - at > LINE_MOST) why.push(`${n}: line ${ln} was not read: it is longer than ${LINE_MOST / MB} MB.`);
+      else { const l = text.slice(at, end); if (l.trim()) { if (zip.due) await zip.breathe(); yield [l, ln]; } }
+      at = end + 1;
+    }
   }
+  const res = new Map<string, Uint8Array>(), unread = new Set<string>(); let resBytes = 0, full = false;
+  for (const n of names) if (n.startsWith('resources/') && !zip.files[n].dir) {
+    const size = claimed(zip.files[n]), sha1 = n.slice('resources/'.length);
+    if (!full && resBytes + size > 200 * MB) { full = true; rec.notes.push(BODIES_FULL); }
+    if (full) { unread.add(sha1); continue; }
+    try { res.set(sha1, await zip.bytes(zip.files[n], 200 * MB)); resBytes += size; } catch (e) { skip(e); unread.add(sha1); }
+  }
+  // Many requests may name one saved body: it is turned into text once.
+  const made = new Map<string, WebBody>();
+  const saved: Saved = { gone: (sha1) => unread.has(sha1), body: (sha1, mime) => {
+    const raw = res.get(sha1); if (!raw) return undefined;
+    const key = `${sha1} ${mime ? TEXTY.test(mime) : 'no type'}`; let b = made.get(key); if (!b) made.set(key, b = makeBody(raw, [], undefined, mime));
+    return { ...b, mime };
+  } };
   let base: { wall: number; mono: number } | undefined;
   const wall = (t?: number) => (t === undefined ? undefined : base ? base.wall + (t - base.mono) : undefined);
   const open = new Map<string, TraceAction>();
   for (const tn of names.filter((n) => /(^|\/)(\d+-)?trace\.trace$/.test(n)).sort()) {
-    for (const [l, ln] of await lines(tn)) {
-      let ev: J; try { ev = JSON.parse(l); } catch { rec.notes.push(`${tn} line ${ln} is not JSON`); continue; }
+    for await (const [l, ln] of lines(tn)) {
+      let ev: J; try { ev = JSON.parse(l); } catch { if (++notJson <= 100) rec.notes.push(`${tn} line ${ln} is not JSON`); records++; continue; }
+      records++;
       const src = `${tn} line ${ln}`;
       if (ev.type === 'context-options') {
         rec.version ??= ev.version !== undefined ? `trace format ${ev.version}` : undefined; base ??= typeof ev.wallTime === 'number' ? { wall: ev.wallTime, mono: Number(ev.monotonicTime ?? 0) } : undefined;
@@ -347,12 +408,18 @@ export async function readPlaywrightTrace(zip: JSZip): Promise<WebRecording> {
     }
   }
   for (const nn of names.filter((n) => /(^|\/)(\d+-)?trace\.network$/.test(n)).sort()) {
-    for (const [l, ln] of await lines(nn)) {
-      let ev: J; try { ev = JSON.parse(l); } catch { continue; }
-      if (ev.type === 'resource-snapshot' && ev.snapshot) rec.entries.push(harEntry(ev.snapshot, rec.entries.length + 1, `${nn} line ${ln}`, (s) => res.get(s)));
+    for await (const [l, ln] of lines(nn)) {
+      let ev: J; try { ev = JSON.parse(l); } catch { records++; continue; }
+      if (ev.type !== 'resource-snapshot' || !ev.snapshot) continue;
+      const e = harEntry(ev.snapshot, rec.entries.length + 1, `${nn} line ${ln}`, saved);
+      records += 1 + e.reqHeaders.length + e.resHeaders.length + (e.query?.length ?? 0) + (e.messages?.length ?? 0);
+      rec.entries.push(e);
     }
   }
+  if (notJson > 100) rec.notes.push(`${(notJson - 100).toLocaleString('en-US')} more lines are not JSON.`);
   if (!names.some((n) => /trace\.trace$/.test(n))) rec.notes.push('No trace.trace file: this ZIP may not be a Playwright trace.');
+  tell(rec, why);
+  if (full) rec.unread = [...(rec.unread ?? []), BODIES_FULL];
   return rec;
 }
 
@@ -374,7 +441,7 @@ export function webRecordingFormat(head: Uint8Array, name: string, zipNames?: st
 export async function readWebRecording(b: Uint8Array, name: string, o: { decoder?: Decoder } = {}): Promise<WebRecording> {
   const isZip = b[0] === 0x50 && b[1] === 0x4b;
   if (isZip) {
-    const zip = await JSZip.loadAsync(b); const f = webRecordingFormat(b, name, Object.keys(zip.files));
+    const zip = await openRecording(b); const f = webRecordingFormat(b, name, Object.keys(zip.files));
     if (f === 'saz') return readSaz(zip, o.decoder);
     if (f === 'playwright') return readPlaywrightTrace(zip);
     throw new Error('This ZIP is not a Fiddler .saz or a Playwright trace.');
@@ -444,7 +511,7 @@ export interface ApiRoute { key: string; method: string; origin: string; templat
 export function apiSurface(entries: WebEntry[]): ApiRoute[] {
   const m = new Map<string, ApiRoute & { t: number[] }>();
   for (const e of entries) {
-    if (e.method === 'CONNECT') continue;
+    if (e.method === 'CONNECT' || e.notKept) continue; // what others asked for is not the site's API
     const origin = e.scheme && e.host ? `${e.scheme}://${e.host}` : e.host; const template = pathTemplate(e.path || '/'); const key = `${e.method} ${origin}${template}`;
     const r = m.get(key) ?? { key, method: e.method, origin, template, kind: entryKind(e), count: 0, statuses: {}, queryKeys: [], entries: [], t: [] };
     r.count++; r.entries.push(e.n); const st = e.status === undefined ? (e.error ? 'failed' : 'none') : String(e.status); r.statuses[st] = (r.statuses[st] ?? 0) + 1;

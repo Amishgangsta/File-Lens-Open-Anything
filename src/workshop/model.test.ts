@@ -14,7 +14,7 @@
 // ============================================================
 import { expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { groupEntries, mixOf, runsOf, STUFF, studyFile, sizeText, type Reader } from './model';
+import { LAYER_SPAN, layerStart, groupEntries, mixOf, runsOf, STUFF, studyFile, sizeText, type Reader } from './model';
 
 const reader = (b: Uint8Array): Reader => async (s, n) => b.slice(s, s + n);
 
@@ -26,6 +26,7 @@ it('measures how mixed bytes are', () => {
 it('reads the real sections of a Linux program', async () => {
   const b = new Uint8Array(readFileSync('/bin/true'));
   const r = (await studyFile(b.length, reader(b)))!;
+  expect(r.parts.some((p) => /^\+\d+$/.test(p.name))).toBe(false);
   expect(r.parts.some((p) => p.name === '.text' && p.stuff === 'code')).toBe(true);
   expect(r.parts.reduce((a, p) => a + p.size, 0)).toBeLessThanOrEqual(b.length);
   expect(r.xray.cells.every((c, i, a) => i === 0 || c.offset > a[i - 1].offset)).toBe(true);
@@ -77,4 +78,18 @@ it('uses no purple or lavender, in any colour of the workshop', () => {
     }
   }
   expect(sizeText(1900000)).toEqual(['1.9', 'MB']);
+});
+
+it('retains every folder and loose file, including small layers with the same extension', () => {
+  const entries = Array.from({length: 120}, (_, i) => ({name: i % 2 ? 'folder'+i+'/a' : 'classes'+i+'.dex', size: i+1}));
+  const parts = groupEntries(entries, 'bytes');
+  expect(parts).toHaveLength(entries.length);
+  expect(new Set(parts.map(p => p.id)).size).toBe(entries.length);
+  expect(parts.at(-1)?.name).toBe('classes0.dex');
+  for (let index = 0; index < parts.length; index++) {
+    const start = layerStart(parts.length, index);
+    expect(parts.slice(start, start+LAYER_SPAN)).toContain(parts[index]);
+  }
+  expect(layerStart(3,2)).toBe(0);
+  expect(layerStart(60000,59999)).toBe(60000-LAYER_SPAN);
 });

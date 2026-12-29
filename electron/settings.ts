@@ -13,8 +13,8 @@
 // See the LICENSE file.
 // ============================================================
 import { app, safeStorage } from 'electron';
-import { readFileSync, writeFileSync, mkdirSync } from 'fs';
-import { join, dirname } from 'path';
+import { join } from 'path';
+import { changeSettings, settingsIn } from '../agent/settingsStore';
 
 export type AppSettings = {
   jadxPath: string | null;
@@ -29,24 +29,18 @@ export type AssetProvider = 'fal' | 'openai' | 'meshy' | 'openrouter' | 'xai';
 
 const defaults: AppSettings = { jadxPath: null };
 
-function settingsFile(): string {
+export function settingsFile(): string {
   return join(app.getPath('userData'), 'filelens-settings.json');
 }
 
 export function readSettings(): AppSettings {
-  try {
-    return { ...defaults, ...JSON.parse(readFileSync(settingsFile(), 'utf-8')) as Partial<AppSettings> };
-  } catch {
-    return { ...defaults };
-  }
+  return { ...defaults, ...settingsIn(settingsFile()) };
 }
 
-export function writeSettings(patch: Partial<AppSettings>): AppSettings {
-  const next = { ...readSettings(), ...patch };
-  const file = settingsFile();
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify(next, null, 2));
-  return next;
+/** `startOver`: when the settings can't be read, put them aside and begin new ones with this. */
+export async function writeSettings(patch: Partial<AppSettings>, startOver = false): Promise<AppSettings> {
+  await changeSettings(settingsFile(), (s) => ({ ...defaults, ...s, ...patch }), startOver);
+  return readSettings();
 }
 
 /** Which provider keys are saved (never the keys themselves). */
@@ -55,23 +49,20 @@ export function assetKeyStatus(): Record<AssetProvider, boolean> {
   return { fal: !!k.fal, openai: !!k.openai, meshy: !!k.meshy, openrouter: !!k.openrouter, xai: !!k.xai };
 }
 
-export function setAssetKey(provider: AssetProvider, key: string | null): Record<AssetProvider, boolean> {
-  const s = readSettings();
-  const keys = { ...(s.assetKeys ?? {}) };
-  if (key) {
-    if (!safeStorage.isEncryptionAvailable()) throw new Error('This system has no keychain File Lens can use to protect the key.');
-    keys[provider] = safeStorage.encryptString(key.trim()).toString('base64');
-  } else delete keys[provider];
-  writeSettings({ assetKeys: keys });
+const encrypted = (key: string) => {
+  if (!safeStorage.isEncryptionAvailable()) throw new Error('This system has no keychain File Lens can use to protect the key.');
+  return safeStorage.encryptString(key.trim()).toString('base64');
+};
+export async function setAssetKey(provider: AssetProvider, key: string | null): Promise<Record<AssetProvider, boolean>> {
+  const safe = key ? encrypted(key) : undefined;
+  await changeSettings(settingsFile(), (s) => ({ ...s, assetKeys: { ...s.assetKeys as AppSettings['assetKeys'], [provider]: safe } })); // undefined isn't written
   return assetKeyStatus();
 }
 
 /** Save (or with null remove) the extra AI slot's key, encrypted with the system keychain. */
-export function setExtraKey(key: string | null): boolean {
-  if (key) {
-    if (!safeStorage.isEncryptionAvailable()) throw new Error('This system has no keychain File Lens can use to protect the key.');
-    writeSettings({ aiExtraKey: safeStorage.encryptString(key.trim()).toString('base64') });
-  } else { const s = readSettings(); delete s.aiExtraKey; writeFileSync(settingsFile(), JSON.stringify(s, null, 2)); }
+export async function setExtraKey(key: string | null): Promise<boolean> {
+  const safe = key ? encrypted(key) : undefined;
+  await changeSettings(settingsFile(), (s) => ({ ...s, aiExtraKey: safe }));
   return !!readSettings().aiExtraKey;
 }
 /** The extra AI slot's key, decrypted (undefined when none is saved or this system cannot read it). */

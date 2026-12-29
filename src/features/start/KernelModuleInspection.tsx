@@ -16,14 +16,12 @@ import { tr } from '../../locales/ui';
 import { useEffect, useMemo, useState } from 'react';
 import { Card } from '../../components/Card';
 import type { Evidence, TargetRef } from '../../core/evidence';
+import { MB, streamWithin } from '../../core/inflate';
 import { describeAlias, readKernelModule, type KernelModule } from '../../core/kernelModule';
 import { appZstd } from './gpuShared';
 import { kernelModuleEvidence } from './kernelModuleEvidence';
 
-async function gunzip(b: Uint8Array): Promise<Uint8Array> {
-  const s = new Blob([b as BlobPart]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return new Uint8Array(await new Response(s).arrayBuffer());
-}
+const gunzip = (b: Uint8Array) => streamWithin(b, 'gzip', 512 * MB);
 
 /** Reads the module, decompressing .ko.zst and .ko.gz first. */
 async function loadModule(target: TargetRef, file?: File): Promise<KernelModule> {

@@ -1,14 +1,43 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 /**
  * VBA macros (MS-OVBA): finds VBA projects in compound files, decompresses the module source
  * and flags what the code does. The keyword families follow the ones olevba reports
  * (auto-run entry points, suspicious calls, indicators) so results can be compared with it.
  */
 import { isCfb, readCfb, type Cfb } from './cfb';
+import { MB, room, type Room } from './inflate';
 
-/** MS-OVBA 2.4.1 decompression of a CompressedContainer. */
-export function decompressVba(data: Uint8Array, start = 0): Uint8Array {
+// Compressed macro source can unpack to some 700 times its size, so a small document could fill the memory. Real modules are far under 4 MB and the source of
+// a whole document under 16 MB; all of it is kept and searched line by line.
+const MODULE_MOST = 4 * MB, SOURCE_MOST = 16 * MB;
+export const sourceRoom = () => room(SOURCE_MOST);
+class TooLong extends Error {}
+
+/** MS-OVBA 2.4.1 decompression of a CompressedContainer. `all`: the room left for all the source of one document. */
+export function decompressVba(data: Uint8Array, start = 0, all: Room = sourceRoom()): Uint8Array {
   if (data[start] !== 0x01) throw new Error('Not a VBA compressed container (signature byte is not 1).');
-  const out: number[] = [];
+  const most = Math.min(MODULE_MOST, all.left);
+  let out = new Uint8Array(Math.min(64 * 1024, most)), n = 0;
+  const put = (v: number) => {
+    if (n === out.length) {
+      if (n >= most) { all.left -= n; throw new TooLong(most < MODULE_MOST ? `the macro source of this document is more than ${SOURCE_MOST / MB} MB together` : `it unpacks to more than ${MODULE_MOST / MB} MB`); }
+      const more = new Uint8Array(Math.min(most, 2 * n)); more.set(out); out = more;
+    }
+    out[n++] = v;
+  };
   let p = start + 1;
   while (p + 2 <= data.length) {
     const header = data[p] | (data[p + 1] << 8);
@@ -16,33 +45,34 @@ export function decompressVba(data: Uint8Array, start = 0): Uint8Array {
     const compressed = (header & 0x8000) !== 0;
     const chunkEnd = Math.min(data.length, p + chunkSize);
     p += 2;
-    const chunkStart = out.length;
+    const chunkStart = n;
     if (!compressed) {
-      for (let i = 0; i < 4096 && p < data.length; i++) out.push(data[p++]);
+      for (let i = 0; i < 4096 && p < data.length; i++) put(data[p++]);
       continue;
     }
     while (p < chunkEnd) {
       const flags = data[p++];
       for (let bit = 0; bit < 8 && p < chunkEnd; bit++) {
-        if ((flags & (1 << bit)) === 0) { out.push(data[p++]); continue; }
+        if ((flags & (1 << bit)) === 0) { put(data[p++]); continue; }
         if (p + 2 > chunkEnd) { p = chunkEnd; break; }
         const token = data[p] | (data[p + 1] << 8);
         p += 2;
-        const difference = out.length - chunkStart;
+        const difference = n - chunkStart;
         let bitCount = 4;
         while ((1 << bitCount) < difference) bitCount++;
         bitCount = Math.max(bitCount, 4);
         const lengthMask = 0xffff >> bitCount;
         const offset = (token >> (16 - bitCount)) + 1;
         const length = (token & lengthMask) + 3;
-        const from = out.length - offset;
+        const from = n - offset;
         if (from < 0) throw new Error('Corrupt VBA compression (copy before start).');
-        for (let i = 0; i < length; i++) out.push(out[from + i]);
+        for (let i = 0; i < length; i++) put(out[from + i]);
       }
     }
     p = chunkEnd;
   }
-  return Uint8Array.from(out);
+  all.left -= n;
+  return out.slice(0, n);
 }
 
 const CODEPAGES: Record<number, string> = { 874: 'windows-874', 932: 'shift_jis', 936: 'gbk', 949: 'euc-kr', 950: 'big5', 1250: 'windows-1250', 1251: 'windows-1251', 1252: 'windows-1252', 1253: 'windows-1253', 1254: 'windows-1254', 1255: 'windows-1255', 1256: 'windows-1256', 1257: 'windows-1257', 1258: 'windows-1258', 10000: 'macintosh', 65001: 'utf-8' };
@@ -51,15 +81,17 @@ function decoder(codepage: number): { decode: (b: Uint8Array) => string } {
 }
 
 export type VbaModule = { name: string; stream: string; type: 'module' | 'class' | 'form' | 'document'; code: string; filename: string };
-export type VbaProject = { path: string; codepage: number; name?: string; modules: VbaModule[]; warnings: string[] };
+export type VbaProject = { path: string; codepage: number; name?: string; modules: VbaModule[]; warnings: string[];
+  /** Source that was not unpacked (named from `path` on), each with the reason: its macros are not looked at. */
+  unread?: string[] };
 
 /** Reads the project's dir stream and every module's source. `root` is the storage holding VBA/ (e.g. "Macros"). */
-export function readVbaProject(cfb: Cfb, root: string): VbaProject {
+export function readVbaProject(cfb: Cfb, root: string, all: Room = sourceRoom()): VbaProject {
   const prefix = root ? `${root}/` : '';
-  const warnings: string[] = [];
+  const warnings: string[] = [], unread: string[] = [];
   const dirRaw = cfb.stream(`${prefix}VBA/dir`);
   if (!dirRaw) throw new Error('No VBA/dir stream.');
-  const dir = decompressVba(dirRaw);
+  const dir = decompressVba(dirRaw, 0, all);
   const dv = new DataView(dir.buffer, dir.byteOffset, dir.byteLength);
   let codepage = 1252;
   let projectName: string | undefined;
@@ -98,26 +130,28 @@ export function readVbaProject(cfb: Cfb, root: string): VbaProject {
     const raw = cfb.stream(`${prefix}VBA/${streamName}`);
     if (!raw) { warnings.push(`Module ${name}: stream VBA/${streamName} is missing.`); continue; }
     let code = '';
-    try { code = decoder(codepage).decode(decompressVba(raw, m.offset ?? 0)); } catch (e) { warnings.push(`Module ${name}: ${(e as Error).message}`); }
+    try { code = decoder(codepage).decode(decompressVba(raw, m.offset ?? 0, all)); }
+    catch (e) { if (e instanceof TooLong) unread.push(`VBA/${streamName}: not read: ${e.message}.`); else warnings.push(`Module ${name}: ${(e as Error).message}`); }
     const type = m.type === 'module' ? 'module' : designers.has(streamName.toLowerCase()) ? 'form' : 'class';
     modules.push({ name, stream: `${prefix}VBA/${streamName}`, type, code, filename: `${name}.${type === 'module' ? 'bas' : type === 'form' ? 'frm' : 'cls'}` });
   }
-  return { path: root, codepage, name: projectName, modules, warnings };
+  return { path: root, codepage, name: projectName, modules, warnings, ...(unread.length ? { unread } : {}) };
 }
 
 /** Every VBA project inside a compound file (a storage that holds VBA/dir). */
-export function findVbaProjects(cfb: Cfb): VbaProject[] {
+export function findVbaProjects(cfb: Cfb, all: Room = sourceRoom()): VbaProject[] {
   const roots = cfb.streams().filter((s) => /(^|\/)VBA\/dir$/i.test(s)).map((s) => s.replace(/\/?VBA\/dir$/i, ''));
   const out: VbaProject[] = [];
   for (const r of roots) {
-    try { out.push(readVbaProject(cfb, r)); } catch (e) { out.push({ path: r, codepage: 0, modules: [], warnings: [(e as Error).message] }); }
+    try { out.push(readVbaProject(cfb, r, all)); }
+    catch (e) { const why = (e as Error).message; out.push({ path: r, codepage: 0, modules: [], warnings: [why], ...(e instanceof TooLong ? { unread: [`VBA/dir: not read: ${why}.`] } : {}) }); }
   }
   return out;
 }
 
 /** VBA projects in any bytes that are a compound file (vbaProject.bin, .doc, .xls, embedded storages). */
-export function vbaFromBytes(b: Uint8Array): VbaProject[] {
-  return isCfb(b) ? findVbaProjects(readCfb(b)) : [];
+export function vbaFromBytes(b: Uint8Array, all?: Room): VbaProject[] {
+  return isCfb(b) ? findVbaProjects(readCfb(b), all) : [];
 }
 
 // ── Analysis ────────────────────────────────────────────────────────────────

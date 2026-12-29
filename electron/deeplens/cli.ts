@@ -21,7 +21,8 @@ import { writeReport } from './core/report';
 import { DEEP_LENS_VERSION } from './core/evidence';
 import { registerBuiltins } from './plugins/index';
 import { serve } from './mcp';
-import { startUi } from './ui/server';
+import { DEEP_LENS_REFUSED, startUi } from './ui/server';
+import { cleanRoomOn } from '../../agent/settingsStore';
 import { imageDrive } from './core/imaging';
 
 registerBuiltins();
@@ -63,6 +64,7 @@ Add --json for JSON output.`;
 
 async function main() {
   const [cmd, dir, ...rest] = args;
+  if (cmd && !['help', '--help', 'plugins', 'recipes', 'mcp'].includes(cmd) && cleanRoomOn()) throw new Error(DEEP_LENS_REFUSED);
   switch (cmd) {
     case 'new': { const info = createCase(need(dir, 'case-dir'), rest.join(' ') || dir); return out(info, `Case "${info.name}" created in ${dir}`); }
     case 'add': {

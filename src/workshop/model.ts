@@ -27,10 +27,15 @@ export const STUFF: Record<Stuff, { label: string; color: string }> = {
 };
 
 export type HoloPart = { id: string; name: string; stuff: Stuff; size: number; offset?: number; unit: 'bytes' | 'items' };
+// Number of readable labels on the stage, independent of the number of layers in the study.
+export const LAYER_SPAN = 9;
+export function layerStart(count: number, focus: number) {
+  return Math.max(0, Math.min(count - LAYER_SPAN, Math.round(focus) - Math.floor(LAYER_SPAN / 2)));
+}
 export type HoloCell = { offset: number; mix: number; part: number; stuff: Stuff };
 export type Glyph = 'lens' | 'phone' | 'panes' | 'book' | 'grid' | 'report' | 'globe' | 'cube';
 export type HoloData =
-  | { kind: 'parts'; parts: HoloPart[] }
+  | { kind: 'parts'; parts: HoloPart[]; web?: boolean; display?: import('./webLab').WebDisplay }
   | { kind: 'xray'; cells: HoloCell[]; parts: HoloPart[]; size: number; sampled: boolean }
   | { kind: 'graph'; nodes: { id: string; label: string; level: number; state?: 'focus' | 'dim' }[]; links: [string, string][] }
   | { kind: 'compare'; parts: { id: string; name: string; added: number; removed: number; same: number }[]; older: string; newer: string }
@@ -115,19 +120,16 @@ const CODE = /\.(dex|so|class|dll|exe|js|mjs|ts|tsx|jsx|py|c|h|cc|cpp|rs|go|java
 const TEXT = /\.(txt|md|xml|json|html?|css|csv|ya?ml|properties|ini|po|strings|rels|toml|cfg|log)$/i;
 export function stuffOfName(name: string): Stuff { return PICTURES.test(name) ? 'packed' : CODE.test(name) ? 'code' : TEXT.test(name) ? 'text' : /^META-INF\//i.test(name) || /AndroidManifest/.test(name) ? 'head' : 'data'; }
 
-/** A long list grouped by its top folder (loose files by themselves), biggest groups first, the rest together. */
-export function groupEntries(list: { name: string; size: number }[], unit: 'bytes' | 'items', max = 9): HoloPart[] {
+/** A long list grouped by its top folder (loose files by themselves), biggest groups first. */
+export function groupEntries(list: { name: string; size: number }[], unit: 'bytes' | 'items'): HoloPart[] {
   const groups = new Map<string, { size: number; by: Partial<Record<Stuff, number>> }>();
-  const loose = list.filter((e) => !e.name.includes('/')).length;
   for (const e of list) {
-    const top = e.name.includes('/') ? `${e.name.split('/')[0]}/` : loose > 6 ? '*' + (/\.[^.]+$/.exec(e.name)?.[0].toLowerCase() ?? '') : e.name;
+    const top = e.name.includes('/') ? e.name.slice(0, e.name.indexOf('/') + 1) : e.name;
     const g = groups.get(top) ?? { size: 0, by: {} }; const s = stuffOfName(e.name);
     g.size += e.size; g.by[s] = (g.by[s] ?? 0) + Math.max(1, e.size); groups.set(top, g);
   }
   const parts = [...groups].map(([name, g]) => ({ id: name, name, unit, size: g.size, stuff: (Object.entries(g.by).sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'data') as Stuff })).filter((p) => p.size > 0).sort((a, b) => b.size - a.size);
-  if (parts.length <= max) return parts;
-  const rest = parts.slice(max - 1);
-  return [...parts.slice(0, max - 1), { id: '…', name: `+${rest.length}`, unit, size: rest.reduce((a, p) => a + p.size, 0), stuff: rest[0].stuff }];
+  return parts;
 }
 
 /** File names and packed sizes from a ZIP's own directory. */
@@ -209,10 +211,6 @@ export async function studyFile(size: number, read: Reader, opts: { dol?: boolea
     cells.forEach((c) => { if (c.offset < ranges[0].offset) c.stuff = 'head'; });
     const end = ranges[ranges.length - 1]; const after = size - end.offset - end.size;
     if (after > size * 0.01) parts.push({ id: 'after', name: 'After the last section', offset: end.offset + end.size, size: after, unit: 'bytes', stuff: runsOf(cells.filter((c) => c.offset >= end.offset + end.size), size, 1)[0]?.stuff ?? 'data' });
-    if (parts.length > 11) { // the biggest ones, in file order; the small ones together
-      const keep = new Set([...parts].sort((a, b) => b.size - a.size).slice(0, 10).map((p) => p.id)); const small = parts.filter((p) => !keep.has(p.id));
-      parts = [...parts.filter((p) => keep.has(p.id)), { id: '…', name: `+${small.length}`, stuff: 'data', size: small.reduce((a, p) => a + p.size, 0), unit: 'bytes' }];
-    }
   } else if (head[0] === 0x50 && head[1] === 0x4b) parts = await zipParts(size, read);
   return { parts: parts ?? runsOf(cells, size), xray: { kind: 'xray', cells, parts: parts ?? [], size, sampled: !whole || step > 65536 } };
 }

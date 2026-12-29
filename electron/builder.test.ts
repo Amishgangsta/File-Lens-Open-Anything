@@ -13,7 +13,7 @@
 // See the LICENSE file.
 // ============================================================
 import { describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { builderArgs, builderEnv, builderPrompt, builderRules, copyReferences, parentInstructionFiles, parseStreamLine, startBuild, type BuildRequest } from './builder';
@@ -126,6 +126,22 @@ describe('builder', () => {
     expect(wf).not.toMatch(/^\s+push:|^\s+pull_request:/m);
     expect(wf).toContain('-scheme AppiOS');
     expect(wf).toContain('-scheme AppMac');
+  });
+
+  it('does not continue a build in Clean room that was worked on in Deep: its folder can hold what was read inside', () => {
+    const begun = (request?: object) => { const dir = mkdtempSync(join(tmpdir(), 'fl-builder-')); writeFileSync(join(dir, 'BRIEF.md'), '# Build brief'); mkdirSync(join(dir, 'app')); if (request) writeFileSync(join(dir, 'REQUEST.json'), JSON.stringify(request)); return dir; };
+    const go = (projectDir: string, cleanRoom: boolean) => { try { startBuild({ ...req, projectDir, cleanRoom, refine: true }, () => undefined, '/bin/true'); return 'started'; } catch (e) { return (e as Error).message; } };
+    for (const request of [undefined, {}, { cleanRoom: false }]) expect(go(begun(request), true)).toMatch(/^Clean room is on: this build was worked on in Deep/);
+    expect(go(begun({ cleanRoom: false }), false)).toBe('started');
+    const dir = begun({ cleanRoom: true, appName: 'Shop' }); expect(go(dir, true)).toBe('started'); expect(go(dir, true)).toBe('started'); // stays in Clean room as long as it was only there
+    expect(go(dir, false)).toBe('started'); expect(JSON.parse(readFileSync(join(dir, 'REQUEST.json'), 'utf8'))).toEqual({ appName: 'Shop', cleanRoom: false }); expect(go(dir, true)).toMatch(/worked on in Deep/);
+  });
+
+  it('begins no Clean room build in a folder with something left from Deep', () => {
+    const left = (request?: object) => { const dir = mkdtempSync(join(tmpdir(), 'fl-builder-')); mkdirSync(join(dir, 'reference')); if (request) writeFileSync(join(dir, 'REQUEST.json'), JSON.stringify(request)); return dir; };
+    const go = (projectDir: string, cleanRoom: boolean) => { try { startBuild({ ...req, projectDir, cleanRoom }, () => undefined, '/bin/true'); return 'started'; } catch (e) { return (e as Error).message; } };
+    for (const r of [undefined, { cleanRoom: false }]) { expect(go(left(r), true)).toMatch(/^Clean room is on: the folder .+ worked on in Deep/); expect(go(left(r), false)).toBe('started'); }
+    expect(go(left({ cleanRoom: true }), true)).toBe('started'); expect(go(mkdtempSync(join(tmpdir(), 'fl-builder-')), true)).toBe('started');
   });
 
   it('writes the brief, runs the command in the folder and reports its exit', async () => {

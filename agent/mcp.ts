@@ -16,10 +16,11 @@
  * File Lens MCP server (stdio, newline-delimited JSON-RPC 2.0).
  * Nothing but protocol messages is written to stdout; notes go to stderr.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, fstatSync, readFileSync } from 'node:fs';
 import { GROUPS, GUIDES, groupOf, guideSearch } from './toolGroups';
 import { keepEvidence } from '../electron/evidenceStore';
 import { createInterface } from 'node:readline';
+import { runTool } from './cleanRoom';
 import { TOOLS, type Tool } from './tools';
 import { TOOLS as DEEP_LENS_TOOLS } from '../electron/deeplens/mcp';
 import { registerBuiltins as registerDeepLens } from '../electron/deeplens/plugins/index';
@@ -70,7 +71,7 @@ async function handle(m: Msg, tools: Tool[], info: ServerInfo) {
       let step = 0;
       const progress = (message: string) => { if (token !== undefined) write({ jsonrpc: '2.0', method: 'notifications/progress', params: { progressToken: token, progress: ++step, message } }); };
       try {
-        const result = await tool.run(args, progress);
+        const result = await runTool(tool, args, progress);
         try { keepEvidence((result as { evidence?: unknown } | null)?.evidence); } catch { /* keeping evidence must never fail a tool */ }
         // Screenshots come back as pictures beside the text (their paths stay in the text).
         const imgs = ((result as { images?: { path: string; mimeType: string }[] } | null)?.images ?? []).filter((im) => im && typeof im.path === 'string' && existsSync(im.path));
@@ -130,7 +131,10 @@ export function serve(tools: Tool[] = allTools(), info: ServerInfo = DEFAULT_INF
     pending.add(p);
     void p.finally(() => pending.delete(p));
   });
-  // Calls still running when the client closes stdin are finished before exiting.
-  rl.on('close', () => { void Promise.allSettled([...pending]).then(() => { closeAll(); process.exit(0); }); });
+  // Calls still running when the client closes stdin are finished before exiting. Not when the client itself is gone: nobody reads the answer then, and Ghidra could work on it for minutes.
+  const client = process.ppid, leave = () => void Promise.resolve(closeAll()).then(() => process.exit(0));
+  const gone = () => { if (process.ppid !== client) return true; try { process.kill(client, 0); return false; } catch (e) { return (e as NodeJS.ErrnoException).code === 'ESRCH'; } };
+  const toFile = () => { try { return fstatSync(1).isFile(); } catch { return false; } };
+  rl.on('close', () => { void Promise.allSettled([...pending]).then(leave); const look = setInterval(() => { if (gone() && !toFile()) { clearInterval(look); leave(); } }, 1000); look.unref(); });
   process.stderr.write(`${info.title} MCP server ${FILE_LENS_VERSION} ready (${tools.length} tools)\n`);
 }

@@ -1,8 +1,23 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 /**
  * Check step for a rebuilt app: does it build, what does FEATURES.md say was built, and
  * what does it look like (screenshots taken by File Lens's own browser capture, so they can
  * be put next to the original's). Runs only inside the chosen project folder.
  */
+import { withoutPictures } from '../src/core/website';
 import { spawn } from 'node:child_process';
 import { createServer, type Server } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync, createReadStream } from 'node:fs';
@@ -85,7 +100,8 @@ export function compareWithOriginal(projectDir: string, capture: NonNullable<Che
       const t = compareTextLines(spec.textLines, best.c.spec.textLines);
       page.text = { score: t.score, identical: t.identical, total: t.total, differences: t.differences.length };
       parts.unshift(textLinesMarkdown(t, 100));
-    }
+    } else if (spec.textLines?.length) parts.unshift('### Text\n\n- Not compared: the lines of text could not be measured on the copy.');
+    else if (spec.missed?.includes('textLines')) parts.unshift('### Text\n\n- Not compared: the lines of text could not be measured on the original.');
     const origPlain = join(ref, `${base}.plain.png`);
     if (images && best.c.plainFile && existsSync(origPlain) && existsSync(best.c.plainFile)) {
       const a = images.load(origPlain), b = images.load(best.c.plainFile);
@@ -101,9 +117,11 @@ export function compareWithOriginal(projectDir: string, capture: NonNullable<Che
         parts.splice(1, 0, pixelsMarkdown(px, crops));
       }
     }
+    if (images && !page.pixels && (existsSync(origPlain) || best.c.plainFile)) parts.push(`### Pixels\n\n- Not compared: there is no usable picture without images of ${existsSync(origPlain) ? 'the copy' : 'the original'}.`);
     // Rows that move by themselves: the copy's nearest row must move the same way.
-    const om = spec.movingRows ?? [], cm = best.c.spec.movingRows ?? [];
-    if (om.length || cm.length) {
+    const om = spec.movingRows ?? [], cm = best.c.spec.movingRows ?? [], unknown = [spec.missed?.includes('movingRows') ? 'the original' : '', best.c.spec.missed?.includes('movingRows') ? 'the copy' : ''].filter(Boolean);
+    if (unknown.length) parts.push(`### Movement (rows that move by themselves)\n\n- Not compared: it could not be measured on ${unknown.join(' and ')}.`);
+    else if (om.length || cm.length) {
       const faults: string[] = [];
       for (const o of om) {
         const c = cm.slice().sort((p, q) => Math.abs(p.y - o.y) - Math.abs(q.y - o.y))[0];
@@ -243,7 +261,7 @@ export async function checkBuild(
       finally { server.close(); }
     }
   }
-  const forDisk = result.capture ? { ...result, capture: { ...result.capture, pages: result.capture.pages.map((p) => ({ ...p, screenshots: p.screenshots.map(({ dataUrl: _d, ...rest }) => { void _d; return rest; }) })) } } : result;
+  const forDisk = result.capture ? { ...result, capture: { ...result.capture, pages: withoutPictures(result.capture.pages) } } : result;
   writeFileSync(join(projectDir, 'CHECK.json'), JSON.stringify(forDisk, null, 2));
   return result;
 }

@@ -23,15 +23,17 @@ import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { inspectPath, inspectUrl } from '../electron/targets';
-import { openCodeSession, runGhidra, readDecompileCache, type CodeSession } from '../electron/codeview';
+import { inspectPath, inspectUrl, stampOf } from '../electron/targets';
+import { loadImage, type Image } from '../src/core/engine/loader';
+import { openCodeSession, runGhidra, readDecompileCache, stopGhidra, type CodeSession } from '../electron/codeview';
 import { BuiltinSession } from '../electron/builtinCodeview';
 import { findCallPath, findFeature } from '../electron/featureFind';
 import { listCodeNotes, loadCodeNotes, setBookmark, setComment, setNames } from '../electron/codeNotes';
-import { listNotebooks, notebookOrEmpty, notebooksDir, writeNotebook } from '../electron/notebookStore';
+import { cleanRoomOn, settingsIn, settingsPath } from './settingsStore';
+import { changeNotebook, earlierNotebooks, goOnWith, listNotebooks, notebookOrEmpty, resetNotebook } from '../electron/notebookStore';
 import { compareEvidence, evidenceTargets, exportEvidence, findEvidence, idMatches, importEvidence, readEvidence, readExport } from '../electron/evidenceStore';
-import { addFinding, addIdea, addQuestionFull, editQuestion, emptyNotebook, logged, notebookKey, notebookStatus, removeFinding, setBrief, updateIdea, updatePlan, writeHandoff, type Notebook } from '../src/core/notebook';
-import { identifyFile, identifyFolder, identifyWebsite, type Triage } from '../src/core/triage';
+import { addFinding, addIdea, addQuestionFull, editQuestion, emptyNotebook, isEmpty, logged, notebookKey, notebookStatus, removeFinding, updateIdea, updatePlan, writeBrief, writeHandoff, type Notebook } from '../src/core/notebook';
+import { fromOutside, identifyFile, identifyFolder, identifyWebsite, NOT_LOOKED_AT, type Triage } from '../src/core/triage';
 import { FILE_LENS_VERSION, makeEvidence, type Evidence, type TargetRef } from '../src/core/evidence';
 import { inspectPe, programFindings } from '../src/core/pe';
 import { verifyAuthenticode } from '../src/core/authenticode';
@@ -85,6 +87,7 @@ import { compareSourceToMap, restoreSources } from '../src/core/jsrestore';
 import { generatedPositionsFor, mapReference, originalPositionFor, parseSourceMap, summariseMap, type SourceMap } from '../src/core/sourcemap';
 import { jsAppEvidence } from '../src/features/start/jsAppEvidence';
 import { collectJs } from './jsfiles';
+import { named, Zip } from '../src/core/zip';
 import { compare } from './compare';
 import { scanFirmware } from '../src/core/firmware';
 import { compressionAt } from '../src/core/kernelImage';
@@ -295,7 +298,7 @@ import { linuxEvidence } from '../src/features/start/linuxEvidence';
 import { parseApk } from '../src/features/apk-lens/lib/parseApk';
 import { inspectElectronApp } from '../electron/electronInspect';
 import { decompileType, findIlspy } from '../electron/ilspy';
-import { findVineflower, inspectJava as inspectJavaFile, javaSource as javaSourceOf } from '../electron/javaInspect';
+import { androidSource, findVineflower, inspectJava as inspectJavaFile, javaSource as javaSourceOf } from '../electron/javaInspect';
 import { runSandboxed } from '../electron/sandboxRun';
 import * as Adb from '../electron/adb';
 import { makeTraceableCopy, fridaTools, setFridaDir } from '../electron/fridaGadget';
@@ -316,11 +319,12 @@ import { compareEndpoints, matchRuntimeCode, summariseWatch } from '../src/core/
 import { buildStandinFolder, showStandins, startStandin, stopStandins } from './standin';
 import { answersFromHar, backendMarkdown, mapBackend } from '../src/core/backend';
 import { capturesDir, compareSavedCaptures, compareScreenshotFiles, listCaptures, loadCapture } from './webCompare';
+import { askedByTheSite } from '../src/core/website';
 import { createHash } from 'node:crypto';
 
 export const MAX_DEEP_BYTES = 1024 * 1024 * 1024;
 
-export type Opened = { ref: TargetRef; triage: Triage; evidence: Evidence[]; entries?: string[] };
+export type Opened = { ref: TargetRef; triage: Triage; evidence: Evidence[]; entries?: string[]; /** Which exact file the fingerprint belongs to (stampOf). */ stamp?: string };
 
 // ── Open targets: several at once, one active. "active" or a target id (t1, t2, …) can stand for a path. ──
 type OpenTarget = { id: string; path: string; name: string; kind: TargetRef['kind']; sha256: string; size?: number; opened: string };
@@ -338,26 +342,27 @@ function absolute(path: string): string {
 }
 
 function triageEvidence(ref: TargetRef, triage: Triage, source: string): Evidence[] {
-  return [makeEvidence(ref, 'triage', `Identified as: ${triage.label}`, source, 'derived'), ...triage.facts.map((f) => makeEvidence(ref, 'triage', `${f.label}: ${f.value}`, source))];
+  return [makeEvidence(ref, 'triage', `Identified as: ${triage.label}`, source, 'derived'), ...triage.facts.filter((f) => f.value !== NOT_LOOKED_AT.value).map((f) => makeEvidence(ref, 'triage', `${f.label}: ${f.value}`, source))];
 }
 
 /** What is this file, folder or website? */
 export async function identify(target: string): Promise<Opened> {
   if (/^https?:\/\//i.test(target)) {
-    const w = await inspectUrl(target);
+    const w = await inspectUrl(target, { clean: cleanRoomOn() });
     const ref: TargetRef = { name: w.finalUrl, kind: 'website', sha256: w.sha256, size: w.bytes, path: w.finalUrl };
     const triage = identifyWebsite(w);
     return { ref, triage, evidence: triageEvidence(ref, triage, `HTTP response from ${w.finalUrl}`) };
   }
-  const x = await inspectPath(absolute(target));
+  const clean = cleanRoomOn(), x = await inspectPath(absolute(target), clean);
   if (x.kind === 'folder') {
     const ref: TargetRef = { name: x.name, kind: 'folder', sha256: x.sha256, path: x.path };
-    const triage = identifyFolder({ name: x.name, entries: x.entries });
+    const all = identifyFolder({ name: x.name, entries: x.entries }), triage = clean ? fromOutside(all, 'folder') : all;
     return { ref, triage, evidence: triageEvidence(ref, triage, `folder listing (${x.entries.length} items${x.truncated ? ', truncated' : ''})`), entries: x.entries };
   }
   const ref: TargetRef = { name: x.name, kind: 'file', sha256: x.sha256, size: x.size, path: x.path };
+  if ('outside' in x) return { ref, stamp: x.stamp, triage: x.outside, evidence: triageEvidence(ref, x.outside, 'file header (first 64 KiB)') };
   const triage = identifyFile({ name: x.name, size: x.size, head: new Uint8Array(x.head), tail: x.tail && new Uint8Array(x.tail), zipEntries: x.zipEntries });
-  return { ref, triage, evidence: triageEvidence(ref, triage, x.zipEntries ? 'file header and ZIP central directory' : 'file header (first 64 KiB)') };
+  return { ref, stamp: x.stamp, triage, evidence: triageEvidence(ref, triage, x.zipEntries ? 'file header and ZIP central directory' : 'file header (first 64 KiB)') };
 }
 
 function readWhole(ref: TargetRef): Uint8Array {
@@ -493,19 +498,19 @@ export async function sqliteDeleted(path: string, limit = 500) {
 }
 
 /** Saved web traffic (HAR, mitmproxy, Fiddler SAZ, qlog, Playwright trace): read here, nothing contacted. */
-const webDecoder: Decoder = (e, b) => {
-  try { if (e === 'br') return new Uint8Array(zlib.brotliDecompressSync(b)); const z = (zlib as unknown as { zstdDecompressSync?: (x: Uint8Array) => Buffer }).zstdDecompressSync; if (e === 'zstd' && z) return new Uint8Array(z(b)); } catch { /* left as is */ }
+const webDecoder: Decoder = (e, b, most) => {
+  try { if (e === 'br') return new Uint8Array(zlib.brotliDecompressSync(b, { maxOutputLength: most })); const z = (zlib as unknown as { zstdDecompressSync?: (x: Uint8Array, o: { maxOutputLength: number }) => Buffer }).zstdDecompressSync; if (e === 'zstd' && z) return new Uint8Array(z(b, { maxOutputLength: most })); } catch { /* left as is */ }
   return undefined;
 };
 async function webRec(path: string) { const o = await identify(path); return { o, rec: await readWebRecording(readWhole(o.ref), o.ref.name, { decoder: webDecoder }) }; }
 const webRow = (e: WebEntry, secrets: boolean) => ({ n: e.n, method: e.method, url: secrets ? e.url : maskUrl(e.url), status: e.status, error: e.error, kind: e.protocol, mime: e.resBody?.mime, size: e.resBody?.size, time: e.time === undefined ? undefined : Math.round(e.time * 10) / 10, start: e.start === undefined ? undefined : new Date(e.start).toISOString(), serverIp: e.serverIp, process: e.process });
 export async function inspectWebRecording(path: string) {
   const { o, rec } = await webRec(path); const s = summariseRecording(rec);
-  return { target: o.ref, report: { ...s, from: s.from === undefined ? undefined : new Date(s.from).toISOString(), to: s.to === undefined ? undefined : new Date(s.to).toISOString(), api: apiSurface(rec.entries).map(({ entries, ...r }) => ({ ...r, avgTime: r.avgTime === undefined ? undefined : Math.round(r.avgTime), entries: entries.slice(0, 20) })), quic: rec.quic, trace: rec.trace, actions: rec.actions?.map(({ source, ...a }) => ({ ...a, start: a.start === undefined ? undefined : new Date(a.start).toISOString(), end: undefined, source })), console: rec.console?.slice(0, 500) }, evidence: [...o.evidence, ...webRecordingEvidence(o.ref, rec)] };
+  return { target: o.ref, report: { ...s, notRead: rec.unread, from: s.from === undefined ? undefined : new Date(s.from).toISOString(), to: s.to === undefined ? undefined : new Date(s.to).toISOString(), api: apiSurface(rec.entries).map(({ entries, ...r }) => ({ ...r, avgTime: r.avgTime === undefined ? undefined : Math.round(r.avgTime), entries: entries.slice(0, 20) })), quic: rec.quic, trace: rec.trace, actions: rec.actions?.map(({ source, ...a }) => ({ ...a, start: a.start === undefined ? undefined : new Date(a.start).toISOString(), end: undefined, source })), console: rec.console?.slice(0, 500) }, evidence: [...o.evidence, ...webRecordingEvidence(o.ref, rec)] };
 }
 export async function webRecordingRequests(path: string, o: { filter?: string; offset?: number; limit?: number; showSecrets?: boolean } = {}) {
   const { o: t, rec } = await webRec(path); const hit = filterEntries(rec.entries, o.filter ?? ''); const off = o.offset ?? 0, lim = Math.min(2000, o.limit ?? 100);
-  return { target: t.ref, report: { total: rec.entries.length, matched: hit.length, offset: off, requests: hit.slice(off, off + lim).map((e) => webRow(e, !!o.showSecrets)) }, evidence: [] };
+  return { target: t.ref, report: { total: rec.entries.length, matched: hit.length, offset: off, requests: hit.slice(off, off + lim).map((e) => webRow(e, !!o.showSecrets)), notRead: rec.unread }, evidence: [] };
 }
 export async function webRecordingRequest(path: string, n: number, o: { showSecrets?: boolean; maxBody?: number } = {}) {
   const { o: t, rec } = await webRec(path); const e = rec.entries.find((x) => x.n === n); if (!e) throw new Error(`No request ${n}; the recording has ${rec.entries.length}.`);
@@ -539,11 +544,13 @@ export async function radioDecode(path: string, o: RadioOpts & { decoders?: numb
 }
 export function radioDecoders(query = '') { return rtl433Decoders(query); }
 
+/** What of a ZIP was not read, to stand beside a result that would otherwise look whole. */
+const leftOut = (...read: { unread?: string[] }[]) => { const u = read.flatMap((x) => x.unread ?? []); return u.length ? { notRead: u } : {}; };
 /** JavaScript read without running it: one script (with its .map), a .map, a folder, a ZIP or an app.asar. */
 async function jsTarget(path: string, o: { packages?: boolean } = {}) {
   if (!isAbsolute(path) || !existsSync(path)) throw new Error(`${path}: give the full path of an existing file or folder.`);
   const id = await identify(path); const files = await collectJs(path, o);
-  if (!files.scripts.length && !files.maps.length) throw new Error('No JavaScript (.js, .mjs, .cjs) or source maps (.map) found here.');
+  if (!files.scripts.length && !files.maps.length) throw new Error(['No JavaScript (.js, .mjs, .cjs) or source maps (.map) found here.', ...named(files.unread ?? [], 3)].join(' '));
   return { id, files, graph: buildGraph(files.scripts) };
 }
 type MapRead = { name: string; map: SourceMap } | { name: string; error: string };
@@ -559,16 +566,16 @@ export async function inspectJsApp(path: string, o: { packages?: boolean } = {})
     evidence: [...id.evidence, ...jsAppEvidence(id.ref, g, summaries)] };
 }
 export async function jsFunctions(path: string, query: string, o: { packages?: boolean } = {}) {
-  const { id, graph } = await jsTarget(path, o); return { target: id.ref, report: { query, functions: explainFunctions(graph, query) }, evidence: [] };
+  const { id, files, graph } = await jsTarget(path, o); return { target: id.ref, report: { query, functions: explainFunctions(graph, query), notRead: files.unread }, evidence: [] };
 }
 export async function jsModules(path: string, file = '', o: { packages?: boolean } = {}) {
-  const { id, graph } = await jsTarget(path, o); const fs = graph.files.filter((f) => !file || f.path.includes(file));
+  const { id, files: read, graph } = await jsTarget(path, o); const fs = graph.files.filter((f) => !file || f.path.includes(file));
   // A website capture's scripts folder: each file's address is in MANIFEST.json, so imports resolve to addresses.
   const urls = new Map<string, string>(); const sha = new Map<string, string>();
   try { const man = JSON.parse(readFileSync(join(path, 'MANIFEST.json'), 'utf8')) as { scripts?: { url: string; file?: string; sha256?: string }[] }; for (const x of man.scripts ?? []) if (x.file) { urls.set(x.file.replace(/^scripts\//, ''), x.url); if (x.sha256) sha.set(x.file.replace(/^scripts\//, ''), x.sha256); } } catch { /* not a capture folder */ }
   const byUrl = new Map([...urls].map(([f, u]) => [u.split('#')[0], f]));
   const resolveImport = (from: string, spec: string) => { const base = urls.get(from); if (!base || !/^(\.{0,2}\/|https?:)/.test(spec)) return undefined; try { const u = new URL(spec, base).toString(); return { url: u, saved: byUrl.get(u) }; } catch { return undefined; } };
-  return { target: id.ref, report: { capture: urls.size > 0, files: fs.slice(0, 200).map((f) => ({ path: f.path, url: urls.get(f.path), sha256: sha.get(f.path), bundler: f.bundler, imports: f.imports.map((i) => ({ ...i, resolved: resolveImport(f.path, i.from) })), exports: f.exports, modules: f.modules.slice(0, 2000) })) }, evidence: [] };
+  return { target: id.ref, report: { capture: urls.size > 0, notRead: read.unread, files: fs.slice(0, 200).map((f) => ({ path: f.path, url: urls.get(f.path), sha256: sha.get(f.path), bundler: f.bundler, imports: f.imports.map((i) => ({ ...i, resolved: resolveImport(f.path, i.from) })), exports: f.exports, modules: f.modules.slice(0, 2000) })) }, evidence: [] };
 }
 /** Write readable files into a new folder (never an existing one). */
 export async function jsRestore(path: string, out: string, o: { packages?: boolean } = {}) {
@@ -577,16 +584,17 @@ export async function jsRestore(path: string, out: string, o: { packages?: boole
   const root = resolve(out);
   for (const f of r.files) { const dest = resolve(root, f.path); if (!dest.startsWith(`${root}/`)) throw new Error(`Refused a path outside the folder: ${f.path}`); mkdirOut(dirname(dest), { recursive: true }); writeOut(dest, f.text); }
   mkdirOut(root, { recursive: true });
-  const manifest = { from: path, files: r.files.map((f) => ({ path: f.path, from: f.from, origin: f.origin, bytes: f.text.length })), missing: r.missing, notes: r.notes };
+  const notes = [...(files.unread ?? []), ...r.notes];
+  const manifest = { from: path, files: r.files.map((f) => ({ path: f.path, from: f.from, origin: f.origin, bytes: f.text.length })), missing: r.missing, notes };
   writeOut(join(root, 'MANIFEST.json'), JSON.stringify(manifest, null, 1));
   const by = (k: string) => r.files.filter((f) => f.from === k).length;
-  return { target: id.ref, report: { folder: root, written: r.files.length, fromSourceMaps: by('source map'), fromModuleTables: by('module table'), scriptsAsIs: by('script'), missing: r.missing.length, notes: r.notes, sample: r.files.slice(0, 40).map((f) => f.path) }, evidence: [] };
+  return { target: id.ref, report: { folder: root, written: r.files.length, fromSourceMaps: by('source map'), fromModuleTables: by('module table'), scriptsAsIs: by('script'), missing: r.missing.length, notes, sample: r.files.slice(0, 40).map((f) => f.path) }, evidence: [] };
 }
 /** A generated position back to the original file (or an original line to generated positions). */
 export async function jsLocate(path: string, o: { line: number; column?: number; source?: string; context?: number }) {
   const { id, files } = await jsTarget(path); const maps = mapsOf(files).filter((m): m is { name: string; map: SourceMap } => 'map' in m);
   const inline = files.scripts.map((s) => mapReference(s.text)?.inline).find(Boolean); if (inline) maps.unshift({ name: 'inline', map: parseSourceMap(inline) });
-  if (!maps.length) throw new Error('No source map for this script (no sourceMappingURL file next to it, no inline map, no <script>.map).');
+  if (!maps.length) throw new Error(['No source map for this script (no sourceMappingURL file next to it, no inline map, no <script>.map).', ...named(files.unread ?? [], 3)].join(' '));
   const m = maps[0];
   if (o.source) { const s = m.map.sources.find((x) => x.path.endsWith(o.source!) || x.url.endsWith(o.source!)); if (!s) throw new Error(`${o.source} is not in the source map.`); return { target: id.ref, report: { map: m.name, source: s.path, line: o.line, generated: generatedPositionsFor(m.map, s.index, o.line).slice(0, 200) }, evidence: [] }; }
   const pos = originalPositionFor(m.map, o.line, o.column ?? 0); if (!pos) return { target: id.ref, report: { map: m.name, found: false, note: 'Nothing in the map covers that position.' }, evidence: [] };
@@ -596,7 +604,8 @@ export async function jsLocate(path: string, o: { line: number; column?: number;
 }
 export async function jsCompare(a: string, b: string, o: { packages?: boolean } = {}) {
   const x = await jsTarget(a, o), y = await jsTarget(b, o);
-  return { target: x.id.ref, report: { before: a, after: b, ...compareGraphs(x.graph, y.graph) }, evidence: [] };
+  const r = compareGraphs(x.graph, y.graph), left = leftOut(x.files, y.files);
+  return { target: x.id.ref, report: { before: a, after: b, ...r, summary: left.notRead ? `Not everything was compared. ${r.summary}` : r.summary, ...left }, evidence: [] };
 }
 /** Saved website captures: list them, compare two (pages, requests, scripts, cookies, screenshots pixel by pixel), any two screenshots. */
 /** The back end behind a saved website capture (servers, API calls and answers, outside companies, AI providers and models, prices); writes BACKEND.md. */
@@ -664,18 +673,18 @@ export async function jsRuntimeMatch(watchRef: string, path: string) {
   const src = `static files vs JavaScript watch ${w.started}`;
   const ev = [makeEvidence(id.ref, 'derived', `Of ${r.totals.files} file(s): ${r.totals.sameCode} ran with the same code, ${r.totals.differentCode} ran with different code, ${r.totals.notLoaded} not loaded during the watch; ${r.totals.onlyAtRuntime} script(s) only seen while it ran`, src),
     ...r.rows.filter((x) => x.status === 'different code').slice(0, 40).map((x) => makeEvidence(id.ref, 'observed', `${x.file} ran with different code (${x.runtimeUrl})`, src))];
-  return { target: id.ref, report: { watch: { folder: w.folder, target: w.target, started: w.started }, ...r }, evidence: ev };
+  return { target: id.ref, report: { watch: { folder: w.folder, target: w.target, started: w.started }, ...r, ...leftOut(files) }, evidence: ev };
 }
 /** Addresses found in the code against requests made: from a watch, a website capture or a web recording. */
 export async function endpointsCompare(path: string, observedRef: string) {
-  const { id, graph } = await jsTarget(path); let observed: { method?: string; url: string }[]; let from: string;
+  const { id, files, graph } = await jsTarget(path); let observed: { method?: string; url: string }[]; let from: string, recorded: { unread?: string[] } = {};
   if (existsSync(join(observedRef, 'watch.json')) || observedRef.endsWith('watch.json') || existsSync(join(watchesDir(), observedRef, 'watch.json'))) { const w = loadWatch(observedRef); observed = w.requests; from = `watch ${w.started}`; }
-  else if (existsSync(join(observedRef, 'capture.json')) || observedRef.endsWith('capture.json') || existsSync(join(capturesDir(), observedRef, 'capture.json'))) { const c = loadCapture(observedRef); observed = c.requests; from = `website capture ${c.startUrl} ${c.startedAt}`; }
-  else { const { rec } = await webRec(observedRef); observed = rec.entries.map((e) => ({ method: e.method, url: e.url })); from = `recording ${observedRef}`; }
+  else if (existsSync(join(observedRef, 'capture.json')) || observedRef.endsWith('capture.json') || existsSync(join(capturesDir(), observedRef, 'capture.json'))) { const c = loadCapture(observedRef); observed = askedByTheSite(c.requests); from = `website capture ${c.startUrl} ${c.startedAt}`; }
+  else { const { rec } = await webRec(observedRef); recorded = rec; observed = rec.entries.map((e) => ({ method: e.method, url: e.url })); from = `recording ${observedRef}`; }
   const r = compareEndpoints(graph.endpoints, observed); const src = `code endpoints vs ${from}`;
   const ev = [makeEvidence(id.ref, 'derived', `${r.totals.static} address(es) in the code: ${r.totals.confirmed} seen in use, ${r.totals.staticOnly} not seen; ${r.totals.observedOnly} request kind(s) not found in the code`, src),
     ...r.observedOnly.slice(0, 40).map((o) => makeEvidence(id.ref, 'observed', `Made but not in the code: ${o.request} ×${o.count}`, src))];
-  return { target: id.ref, report: { from, ...r }, evidence: ev };
+  return { target: id.ref, report: { from, ...r, ...leftOut(files, recorded) }, evidence: ev };
 }
 /** Stand-in servers: build from a recording or capture, start (answers on this computer only), show, stop. */
 export async function standinBuild(ref: string, o: { out?: string; mainOrigin?: string } = {}) {
@@ -697,9 +706,9 @@ export async function screenshotsCompare(a: string, b: string, o: { tolerance?: 
 }
 export async function jsSourceCompare(path: string, sourceFolder: string) {
   const { id, files } = await jsTarget(path); if (!isAbsolute(sourceFolder) || !statSync(sourceFolder).isDirectory()) throw new Error('source must be the full path of a folder.');
-  const maps = mapsOf(files).filter((m): m is { name: string; map: SourceMap } => 'map' in m); if (!maps.length) throw new Error('No source map to compare against.');
+  const maps = mapsOf(files).filter((m): m is { name: string; map: SourceMap } => 'map' in m); if (!maps.length) throw new Error(['No source map to compare against.', ...named(files.unread ?? [], 3)].join(' '));
   const src: { path: string; text: string }[] = []; const walk = (d: string, depth: number) => { if (depth > 30 || src.length > 20000) return; for (const n of readdirSync(d)) { if (n === 'node_modules' || n === '.git') continue; const f = join(d, n); const l = statSync(f); if (l.isDirectory()) walk(f, depth + 1); else if (l.size < 5_000_000 && /\.(m?[jt]sx?|cjs|vue|svelte|css|scss)$/.test(n)) src.push({ path: f.slice(sourceFolder.length + 1), text: readFileSync(f, 'utf8') }); } }; walk(sourceFolder, 0);
-  return { target: id.ref, report: maps.map((m) => ({ map: m.name, ...compareSourceToMap(src, m.map) })), evidence: [] };
+  return { target: id.ref, report: maps.map((m) => ({ map: m.name, ...compareSourceToMap(src, m.map), ...leftOut(files) })), evidence: [] };
 }
 
 /** NTFS: a $MFT, a $J change journal (each may be paired with the other), or a volume image. */
@@ -746,10 +755,10 @@ export async function logicDecode(path: string, o: { decoder: string; channels?:
   if (o.decoder === 'sigrok') return { target: id.ref, report: sigrokDecode(path, o.stack ?? '', o.annotations ?? ''), evidence: [] };
   const cap = await readLogic(readWhole(id.ref), id.ref.name); const ch = o.channels ?? {};
   const pick = () => { const g = guessBuses(cap).find((x) => x.decoder === o.decoder); if (!g) throw new Error(`Say which channels: File Lens did not find ${o.decoder.toUpperCase()} by itself.`); return g.channels; };
-  const c = Object.keys(ch).length ? ch : pick();
-  if (o.decoder === 'uart') { const u = decodeUart(cap, { channel: c.rx ?? c.channel, baud: o.baud, parity: o.parity, bits: o.bits }); return { target: id.ref, report: { ...u, frames: u.frames.slice(0, lim), total: u.frames.length, errors: u.frames.filter((f) => f.error).length }, evidence: [] }; }
-  if (o.decoder === 'i2c') { const x = decodeI2c(cap, { scl: c.scl, sda: c.sda }); return { target: id.ref, report: { ...x, frames: x.frames.slice(0, lim), total: x.frames.length }, evidence: [] }; }
-  if (o.decoder === 'spi') { const x = decodeSpi(cap, { clk: c.clk, mosi: c.mosi, miso: c.miso, cs: c.cs, mode: o.mode, bits: o.bits }); return { target: id.ref, report: { ...x, frames: x.frames.slice(0, lim), total: x.frames.length }, evidence: [] }; }
+  const c = Object.keys(ch).length ? ch : pick(), left = cap.unread ? { notRead: cap.unread } : {};
+  if (o.decoder === 'uart') { const u = decodeUart(cap, { channel: c.rx ?? c.channel, baud: o.baud, parity: o.parity, bits: o.bits }); return { target: id.ref, report: { ...u, ...left, frames: u.frames.slice(0, lim), total: u.frames.length, errors: u.frames.filter((f) => f.error).length }, evidence: [] }; }
+  if (o.decoder === 'i2c') { const x = decodeI2c(cap, { scl: c.scl, sda: c.sda }); return { target: id.ref, report: { ...x, ...left, frames: x.frames.slice(0, lim), total: x.frames.length }, evidence: [] }; }
+  if (o.decoder === 'spi') { const x = decodeSpi(cap, { clk: c.clk, mosi: c.mosi, miso: c.miso, cs: c.cs, mode: o.mode, bits: o.bits }); return { target: id.ref, report: { ...x, ...left, frames: x.frames.slice(0, lim), total: x.frames.length }, evidence: [] }; }
   throw new Error('decoder is uart, i2c, spi, or sigrok (with stack).');
 }
 export function logicDecoders(id = '') {
@@ -787,8 +796,8 @@ export async function inspectKernelImage(path: string, query = '', limit = 500) 
 export async function inspectKernelModule(path: string, query = '', limit = 500) {
   const o = await identify(path);
   let b: Uint8Array = readWhole(o.ref);
-  if (b[0] === 0x28 && b[1] === 0xb5) b = new Uint8Array(zstdDecompressSync(b));
-  else if (b[0] === 0x1f && b[1] === 0x8b) b = new Uint8Array(gunzipSync(b));
+  if (b[0] === 0x28 && b[1] === 0xb5) b = new Uint8Array(zstdDecompressSync(b, { maxOutputLength: 1 << 30 }));
+  else if (b[0] === 0x1f && b[1] === 0x8b) b = new Uint8Array(gunzipSync(b, { maxOutputLength: 1 << 30 }));
   else if (b[0] === 0xfd && b[1] === 0x37) b = new Uint8Array(execFileSync('xz', ['-dc', path], { maxBuffer: 1 << 30 }));
   const r = readKernelModule(b);
   const q = query.toLowerCase();
@@ -965,7 +974,7 @@ export async function inspectGodot(path: string, query?: string) {
 export { godotScript, godotExtract };
 export { unrealReport, unrealExtract, unrealTextures } from './unreal';
 export { findEngines } from '../electron/engines';
-export { unityReport, unityClasses, unityObjects, unityClassSource, unityExport } from './unity';
+export { unityReport, unityClasses, unityObjects, unityClassSource, unityExport } from './unityApp';
 
 /** Writes one Godot texture as a picture file (PNG or WebP, whichever is stored). */
 export async function godotPictureFile(path: string, texture: string, out: string) {
@@ -983,7 +992,7 @@ export async function inspectApk(path: string) {
   const b = readWhole(o.ref);
   const name = o.ref.name.toLowerCase().endsWith('.apk') ? o.ref.name : `${o.ref.name}.apk`;
   const r = await parseApk(new File([b as Uint8Array<ArrayBuffer>], name));
-  const m = r.manifest;
+  const m = r.manifest, notRead = r.security.findings.find((f) => f.id === 'not-read')?.locations;
   const findings = r.security.findings.map((f) => ({ severity: f.severity, category: f.category, title: f.title, detail: f.detail, locations: f.locations.slice(0, 20), moreLocations: Math.max(0, f.locations.length - 20) }));
   const evidence = [...o.evidence, ...r.security.findings.map((f) => makeEvidence(o.ref, 'apk-inspection', `${f.severity.toUpperCase()}: ${f.title}`, f.locations.slice(0, 3).join(' | ') || 'APK contents', 'derived'))];
   if (m.packageName) evidence.push(makeEvidence(o.ref, 'apk-inspection', `Package ${m.packageName} version ${m.versionName ?? '?'} (${m.versionCode ?? '?'})`, 'AndroidManifest.xml'));
@@ -996,6 +1005,7 @@ export async function inspectApk(path: string) {
     code: { dexFiles: r.dex.files.length, classes: r.dex.decodedFiles.reduce((n, f) => n + f.classCount, 0), methods: r.dex.decodedFiles.reduce((n, f) => n + f.methodCount, 0), skipped: r.dex.decodedFiles.filter((f) => f.status !== 'decoded').map((f) => `${f.fileName}: ${f.error ?? f.status}`), obfuscation: r.security.obfuscationVerdict },
     nativeLibraries: { architectures: r.nativeLibraries.architectures, files: r.nativeLibraries.files.map((f) => f.path) },
     riskScore: r.security.riskScore,
+    ...(notRead ? { notRead } : {}),
     findings,
     warnings: r.warnings,
     evidence,
@@ -1059,9 +1069,20 @@ export async function inspectJava(path: string, opts: { query?: string; limit?: 
   return { target: o.ref, manifest: r.manifest, javaVersions: r.javaVersions, packages: r.packages.slice(0, 100), classCount: r.classes.length, classes: classes.slice(0, Math.min(2000, opts.limit ?? 300)), matching: classes.length, findings: r.findings, failed: r.failed, evidence };
 }
 
-/** Java source of one class (and its inner classes) through Vineflower. */
+/** The jadx chosen in the settings, the one that comes with File Lens, or one on PATH. */
+function findJadx(): string | null {
+  const here = dirname(fileURLToPath(import.meta.url)), own = ['bin', process.platform === 'win32' ? 'jadx.bat' : 'jadx'], resources = (process as { resourcesPath?: string }).resourcesPath;
+  const places = [settingsIn(settingsPath())?.jadxPath, join(here, '..', 'jadx', ...own), join(here, '..', 'vendor', 'jadx', ...own), resources && join(resources, 'jadx', ...own)];
+  return places.find((p): p is string => typeof p === 'string' && !!p && existsSync(p)) ?? findTool('jadx');
+}
+/** Java source of one class (and its inner classes): jadx for an Android app, Vineflower for a JAR or class file. */
 export async function javaSource(path: string, className: string) {
   const o = await identify(path);
+  if (['apk', 'apk-set', 'aab', 'dex'].includes(o.triage.kind)) {
+    const jadx = findJadx(); if (!jadx) throw new Error('jadx was not found. It comes with the File Lens app; without the app, put jadx on PATH or set jadxPath.');
+    const r = await androidSource({ path: o.ref.path!, sha256: o.ref.sha256, className, jadx });
+    return { target: o.ref, className: r.className, code: r.code, evidence: [makeEvidence(o.ref, 'java-decompile', `Java source of ${r.className} (${r.code.split('\n').length} lines) from jadx`, `jadx --single-class ${r.className}`, 'derived')] };
+  }
   const vf = findVineflower();
   if (!vf) throw new Error('Vineflower was not found (vineflower*.jar in /opt/re-tools or ~/tools).');
   const r = await javaSourceOf({ path: o.ref.path!, sha256: o.ref.sha256, className, vineflower: vf });
@@ -1111,14 +1132,23 @@ function findTool(name: string): string | null {
 
 /** Which engine read the program, for evidence records. */
 const engineName = (e: { session: CodeSession }) => (e.session.engine === 'rizin' ? 'rizin' : 'File Lens built-in engine');
-type CodeEntry = { session: CodeSession; overview: CodeOverview; ref: TargetRef; used: number };
+type CodeEntry = { session: CodeSession; overview: CodeOverview; ref: TargetRef; /** Which exact file it was read from. */ stamp?: string; used: number };
+const stampAt = (p: string) => stampOf(statSync(p));
 const sessions = new Map<string, Promise<CodeEntry>>();
 const MAX_SESSIONS = 4;
 
 async function code(path: string): Promise<CodeEntry> {
   const p = absolute(path);
   const existing = sessions.get(p);
-  if (existing) { const e = await existing; e.used = Date.now(); return e; }
+  if (existing) {
+    const e = await existing; e.used = Date.now();
+    if (stampAt(p) === e.stamp) return e;
+    // Something was written there since: the same contents again, or another program. What is open must be what is there now.
+    const { ref, stamp } = await identify(p);
+    if (ref.sha256 === e.ref.sha256) { e.stamp = stamp; return e; }
+    if (sessions.get(p) === existing) { sessions.delete(p); e.session.close(); }
+    return code(p);
+  }
   // File Lens's own engine needs no outside program; rizin is used when installed (FILELENS_CODE_ENGINE chooses).
   const rizin = findTool('rizin');
   const made = (async () => {
@@ -1127,9 +1157,10 @@ async function code(path: string): Promise<CodeEntry> {
     const session = openCodeSession(p, rizin);
     try {
       const overview = await session.analyse(() => {});
+      if (stampAt(p) !== o.stamp) throw new Error(`${o.ref.name} was changed or replaced while it was being read. Try again.`);
       // Your names from earlier (desktop app or here) are put back.
       const notes = loadCodeNotes(o.ref.sha256, p); await session.applyNames(Object.entries(notes.names).map(([a, v]) => ({ addr: parseInt(a, 16), name: v.name })));
-      return { session, overview, ref: o.ref, used: Date.now() };
+      return { session, overview, ref: o.ref, stamp: o.stamp, used: Date.now() };
     } catch (e) { session.close(); throw e; }
   })();
   sessions.set(p, made);
@@ -1210,10 +1241,10 @@ export async function changesSummary(oldRef: string, newRef: string, o: { deep?:
         details: [...changed.slice(0, 30).map((k) => `changed ${k} (${x.get(k)!.size.toLocaleString()} → ${y.get(k)!.size.toLocaleString()} bytes)`), ...added.slice(0, 20).map((k) => `added ${k}`), ...removed.slice(0, 20).map((k) => `removed ${k}`)] });
       if (changed.length && changed.length <= 3) for (const k of changed) { const sub = await changesSummary(join(a, k), join(b, k), o).catch(() => null); if (sub) for (const sc of sub.report.sections) sections.push({ ...sc, kind: `${sc.kind} — ${k}` }); }
     });
-    await tryIt('JavaScript app', async () => { const [x, y] = await Promise.all([collectJs(a), collectJs(b)]); if (x.scripts.length < 1 || y.scripts.length < 1) return;
+    await tryIt('JavaScript app', async () => { const [x, y] = await Promise.all([collectJs(a), collectJs(b)]); if (x.scripts.length < 1 || y.scripts.length < 1) { notes.push(...(x.unread ?? []), ...(y.unread ?? [])); return; }
       if (isFile(a) && !/\.(m?js|cjs|asar|zip)$/i.test(a)) return;
       const c = compareGraphs(buildGraph(x.scripts), buildGraph(y.scripts));
-      const d: string[] = [...c.moved.map((m) => `moved ${m.from} → ${m.to}`), ...c.renamed.map((m) => `renamed ${m.from} → ${m.to}`), ...c.files.added.slice(0, 10).map((f) => `new file ${f}`), ...c.files.removed.slice(0, 10).map((f) => `file gone ${f}`),
+      const d: string[] = [...(x.unread ?? []).map((w) => `old version, ${w}`), ...(y.unread ?? []).map((w) => `new version, ${w}`), ...c.moved.map((m) => `moved ${m.from} → ${m.to}`), ...c.renamed.map((m) => `renamed ${m.from} → ${m.to}`), ...c.files.added.slice(0, 10).map((f) => `new file ${f}`), ...c.files.removed.slice(0, 10).map((f) => `file gone ${f}`),
         ...c.functionChanges.slice(0, 15).flatMap((f) => [...f.changed.slice(0, 4).map((x2) => `${f.file}: ${x2.name} ${x2.how.join('; ')}`), ...f.added.slice(0, 3).map((n2) => `${f.file}: new function ${n2}`), ...f.removed.slice(0, 3).map((n2) => `${f.file}: function gone ${n2}`)]),
         ...c.endpoints.added.slice(0, 10).map((u) => `now calls ${u}`), ...c.endpoints.removed.slice(0, 10).map((u) => `no longer calls ${u}`), ...c.libraries.map((l) => `library ${l.name} ${l.from ?? '(none)'} → ${l.to ?? '(none)'}`)];
       sections.unshift({ kind: 'javascript app', headline: c.summary, details: d.slice(0, 40) }); });
@@ -1227,7 +1258,7 @@ export async function changesSummary(oldRef: string, newRef: string, o: { deep?:
 export async function namesSet(path: string, list: { where: string; name: string }[]) {
   const e = await code(path); const out: { address: string; name: string | null; was?: string }[] = [];
   const resolved = await Promise.all(list.map(async (x) => ({ ...(await resolveAddress(e, x.where)), name: x.name })));
-  const r = setNames(e.ref.sha256, absolute(path), resolved.map((x) => ({ addr: x.addr, name: x.name, was: e.overview.functions.find((f) => f.addr === x.addr)?.name ?? x.label })));
+  const r = await setNames(e.ref.sha256, absolute(path), resolved.map((x) => ({ addr: x.addr, name: x.name, was: e.overview.functions.find((f) => f.addr === x.addr)?.name ?? x.label })));
   out.push(...r.changed);
   // a name taken back: the original name returns
   await e.session.applyNames(out.map((c) => ({ addr: parseInt(c.address, 16), name: c.name ?? c.was ?? null })));
@@ -1238,58 +1269,58 @@ export async function codeNotesShow(path?: string, o: { kind?: string; where?: s
   if (!path) return { report: { programs: listCodeNotes() }, evidence: [] };
   const e = await code(path); const n = loadCodeNotes(e.ref.sha256, absolute(path));
   if (o.where) { const { addr, label } = await resolveAddress(e, o.where); const k = hex(addr); const fn = e.session.containing(addr);
-    return { target: e.ref, report: { address: k, label, inFunction: fn ? { name: fn.name, address: hex(fn.addr) } : null, name: n.names[k] ?? null, comment: n.comments[k] ?? null, inline: n.inline[k] ?? null, bookmark: n.bookmarks[k] ?? null }, evidence: [] }; }
+    return { target: e.ref, report: { address: k, label, inFunction: fn ? { name: fn.name, address: hex(fn.addr) } : null, name: n.names[k] ?? null, comment: n.comments[k] ?? null, inline: n.inline[k] ?? null, bookmark: n.bookmarks[k] ?? null, problem: n.problem }, evidence: [] }; }
   const pick = (k: string) => !o.kind || o.kind === k;
   const where = (a: string) => { const fn = e.session.containing(parseInt(a, 16)); return fn ? `${fn.name}${fn.addr === parseInt(a, 16) ? '' : `+0x${(parseInt(a, 16) - fn.addr).toString(16)}`}` : null; };
-  return { target: e.ref, report: { file: n.file, updated: n.updated,
+  return { target: e.ref, report: { file: n.file, updated: n.updated, problem: n.problem,
     names: pick('names') ? Object.entries(n.names).map(([a, v]) => ({ address: a, ...v })) : undefined,
     comments: pick('comments') ? [...Object.entries(n.comments).map(([a, v]) => ({ address: a, where: where(a), kind: 'above', ...v })), ...Object.entries(n.inline).map(([a, v]) => ({ address: a, where: where(a), kind: 'end of line', ...v }))] : undefined,
     bookmarks: pick('bookmarks') ? Object.entries(n.bookmarks).map(([a, v]) => ({ address: a, where: where(a), ...v })) : undefined }, evidence: [] };
 }
 export async function commentSet(path: string, where: string, text: string, o: { inline?: boolean } = {}) {
-  const e = await code(path); const { addr } = await resolveAddress(e, where); const r = setComment(e.ref.sha256, absolute(path), addr, text, o.inline);
+  const e = await code(path); const { addr } = await resolveAddress(e, where); const { address, inline, text: kept } = await setComment(e.ref.sha256, absolute(path), addr, text, o.inline), r = { address, inline, text: kept };
   return { target: e.ref, report: r, evidence: r.text ? [makeEvidence(e.ref, 'derived', `Comment at ${r.address}: ${r.text.slice(0, 200)}`, 'your comment (File Lens code notes)')] : [] };
 }
 export async function bookmarkSet(path: string, where: string, label: string | null) {
-  const e = await code(path); const { addr, label: l } = await resolveAddress(e, where); return { target: e.ref, report: setBookmark(e.ref.sha256, absolute(path), addr, label === null ? null : label || l), evidence: [] };
+  const e = await code(path); const { addr, label: l } = await resolveAddress(e, where); const { address, label: kept } = await setBookmark(e.ref.sha256, absolute(path), addr, label === null ? null : label || l); return { target: e.ref, report: { address, label: kept }, evidence: [] };
 }
 
 /** The investigation notebook of a target (file, folder, …), shared with the desktop app. */
-async function nb(target: string) {
-  const o = await identify(target); const key = notebookKey(o.ref);
-  const n = notebookOrEmpty(key); n.target = { name: o.ref.name, path: o.ref.path, kind: o.ref.kind }; return { ref: o.ref, n };
+async function notebookOf(target: string) { const { ref } = await identify(target); return { ref, key: notebookKey(ref), about: { name: ref.name, path: ref.path, kind: ref.kind } }; }
+/** Every change is made to the notebook as it is on disk at that moment, so nothing the window or another tool wrote is lost. */
+async function changeNotes(target: string, change: (n: Notebook) => Notebook) {
+  const { ref, key, about } = await notebookOf(target);
+  const n = await changeNotebook(key, (there) => change({ ...(there ?? emptyNotebook(key)), target: about }));
+  return { target: ref, report: { status: notebookStatus(n) }, evidence: [] as Evidence[] };
 }
-const nbSave = (ref: TargetRef, n: Notebook) => { writeNotebook(n); return { target: ref, report: { status: notebookStatus(n) }, evidence: [] as Evidence[] }; };
-export async function notebookShow(target?: string, o: { full?: boolean; journal?: number } = {}) {
+export async function notebookShow(target?: string, o: { full?: boolean; journal?: number; goOnFrom?: string } = {}) {
   if (!target) return { report: { notebooks: listNotebooks() }, evidence: [] };
-  const { ref, n } = await nb(target);
-  return { target: ref, report: { status: notebookStatus(n), ...(o.full ? { notebook: { ...n, journal: undefined } } : {}), ...(o.journal ? { journal: (n.journal ?? []).slice(-o.journal) } : {}) }, evidence: [] };
+  const { ref, key, about } = await notebookOf(target); if (o.goOnFrom) await goOnWith(key, o.goOnFrom, about); const n = { ...notebookOrEmpty(key), target: about };
+  const earlier = isEmpty(n) ? earlierNotebooks(key, ref.path ?? '') : [];
+  return { target: ref, report: { status: notebookStatus(n), ...(earlier.length ? { earlier, note: 'This page has changed since the last notes about its address, so it has a new, empty notebook. go_on_from takes over an earlier one (its key).' } : {}), ...(o.full ? { notebook: { ...n, journal: undefined } } : {}), ...(o.journal ? { journal: (n.journal ?? []).slice(-o.journal) } : {}) }, evidence: [] };
 }
-export async function notebookBrief(target: string, text: string) { const { ref, n } = await nb(target); return nbSave(ref, logged(setBrief(n, text), 'brief written')); }
+export const notebookBrief = (target: string, text: string) => changeNotes(target, (n) => writeBrief(n, text));
 export async function notebookFinding(target: string, text: string, evidenceIds: string[] = [], remove?: string) {
-  const { ref, n } = await nb(target);
-  if (remove) return nbSave(ref, logged(removeFinding(n, remove), `finding ${remove} removed`));
+  if (remove) return changeNotes(target, (n) => logged(removeFinding(n, remove), `finding ${remove} removed`));
   if (!text.trim()) throw new Error('Give the finding.');
-  const m = addFinding(n, text, evidenceIds); return nbSave(ref, logged(m, `finding: ${text.trim()}${evidenceIds.length ? ` [${evidenceIds.join(', ')}]` : ''}`));
+  return changeNotes(target, (n) => logged(addFinding(n, text, evidenceIds), `finding: ${text.trim()}${evidenceIds.length ? ` [${evidenceIds.join(', ')}]` : ''}`));
 }
-export async function notebookQuestion(target: string, a: { id?: string; text?: string; settle?: string; answer?: string; evidenceIds?: string[]; status?: string }) {
-  const { ref, n } = await nb(target);
-  if (!a.id) { if (!a.text?.trim()) throw new Error('Give the question.'); return nbSave(ref, addQuestionFull(n, a.text, a.settle)); }
-  return nbSave(ref, editQuestion(n, a.id, { text: a.text, settle: a.settle, answer: a.answer, evidenceIds: a.evidenceIds, status: a.status as 'open' | 'answered' | 'dropped' | undefined }));
+export async function notebookQuestion(target: string, a: { id?: string; text?: string; settle?: string; answer?: string; evidenceIds?: string[]; status?: string; replace?: boolean }) {
+  const { id, text } = a;
+  if (!id) { if (!text?.trim()) throw new Error('Give the question.'); return changeNotes(target, (n) => addQuestionFull(n, text, a.settle)); }
+  return changeNotes(target, (n) => editQuestion(n, id, { text, settle: a.settle, answer: a.answer, evidenceIds: a.evidenceIds, status: a.status as 'open' | 'answered' | 'dropped' | undefined, replace: a.replace }));
 }
-export async function notebookIdea(target: string, a: { id?: string; claim?: string; prediction?: string; status?: string; support?: string[]; against?: string[]; note?: string }) {
-  const { ref, n } = await nb(target);
-  if (!a.id) { if (!a.claim?.trim()) throw new Error('Give the idea (the claim being tested).'); return nbSave(ref, addIdea(n, a.claim, { prediction: a.prediction, support: a.support, against: a.against })); }
-  return nbSave(ref, updateIdea(n, a.id, { claim: a.claim, prediction: a.prediction, status: a.status as 'testing' | 'confirmed' | 'refuted' | 'dropped' | undefined, support: a.support, against: a.against, note: a.note }));
+export async function notebookIdea(target: string, a: { id?: string; claim?: string; prediction?: string; status?: string; support?: string[]; against?: string[]; note?: string; replace?: boolean }) {
+  const { id, claim } = a;
+  if (!id) { if (!claim?.trim()) throw new Error('Give the idea (the claim being tested).'); return changeNotes(target, (n) => addIdea(n, claim, { prediction: a.prediction, support: a.support, against: a.against })); }
+  return changeNotes(target, (n) => updateIdea(n, id, { claim, prediction: a.prediction, status: a.status as 'testing' | 'confirmed' | 'refuted' | 'dropped' | undefined, support: a.support, against: a.against, note: a.note, replace: a.replace }));
 }
-export async function notebookPlan(target: string, a: { steps?: string[]; add?: string[]; done?: string[]; undone?: string[]; remove?: string[] }) { const { ref, n } = await nb(target); return nbSave(ref, updatePlan(n, a)); }
-export async function notebookHandoff(target: string, text: string) { if (!text.trim()) throw new Error('Write the handoff: where we are, what is next, traps to avoid.'); const { ref, n } = await nb(target); return nbSave(ref, writeHandoff(n, text)); }
+export const notebookPlan = (target: string, a: { steps?: string[]; add?: string[]; done?: string[]; undone?: string[]; remove?: string[] }) => changeNotes(target, (n) => updatePlan(n, a));
+export async function notebookHandoff(target: string, text: string) { if (!text.trim()) throw new Error('Write the handoff: where we are, what is next, traps to avoid.'); return changeNotes(target, (n) => writeHandoff(n, text)); }
 /** Start the notebook over; the old one is kept beside it. */
 export async function notebookReset(target: string) {
-  const { ref, n } = await nb(target); const keep = join(notebooksDir(), `reset-${Date.now()}-${n.targetKey.split('.').slice(2).join('.')}.json.old`);
-  mkdirSync(notebooksDir(), { recursive: true }); writeFileSync(keep, JSON.stringify(n, null, 1));
-  const fresh = logged({ ...emptyNotebook(n.targetKey), target: n.target }, `notebook started over (the old one: ${keep})`); writeNotebook(fresh);
-  return { target: ref, report: { keptOld: keep, status: notebookStatus(fresh) }, evidence: [] };
+  const { ref, key, about } = await notebookOf(target); const { kept, notebook } = await resetNotebook(key, about);
+  return { target: ref, report: { keptOld: kept ?? undefined, status: notebookStatus(notebook) }, evidence: [] };
 }
 
 /** Where the reader is in each open program: an address and the way back and forward (like a browser). */
@@ -1307,7 +1338,7 @@ async function placeContext(e: CodeEntry, addr: number, around = 8) {
   const ops = await e.session.opsAround(addr, around, around + 1);
   const line = (o: { addr: number; text: string }) => `${o.addr === addr ? '▶ ' : '  '}${hex(o.addr)}  ${o.text}${n.inline[hex(o.addr)] ? `  ; ${n.inline[hex(o.addr)].text}` : ''}`;
   return { address: k, section: w.section ?? null, permissions: w.perm ?? null, fileOffset: w.fileOffset === null ? null : hex(w.fileOffset), inFunction: fn ? { name: fn.name, address: hex(fn.addr), plus: addr - fn.addr } : null,
-    yourName: n.names[k]?.name ?? null, comment: n.comments[k]?.text ?? null, inline: n.inline[k]?.text ?? null, bookmark: n.bookmarks[k]?.label ?? null,
+    yourName: n.names[k]?.name ?? null, comment: n.comments[k]?.text ?? null, inline: n.inline[k]?.text ?? null, bookmark: n.bookmarks[k]?.label ?? null, notesProblem: n.problem,
     code: ops.map(line) };
 }
 /** Go to an address (or name, or a file offset); it becomes the current place, with back/forward. */
@@ -1377,7 +1408,7 @@ export async function evidenceBrowse(target?: string, o: { query?: string; opera
   const ops: Record<string, number> = {}; for (const e of all) ops[e.operation] = (ops[e.operation] ?? 0) + 1;
   return { report: { sha256: sha, total: all.length, operations: ops, offset, records: all.slice(offset, offset + limit) }, evidence: [] };
 }
-export function evidenceShow(id: string) { const e = findEvidence(id); if (!e) throw new Error(`No kept evidence ${id}.`); return { report: { record: e, idMatches: idMatches(e, FILE_LENS_VERSION) }, evidence: [] }; }
+export function evidenceShow(id: string) { const e = findEvidence(id); if (!e) throw new Error(`No kept evidence ${id}.`); return { report: { record: e, idMatches: idMatches(e) }, evidence: [] }; }
 /** Export kept evidence (a target's, or chosen ids) to one JSON file with a fingerprint. */
 export async function evidenceExport(out: string, o: { target?: string; ids?: string[] } = {}) {
   if (!isAbsolute(out)) throw new Error('Give the full path of the file to write.');
@@ -1387,15 +1418,15 @@ export async function evidenceExport(out: string, o: { target?: string; ids?: st
   if (!recs.length) throw new Error('Nothing to export: give a target with kept evidence, or evidence ids.');
   return { report: exportEvidence(recs, out, FILE_LENS_VERSION), evidence: [] };
 }
-export function evidenceImport(file: string) { return { report: importEvidence(file, FILE_LENS_VERSION), evidence: [] }; }
+export function evidenceImport(file: string) { return { report: importEvidence(file), evidence: [] }; }
 /** Compare two evidence exports (or a target's kept evidence, by path or SHA-256). */
 export async function evidenceCompare(a: string, b: string) {
-  const load = async (x: string): Promise<{ label: string; recs: Evidence[]; intact?: boolean }> => {
-    if (x.endsWith('.json') && existsSync(x)) { const r = readExport(x, FILE_LENS_VERSION); return { label: x, recs: r.exp.records, intact: r.intact }; }
+  const load = async (x: string): Promise<{ label: string; recs: Evidence[]; problem?: string | null }> => {
+    if (x.endsWith('.json') && existsSync(x)) { const r = readExport(x); return { label: x, recs: r.exp.records, problem: r.problem }; }
     const sha = /^[0-9a-f]{64}$/.test(x) ? x : (await identify(x)).ref.sha256; return { label: `kept evidence of ${x}`, recs: readEvidence(sha) };
   };
   const [A, B] = await Promise.all([load(a), load(b)]); const c = compareEvidence(A.recs, B.recs);
-  const notes = [A, B].filter((x) => x.intact === false).map((x) => `${x.label} was changed after it was exported.`);
+  const notes = [A, B].filter((x) => x.problem).map((x) => `${x.label}: ${x.problem}.`);
   return { report: { a: A.label, b: B.label, notes, summary: `${c.same} the same, ${c.changed.length} changed, ${c.onlyA.length} only in A, ${c.onlyB.length} only in B.`, ...c }, evidence: [] };
 }
 
@@ -1408,7 +1439,7 @@ export async function targetOpen(path: string, o: { code?: boolean } = {}) {
   if (o.code) functions = (await code(p)).overview.functions.length;
   return { report: { ...t, active: true, functions, hint: `Use "${t.id}" or "active" in place of the path in any tool.` }, evidence: [] };
 }
-async function codeOpen(p: string) { const e = sessions.get(p); if (!e) return false; try { await e; return true; } catch { return false; } }
+async function codeOpen(p: string) { try { return (await sessions.get(p))?.stamp === stampAt(p); } catch { return false; } }
 export async function targetsList() {
   const list = await Promise.all([...openTargets.values()].map(async (t) => ({ ...t, active: t.id === activeTarget, codeAnalysed: await codeOpen(t.path) })));
   return { report: { active: activeTarget, targets: list }, evidence: [] };
@@ -1445,13 +1476,15 @@ export async function signatureChainOf(path: string, o: { online?: boolean } = {
 }
 const trustListName = () => 'this computer\'s trust list (/etc/ssl/certs)';
 
-export function closeAll() {
+/** Ends everything that was opened or started here. The answer is there once Ghidra has ended too (null: it was not running). */
+export function closeAll(): Promise<void> | null {
   openTargets.clear(); activeTarget = null;
   for (const s of sessions.values()) s.then((e) => e.session.close(), () => {});
   sessions.clear();
   void gdbSessions.endAll();
   void rizinDebugSessions.endAll();
   void fridaPcSessions.endAll();
+  return stopGhidra();
 }
 
 const hex = (n: number) => '0x' + n.toString(16);
@@ -1464,10 +1497,10 @@ async function resolveAddress(e: CodeEntry, where: string | number): Promise<{ a
   if (/^\d+$/.test(w)) return { addr: Number(w), label: hex(Number(w)) };
   const fn = e.overview.functions.find((f) => f.name === w) ?? e.overview.functions.find((f) => f.name.endsWith('.' + w));
   if (fn) return { addr: fn.addr, label: fn.name };
-  const mine = Object.entries(loadCodeNotes(e.ref.sha256).names).find(([, v]) => v.name === w); if (mine) return { addr: parseInt(mine[0], 16), label: w };
+  const notes = loadCodeNotes(e.ref.sha256), mine = Object.entries(notes.names).find(([, v]) => v.name === w); if (mine) return { addr: parseInt(mine[0], 16), label: w };
   const imp = e.overview.imports.find((i) => i.name === w);
   if (imp) return { addr: imp.addr, label: `${imp.name}${imp.library ? ` (${imp.library})` : ''}` };
-  throw new Error(`No function or import named "${w}". Use filelens_functions to search names.`);
+  throw new Error(`No function or import named "${w}". Use filelens_functions to search names.${notes.problem ? ` ${notes.problem}` : ''}`);
 }
 
 export async function codeOverview(path: string) {
@@ -1533,7 +1566,7 @@ export async function disassemble(path: string, where: string | number, opts: { 
     instructions: (() => {
       // A note at an address inside an instruction shows on that instruction.
       const n = loadCodeNotes(e.ref.sha256); const at = (box: Record<string, { text?: string; label?: string }>, i: number) => { const lo = d.ops[i].addr, hi = d.ops[i + 1]?.addr ?? lo + Math.max(1, d.ops[i].bytes.length / 2); return Object.entries(box).filter(([a]) => { const v = parseInt(a, 16); return v >= lo && v < hi; }).map(([, v]) => v.text ?? v.label ?? ''); };
-      return d.ops.flatMap((o, i) => [...at(n.comments, i).flatMap((t) => t.split('\n').map((l) => `; ${l}`)), ...at(n.bookmarks, i).map((l) => `; ★ ${l}`), `${hex(o.addr)}  ${o.text}${o.target ? `  ; → ${o.target}` : ''}${at(n.inline, i).map((t) => `  ; ${t}`).join('')}`]);
+      return [...(n.problem ? [`; ${n.problem}`] : []), ...d.ops.flatMap((o, i) => [...at(n.comments, i).flatMap((t) => t.split('\n').map((l) => `; ${l}`)), ...at(n.bookmarks, i).map((l) => `; ★ ${l}`), `${hex(o.addr)}  ${o.text}${o.target ? `  ; → ${o.target}` : ''}${at(n.inline, i).map((t) => `  ; ${t}`).join('')}`])];
     })(),
     truncated: d.truncated,
     calledFrom: d.callers.map((r) => ({ at: hex(r.from), function: r.fn ?? null, kind: r.type })),
@@ -1566,7 +1599,6 @@ function ghidraScriptDir(): string {
   throw new Error('The File Lens Ghidra script is missing.');
 }
 
-/** C-like code from Ghidra for one function (or all, when `where` is "all"). Slow the first time per file. */
 /** File Lens's own decompiler works from File Lens's own analysis: the session's, or one made for it when rizin read the program. */
 const builtinFor = new Map<string, Promise<BuiltinSession>>();
 async function builtinOf(e: CodeEntry): Promise<BuiltinSession> {
@@ -1580,12 +1612,56 @@ async function builtinOf(e: CodeEntry): Promise<BuiltinSession> {
 }
 const BUILTIN_NOTE = "File Lens's own decompiler: control flow, calls, strings and arithmetic are read from the machine code; names (param_1, local_10) and types are guesses, and goto marks flow it could not put into if/while/switch. The disassembly is the ground truth.";
 
+/** Where Ghidra finds a function: the file, the address File Lens gives its first byte, the function's address and name. */
+type GhidraPlace = { ref: TargetRef; base: number; addr: number; name?: string };
+/**
+ * A function's place from the program's own table of names, with the names you gave. Working through a whole big library first takes minutes,
+ * and Ghidra does that again by itself. Null when the table doesn't say for certain which one is meant, or File Lens's own decompiler is used:
+ * then the whole program is analysed as usual.
+ */
+async function placeByName(path: string, where: string | number, asked: boolean): Promise<GhidraPlace | null> {
+  const p = absolute(path); if (sessions.has(p)) return null;
+  let img: Image, stamp: string; try { stamp = stampAt(p); img = loadImage(new Uint8Array(readFileSync(p))); } catch { return null; }
+  if (img.arch === 'x86' && !asked) return null;
+  const { ref, stamp: read } = await identify(p); if (read !== stamp) return null; // replaced in between
+  const mine = new Map(Object.entries(loadCodeNotes(ref.sha256, p).names).map(([a, v]) => [parseInt(a, 16), v.name]));
+  const runs = (a: number) => img.sections.some((s) => s.exec && a >= s.addr && a < s.addr + s.size); // a library can also hand out data by name
+  const table = img.symbols.filter((s) => s.kind !== 'object' && runs(s.addr)).map((s) => ({ addr: s.addr, name: mine.get(s.addr) ?? s.name }));
+  const w = String(where).trim(), at = typeof where === 'number' ? where : /^(0x[0-9a-f]+|\d+)$/i.test(w) ? Number(w) : null;
+  const named = [...table, ...[...mine].map(([addr, name]) => ({ addr, name })), ...img.imports.map((i) => ({ addr: i.slot, name: i.name }))];
+  const those = (is: (name: string) => boolean) => new Set(named.filter((s) => is(s.name)).map((s) => s.addr));
+  let found = at !== null ? new Set([at]) : those((n) => n === w); if (!found.size) found = those((n) => n.endsWith(`.${w}`));
+  const f = found.size === 1 ? table.find((s) => found.has(s.addr)) : undefined;
+  return f ? { ref, base: img.base, ...f } : null;
+}
+/** Ghidra works for minutes in a process of its own. Is File Lens told to end meanwhile, then Ghidra ends first instead of working on unseen. */
+async function ghidraRun(o: Parameters<typeof runGhidra>[0]) {
+  const signals = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const, end = (s: NodeJS.Signals) => void Promise.resolve(stopGhidra()).then(() => process.exit(s === 'SIGINT' ? 130 : 143));
+  for (const s of signals) process.on(s, end);
+  try { return await runGhidra(o); } finally { for (const s of signals) process.off(s, end); }
+}
+/** C-like code from Ghidra for one function. The first time per file takes minutes; after that it is kept. */
+async function ghidraCode(ghidra: string, p: GhidraPlace, onProgress: (s: string) => void) {
+  let cache = readDecompileCache(ghidraCacheRoot(), p.ref.sha256);
+  const have = () => cache?.functions.find((f) => f.entry === p.addr);
+  if (!have()) cache = await ghidraRun({ analyzeHeadless: ghidra, scriptDir: ghidraScriptDir(), cacheRoot: ghidraCacheRoot(), path: p.ref.path!, sha256: p.ref.sha256, baseAddress: p.base, addresses: [p.addr], limit: 100_000, onProgress });
+  const f = have(); if (!f) throw new Error(`Ghidra has no function at ${hex(p.addr)}.`);
+  const name = p.name ?? f.name;
+  return {
+    function: { address: hex(f.entry), name, ghidraName: f.name }, code: f.code ?? null, error: f.error ?? null, engine: 'Ghidra',
+    note: "Ghidra's reconstruction: names, types and some logic are guesses; the disassembly is the ground truth.",
+    evidence: f.code ? [makeEvidence(p.ref, 'code-decompile', `Ghidra C code for ${name} at ${hex(f.entry)} (${f.code.split('\n').length} lines; Ghidra name ${f.name})`, `Ghidra decompiler @ ${hex(f.entry)}`, 'derived')] : [],
+  };
+}
+
 /** C-like code for one function (or "all"): File Lens's own decompiler by default for x86 and x86-64; Ghidra when asked or for other processors. */
 export async function decompile(path: string, where: string | number, onProgress: (s: string) => void = () => {}, engine?: string) {
-  const e = await code(path);
   const ghidra = findTool('analyzeHeadless');
   const want = (engine ?? '').toLowerCase();
   if (want && !['built-in', 'builtin', 'filelens', 'ghidra'].includes(want)) throw new Error('engine is "built-in" or "ghidra".');
+  const named = ghidra && where !== 'all' && (!want || want === 'ghidra') ? await placeByName(path, where, want === 'ghidra') : null;
+  if (named) return ghidraCode(ghidra!, named, onProgress);
+  const e = await code(path);
   const useBuiltin = want === 'ghidra' ? false : want ? true : e.overview.arch === 'x86' || !ghidra;
   if (useBuiltin) {
     const b = await builtinOf(e);
@@ -1605,24 +1681,12 @@ export async function decompile(path: string, where: string | number, onProgress
     };
   }
   if (!ghidra) throw new Error("Ghidra is not installed (analyzeHeadless not found on PATH).");
-  const all = where === 'all';
-  const addr = all ? null : (await resolveAddress(e, where)).addr;
-  const fnAddr = addr === null ? null : (e.overview.functions.find((f) => f.addr === addr) ?? e.session.containing(addr))?.addr ?? addr;
-  let cache = readDecompileCache(ghidraCacheRoot(), e.ref.sha256);
-  const have = (a: number) => cache?.functions.find((f) => f.entry === a);
-  if (all || !have(fnAddr!)) {
-    const addrs = all ? e.overview.functions.filter((f) => !f.isImport).map((f) => f.addr) : [fnAddr!];
-    cache = await runGhidra({ analyzeHeadless: ghidra, scriptDir: ghidraScriptDir(), cacheRoot: ghidraCacheRoot(), path: e.ref.path!, sha256: e.ref.sha256, baseAddress: e.overview.baseAddress, addresses: addrs, limit: 100_000, onProgress });
+  if (where === 'all') {
+    const cache = await ghidraRun({ analyzeHeadless: ghidra, scriptDir: ghidraScriptDir(), cacheRoot: ghidraCacheRoot(), path: e.ref.path!, sha256: e.ref.sha256, baseAddress: e.overview.baseAddress, addresses: e.overview.functions.filter((f) => !f.isImport).map((f) => f.addr), limit: 100_000, onProgress });
+    return { decompiled: cache.decompiled, failed: cache.functions.filter((f) => f.error).length, cacheFolder: join(ghidraCacheRoot(), e.ref.sha256) };
   }
-  if (all) return { decompiled: cache!.decompiled, failed: cache!.functions.filter((f) => f.error).length, cacheFolder: join(ghidraCacheRoot(), e.ref.sha256) };
-  const f = have(fnAddr!);
-  if (!f) throw new Error(`Ghidra has no function at ${hex(fnAddr!)}.`);
-  const name = e.overview.functions.find((x) => x.addr === fnAddr)?.name ?? f.name;
-  return {
-    function: { address: hex(f.entry), name, ghidraName: f.name }, code: f.code ?? null, error: f.error ?? null, engine: 'Ghidra',
-    note: "Ghidra's reconstruction: names, types and some logic are guesses; the disassembly is the ground truth.",
-    evidence: f.code ? [makeEvidence(e.ref, 'code-decompile', `Ghidra C code for ${name} at ${hex(f.entry)} (${f.code.split('\n').length} lines; Ghidra name ${f.name})`, `Ghidra decompiler @ ${hex(f.entry)}`, 'derived')] : [],
-  };
+  const { addr } = await resolveAddress(e, where), fn = e.overview.functions.find((f) => f.addr === addr) ?? e.session.containing(addr);
+  return ghidraCode(ghidra, { ref: e.ref, base: e.overview.baseAddress, addr: fn?.addr ?? addr, name: fn?.name }, onProgress);
 }
 
 /** What an installed app or game folder is made with, its main program, and the tools to use next. */
@@ -1688,7 +1752,7 @@ export async function exportsOf(path: string, o: { query?: string; offset?: numb
 /** Follow a feature through a JavaScript app (Electron or website) from text, an IPC channel, a function, a file or an address. */
 export async function featureFollow(path: string, value: string, o: { kind?: SeedKind; depth?: number; limit?: number } = {}) {
   const ref = (await identify(path)).ref; const js = await collectJs(absolute(path));
-  if (!js.scripts.length) throw new Error(`No JavaScript found in ${ref.name}.`);
+  if (!js.scripts.length) throw new Error([`No JavaScript found in ${ref.name}.`, ...named(js.unread ?? [], 3)].join(' '));
   const r = followFeature(js.scripts, buildGraph(js.scripts), { kind: o.kind, value }, o);
   return { target: ref, report: { ...r, notes: [...r.notes, ...js.notes] }, evidence: [makeEvidence(ref, 'derived', r.summary, 'JavaScript parsed with Babel; IPC, bridges, calls and imports read from the code')] };
 }
@@ -1854,12 +1918,16 @@ export async function androidInstall(files: string[], opts: { serial?: string; r
   if (opts.confirmed !== true) throw new Error('Installing changes the phone. Pass i_understand_this_changes_the_phone: true only if the person asked for it.');
   const serial = await pickSerial(opts.serial);
   const paths = files.map((f) => resolve(f));
-  const zip = await (await import('jszip')).default.loadAsync(readFileSync(paths.find((p) => p.endsWith('base.apk')) ?? paths[0]));
+  // Clean room doesn't open the app, not for its name either: which one it was, the phone says.
+  if (cleanRoomOn()) return { serial, ...await Adb.installReplacing(serial, null, paths, opts.replace === true) };
   const { decodeAndroidManifest } = await import('../src/features/apk-lens/lib/decodeAndroidManifest');
-  const pkg = decodeAndroidManifest(await zip.file('AndroidManifest.xml')!.async('arraybuffer')).packageName;
+  // Only the manifest is read, for the package name (under 1 MB in real apps).
+  const zip = await Zip.open(readFileSync(paths.find((p) => p.endsWith('base.apk')) ?? paths[0]), 16 * 1024 * 1024);
+  const manifest = await zip.bytes(zip.file('AndroidManifest.xml')!, 16 * 1024 * 1024).catch((e: Error) => { throw new Error(`${e.message} Nothing was installed.`); });
+  const pkg = decodeAndroidManifest(manifest.buffer as ArrayBuffer).packageName;
   if (!pkg) throw new Error('Could not read the package name.');
   const r = await Adb.installReplacing(serial, pkg, paths, opts.replace === true);
-  return { serial, package: pkg, ...r, traceable: await Adb.hasGadget(serial, pkg) };
+  return { serial, ...r, traceable: await Adb.hasGadget(serial, pkg) };
 }
 
 export async function androidRunAndWatch(pkg: string, opts: { serial?: string; seconds?: number; explore?: number; confirmed: boolean; trace?: boolean }) {

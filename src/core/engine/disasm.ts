@@ -193,12 +193,17 @@ export function classify(arch: Arch, mnemonic: string, ops: string): { flow: Flo
 }
 
 function decodeCapstone(mode: DecodeMode, bytes: Uint8Array, addr: number, max: number, stopAtFlow: boolean): Insn[] {
-  const h = csFor(mode); const out: Insn[] = []; let off = 0; let pendingDelay = false;
+  const h = csFor(mode), thumb = mode.arch === 'arm' && !!mode.thumb; const out: Insn[] = []; let off = 0; let pendingDelay = false;
+  // The analysis asks for one short stretch at a time. Reading 256 instructions ahead for each made a big library take minutes.
+  let ahead = stopAtFlow ? 16 : 256;
   while (off < bytes.length && out.length < max) {
     // Decode a run at a time; Capstone stops at the first byte it cannot read.
     let got: ReturnType<typeof h.disasm> = [];
-    try { got = h.disasm(bytes.subarray(off, Math.min(bytes.length, off + 2048)), addr + off, Math.min(256, max - out.length)); } catch { got = []; }
-    if (!got.length) { const step = mode.arch === 'arm' && mode.thumb ? 2 : mode.arch === 'riscv' ? 2 : 4; out.push({ addr: addr + off, size: step, bytes: bytes.subarray(off, off + step), mnemonic: '(bad)', text: '(bad)', flow: 'stop' }); break; }
+    try { got = h.disasm(bytes.subarray(off, Math.min(bytes.length, off + 2048)), addr + off, Math.min(ahead, max - out.length)); } catch { got = []; }
+    ahead = Math.min(256, ahead * 2);
+    // Thumb: "it" makes up to four instructions after it conditional. Capstone forgets that between two runs, so such a group is read in one.
+    if (thumb) for (let i = got.length - 1; i > 0 && i >= got.length - 4; i--) if (/^it[te]{0,3}$/.test(got[i].mnemonic)) { if (i + got[i].mnemonic.length > got.length) got = got.slice(0, i); break; }
+    if (!got.length) { const step = thumb ? 2 : mode.arch === 'riscv' ? 2 : 4; out.push({ addr: addr + off, size: step, bytes: bytes.subarray(off, off + step), mnemonic: '(bad)', text: '(bad)', flow: 'stop' }); break; }
     for (const g of got) {
       const c = classify(mode.arch, g.mnemonic, g.op_str);
       const a = Number(g.address); const rel = a - addr;

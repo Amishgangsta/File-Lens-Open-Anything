@@ -48,7 +48,10 @@ const save = (l: Ledger) => { const d = join(ledgersDir(), l.name); mkdirSync(d,
 export async function buildLedger(source: string, o: { name?: string } = {}) {
   let l: Ledger;
   if (isCapture(source)) { const { c, file } = captureFile(source); l = { kind: 'filelens-ledger', version: 1, name: '', created: new Date().toISOString(), source: { kind: 'website capture', ref: file, sha256: sha(file), label: `${c.startUrl} (${c.startedAt})` }, expectations: ledgerFromCapture(c), checks: [] }; }
-  else { if (!isAbsolute(source) || !existsSync(source)) throw new Error(`${source}: give a website capture (name or folder) or the full path of a JavaScript app.`); const files = await collectJs(source); if (!files.scripts.length) throw new Error(`${source}: no JavaScript found.`);
+  else { if (!isAbsolute(source) || !existsSync(source)) throw new Error(`${source}: give a website capture (name or folder) or the full path of a JavaScript app.`); const files = await collectJs(source);
+    // What a checklist leaves out counts as done when the rebuild is checked, so it is made from the whole app or not at all.
+    if (files.unread) throw new Error(`${source}: ${files.unread.slice(0, 3).join(' ')} No checklist was made.`);
+    if (!files.scripts.length) throw new Error(`${source}: no JavaScript found.`);
     l = { kind: 'filelens-ledger', version: 1, name: '', created: new Date().toISOString(), source: { kind: 'javascript app', ref: source, sha256: fingerprint(source), label: basename(source) }, expectations: ledgerFromGraph(buildGraph(files.scripts)), checks: [] }; }
   if (!l.expectations.length) throw new Error('Nothing to put in a ledger: no pages, forms, buttons, links, API calls, tools or fonts (capture), or no endpoints, routes, settings or tools (code).');
   const base = (o.name ?? `${l.source.label.replace(/^https?:\/\//, '').replace(/ \(.*$/, '')}-${l.created.slice(0, 10)}`).replace(/[^\w.-]+/g, '_').slice(0, 80) || 'ledger';
@@ -57,10 +60,10 @@ export async function buildLedger(source: string, o: { name?: string } = {}) {
 }
 /** Check a rebuild: a capture of the rebuilt site (name or folder) or the rebuilt code (full path). */
 export async function checkLedger(ref: string, rebuild: string) {
-  const l = loadLedger(ref); let r: { proven: number; failed: number };
+  const l = loadLedger(ref); let r: { proven: number; failed: number }, unread: string[] | undefined;
   if (isCapture(rebuild)) { const { c, file } = captureFile(rebuild); if (file === l.source.ref) throw new Error('That is the capture the ledger was made from; capture the rebuild and check that.'); r = checkWithCapture(l, c, { path: file, sha256: sha(file) }); }
-  else { if (!isAbsolute(rebuild) || !existsSync(rebuild)) throw new Error(`${rebuild}: give a capture of the rebuild or the full path of its code.`); if (rebuild === l.source.ref) throw new Error('That is the original the ledger was made from.'); const files = await collectJs(rebuild); r = checkWithGraph(l, buildGraph(files.scripts), { path: rebuild, sha256: fingerprint(rebuild) }); }
-  return { file: save(l), ...r, coverage: ledgerCoverage(l) };
+  else { if (!isAbsolute(rebuild) || !existsSync(rebuild)) throw new Error(`${rebuild}: give a capture of the rebuild or the full path of its code.`); if (rebuild === l.source.ref) throw new Error('That is the original the ledger was made from.'); const files = await collectJs(rebuild); unread = files.unread; r = checkWithGraph(l, buildGraph(files.scripts), { path: rebuild, sha256: fingerprint(rebuild) }); }
+  return { file: save(l), ...r, coverage: ledgerCoverage(l), ...(unread ? { notRead: unread } : {}) };
 }
 /** Mark items by hand: out of scope (with a reason), open again, or proven by an evidence file (its fingerprint is kept). */
 export function markLedger(ref: string, ids: string[], status: Status, o: { reason?: string; evidence?: string } = {}) {

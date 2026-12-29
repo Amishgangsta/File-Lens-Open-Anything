@@ -21,8 +21,10 @@
 import { BrowserWindow, session } from 'electron';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'fs';
 import { join } from 'path';
-import { groupPages, linksInHtml, outlineSimilarity, parseSitemap, sitemapsInRobots, surveyMarkdown, type Survey, type SurveyLevel, type SurveyRow } from '../src/core/survey';
+import { groupPages, linksInHtml, outlineSimilarity, parseSitemap, sitemapsInRobots, surveyMarkdown, type Survey, type SurveyBackend, type SurveyLevel, type SurveyRow } from '../src/core/survey';
 import { backendMarkdown, mapBackend, type BackendRequest } from '../src/core/backend';
+import { KINDS, whoseRequest } from './requestList';
+import { askedByTheSite } from '../src/core/website';
 
 export type SurveyProgress = { stage: string; done: number; total: number };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -37,7 +39,7 @@ const OUTLINE_SCRIPT = `(() => {
   return { outline: out.slice(0, 400), controls, title: document.title };
 })()`;
 
-export async function runSurvey(url: string, level: SurveyLevel, outRoot: string, onProgress: (p: SurveyProgress) => void): Promise<Survey> {
+export async function runSurvey(url: string, level: SurveyLevel, outRoot: string, onProgress: (p: SurveyProgress) => void, clean = false): Promise<Survey> {
   const start = new URL(url); const startUrl = start.toString();
   const ses = session.fromPartition(`filelens-survey-${Date.now()}-${Math.random().toString(36).slice(2)}`);
   const get = async (u: string, ms = 20000): Promise<string | undefined> => {
@@ -68,22 +70,25 @@ export async function runSurvey(url: string, level: SurveyLevel, outRoot: string
       for (const [i, l] of homeLinks.slice(0, 40).entries()) { onProgress({ stage: `Following links: ${l}`, done: i, total: Math.min(40, homeLinks.length) }); const h = await get(l); if (h) for (const x of linksInHtml(h, l)) pages.add(x); await sleep(150); }
     }
     const g = groupPages([...pages], startUrl);
-    const survey: Survey = { startUrl, level, at: new Date().toISOString(), sitemaps, totalPages: g.total, languages: g.languages, rows: g.rows, notes };
+    const survey: Survey = { startUrl, level, at: new Date().toISOString(), sitemaps, totalPages: g.total, languages: g.languages, rows: g.rows, notes, ...(clean ? { clean } : {}) };
     if (g.rows.some((r) => r.signIn)) notes.push('Rows marked "probably" need signing in; they are not ticked. The full inspection sees them only after you sign in.');
 
     // Level 2 and up: open an example of each kind of page
     if (level >= 2) {
       const allRequests: BackendRequest[] = []; const scriptUrls = new Set<string>();
-      const win = new BrowserWindow({ show: false, width: 1366, height: 900, webPreferences: { session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: true, backgroundThrottling: false } });
+      const win = new BrowserWindow({ show: false, width: 1366, height: 900, webPreferences: { session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: true, backgroundThrottling: false, disableDialogs: true } }); // a box the page puts up would wait for ever for its answer
       win.webContents.setAudioMuted(true);
       win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
       let current = ''; let pageReqs: Array<BackendRequest & { bytes: number }> = [];
+      const pageId = win.webContents.id;
       ses.webRequest.onCompleted((d) => {
+        if (win.isDestroyed() || d.webContentsId !== pageId) return; // what File Lens reads for itself is not the site's
+        const { otherFrame } = whoseRequest(d, win.webContents.mainFrame.processId);
         const len = Number(Object.entries(d.responseHeaders ?? {}).find(([k]) => k.toLowerCase() === 'content-length')?.[1]?.[0] ?? 0) || 0;
-        const type = ({ mainFrame: 'Document', subFrame: 'Document', stylesheet: 'Stylesheet', script: 'Script', image: 'Image', font: 'Font', xhr: 'XHR', media: 'Media', webSocket: 'WebSocket' } as Record<string, string>)[d.resourceType] ?? 'Other';
+        const type = KINDS[d.resourceType] ?? 'Other';
         const mime = Object.entries(d.responseHeaders ?? {}).find(([k]) => k.toLowerCase() === 'content-type')?.[1]?.[0];
-        const r = { url: d.url, method: d.method, type: type === 'Other' && /json/i.test(mime ?? '') ? 'Fetch' : type, status: d.statusCode, mimeType: mime, pageUrl: current, bytes: len };
-        pageReqs.push(r); allRequests.push(r); if (type === 'Script') scriptUrls.add(d.url);
+        const r = { url: d.url, method: d.method, type: type === 'Other' && /json/i.test(mime ?? '') ? 'Fetch' : type, status: d.statusCode, mimeType: mime, pageUrl: current, bytes: len, ...(otherFrame ? { otherFrame } : {}) };
+        pageReqs.push(r); allRequests.push(r); if (type === 'Script' && !otherFrame) scriptUrls.add(d.url);
       });
       const open = async (u: string) => {
         current = u; pageReqs = [];
@@ -97,8 +102,9 @@ export async function runSurvey(url: string, level: SurveyLevel, outRoot: string
         for (const [i, row] of rows.entries()) {
           onProgress({ stage: `Opening ${new URL(row.examples[0]).pathname}`, done: i, total: rows.length });
           const o = await open(row.examples[0]);
-          if (!o) { row.error = 'did not answer in time'; row.requests = pageReqs.length; row.bytes = pageReqs.reduce((n, r) => n + r.bytes, 0); continue; }
-          row.title = o.title; row.requests = pageReqs.length; row.bytes = pageReqs.reduce((n, r) => n + r.bytes, 0);
+          const own = askedByTheSite(pageReqs); row.requests = own.length; row.bytes = own.reduce((n, r) => n + r.bytes, 0);
+          if (!o) { row.error = 'did not answer in time'; continue; }
+          row.title = o.title;
           const m = mapBackend({ startUrl, requests: pageReqs, scripts: [] });
           row.companies = m.services.map((s) => s.name);
           if (level >= 3) row.apiCalls = m.api.length;
@@ -116,20 +122,25 @@ export async function runSurvey(url: string, level: SurveyLevel, outRoot: string
       // Level 3: the back end, from everything the opened pages loaded and their scripts
       if (level >= 3) {
         const scripts: Array<{ file: string; text: string }> = []; let total = 0; let i = 0;
-        for (const s of scriptUrls) {
+        if (clean) notes.push('Clean room: the scripts were not read; the back end is worked out from the requests alone.');
+        for (const s of clean ? [] : scriptUrls) {
           if (total > 120 * 1024 * 1024) break;
           onProgress({ stage: `Reading scripts for the back end`, done: ++i, total: scriptUrls.size });
           const t = await get(s, 15000); if (!t) continue; total += t.length;
           let file = s; try { const x = new URL(s); file = `scripts/${x.hostname}${x.pathname}`; } catch { /* keep the address */ }
           scripts.push({ file, text: t });
         }
-        const m = mapBackend({ startUrl, requests: allRequests, scripts });
-        survey.backend = {
-          builtWith: m.builtWith.map((b) => b.name), apiCalls: m.api.length, apiGroups: new Set(m.api.map((a) => a.group)).size,
-          aiProviders: m.aiProviders.map((p) => p.name), aiModels: m.aiModels.length, payments: m.services.filter((s) => s.kind === 'payments').map((s) => s.name),
-          prices: m.prices.map((p) => Object.entries(p.values).filter(([k]) => /monthly|yearly|price|amount/i.test(k) && !/percent/i.test(k)).map(([k, v]) => `${k} ${v}`).join(', ')),
-          packs: m.packs.map((p) => `${p.label} ${p.amounts.join('/')}`), markdown: backendMarkdown(m),
+        // Once from the requests alone, for Clean room, and once with what the scripts say.
+        const short = (from: typeof scripts): SurveyBackend => {
+          const m = mapBackend({ startUrl, requests: allRequests, scripts: from });
+          return {
+            builtWith: m.builtWith.map((b) => b.name), apiCalls: m.api.length, apiGroups: new Set(m.api.map((a) => a.group)).size,
+            aiProviders: m.aiProviders.map((p) => p.name), aiModels: m.aiModels.length, payments: m.services.filter((s) => s.kind === 'payments').map((s) => s.name),
+            prices: m.prices.map((p) => Object.entries(p.values).filter(([k]) => /monthly|yearly|price|amount/i.test(k) && !/percent/i.test(k)).map(([k, v]) => `${k} ${v}`).join(', ')),
+            packs: m.packs.map((p) => `${p.label} ${p.amounts.join('/')}`), markdown: backendMarkdown(m),
+          };
         };
+        survey.backendOutside = short([]); survey.backend = clean ? survey.backendOutside : short(scripts);
       }
     }
     // Saved, to reopen later and to start a full inspection from

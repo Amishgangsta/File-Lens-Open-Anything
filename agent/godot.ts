@@ -20,6 +20,7 @@ import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'n
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { zstdDecompressSync } from 'node:zlib';
 import { findPck, parsePck, pckFileBytes, type GodotFile } from '../src/core/godot';
+import { MB } from '../src/core/inflate';
 import { gdcHeader, gdcTokens, gdcToText } from '../src/core/gdscript';
 import { ctexToPicture } from '../src/core/godotTexture';
 
@@ -47,7 +48,7 @@ function gdScriptText(bytes: Uint8Array, f: GodotFile): string {
   const raw = pckFileBytes(bytes, f);
   if (f.path.endsWith('.gd')) return new TextDecoder().decode(raw);
   const h = gdcHeader(raw);
-  const data = h.decompressedSize ? new Uint8Array(zstdDecompressSync(h.body)) : h.body;
+  const data = h.decompressedSize ? new Uint8Array(zstdDecompressSync(h.body, { maxOutputLength: Math.min(h.decompressedSize, 256 * MB) })) : h.body;
   return gdcToText(gdcTokens(h.version, data));
 }
 

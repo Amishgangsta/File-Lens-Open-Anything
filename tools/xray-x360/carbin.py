@@ -1,3 +1,17 @@
+# ============================================================
+# ORIGINAL SOFTWARE
+#
+# Creator: Randy Vickers
+# Software Architect: Randy Vickers
+# Copyright (c) 2026 Randy Vickers
+#
+# License: MIT
+# File Lens is distributed under the MIT License, permitting use,
+# modification, redistribution, and commercial application, subject to
+# preservation of the original copyright and license notices; attribution
+# to File Lens by Randy Vickers is encouraged.
+# See the LICENSE file.
+# ============================================================
 # Forza Motorsport 3 car model (.carbin) -> parts with triangles. Big-endian.
 # A part: name, then [2][vertex count][stride] and the vertices (position = 4 half floats: a unit direction x, y, z
 # times a length w, in metres; checked on the 1969 Camaro SS body: 4.66 m long), then sections (material name, [3][index count][2], triangle strips with 0xFFFF restarts).

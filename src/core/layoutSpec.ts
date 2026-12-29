@@ -1,3 +1,17 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 /// <reference lib="dom" />
 /// <reference lib="dom.iterable" />
 /**
@@ -42,6 +56,10 @@ export type LayoutSpec = {
   motion?: MotionObservation[];
   /** Rows that move sideways on their own (carousels), as watched for a few seconds. */
   movingRows?: MovingRow[];
+  /** What was tried and gave no result: not known, which is something else than none. */
+  missed?: Array<'motion' | 'movingRows' | 'textLines'>;
+  /** SHA-256 of the picture taken right before the measuring, in a website capture. */
+  screenshot?: string;
   /** Every line of text as drawn (words, place, font, colour). */
   textLines?: import('./textLines').TextLine[];
 };
@@ -280,11 +298,11 @@ export function layoutRules(spec: LayoutSpec): string[] {
   if (spec.movingRows?.length) {
     out.push('- Rows that move by themselves (reproduce the same mechanism, distance, timing and return):');
     for (const m of spec.movingRows) out.push(`  - ${movingRowText(m)}`);
-  }
+  } else if (spec.missed?.includes('movingRows')) out.push('- Rows that move by themselves: not measured, so there may be some.');
   if (spec.motion?.length) {
     out.push('- Motion:');
     for (const m of spec.motion.slice(0, 12)) out.push(`  - ${m.kind} of ${m.what}${m.count > 1 ? ` (×${m.count})` : ''}: ${m.durationMs}ms${m.delayMs ? ` after ${m.delayMs}ms` : ''}, ${m.easing}${m.repeats === 'endless' ? ', repeats endlessly' : m.repeats !== 1 ? `, ${m.repeats} times` : ''}`);
-  } else out.push('- Motion: none seen');
+  } else out.push(spec.missed?.includes('motion') ? '- Motion: not measured, so there may be some.' : '- Motion: none seen');
   return out;
 }
 

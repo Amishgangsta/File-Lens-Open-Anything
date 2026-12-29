@@ -97,15 +97,18 @@ interface BuilderStartRequest {
 
 type PathInspection =
   | { kind: 'file'; path: string; name: string; size: number; sha256: string; stamp?: string; head: Uint8Array; tail?: Uint8Array; zipEntries?: string[] }
-  | { kind: 'folder'; path: string; name: string; sha256: string; entries: string[]; truncated: boolean };
+  /** Clean room: what it is, and nothing from inside. */
+  | { kind: 'file'; path: string; name: string; size: number; sha256: string; stamp?: string; outside: import('../core/triage').Triage }
+  | { kind: 'folder'; path: string; name: string; sha256: string; entries: string[]; truncated: boolean; clean?: boolean };
 
 interface UrlInspection {
   requestedUrl: string; finalUrl: string; status: number; headers: Record<string, string>;
-  html?: string; redirects: string[]; elapsedMs: number; sha256: string; bytes: number;
+  html?: string; clean?: boolean; redirects: string[]; elapsedMs: number; sha256: string; bytes: number;
 }
 
 type ToolInfo = { name: string; cli: string; title: string; description: string; group: string; inputSchema: { properties?: Record<string, { type?: string; description?: string; enum?: string[]; items?: { type?: string } }>; required?: string[] } };
-type IpcResult<T> = { ok: true; result: T } | { ok: false; error: string };
+/** `later`: begun in Deep and done while Clean room is on, so what it found waits (electron/readMode.ts). */
+type IpcResult<T> = { ok: true; result: T } | { ok: false; error: string; later?: boolean };
 type GdbView = { session: string; engine?: 'rizin'; status: import('../../agent/gdbSession').GdbStatus; backtrace: import('../../agent/gdbSession').GdbFrame[]; disassembly: { address: string; fileAddress?: string; function?: string; text: string }[]; registers: { name: string; value: string }[]; stack: { begin?: string; contents: string }[] };
 
 interface ElectronApi {
@@ -117,6 +120,10 @@ interface ElectronApi {
   explainStatus: () => Promise<{ ok: boolean; result?: { installed: boolean; version: string | null; enough: boolean }; error?: string }>;
   explainOpen: (file: string) => Promise<{ ok: boolean; result?: { answers: string; with: string }; error?: string }>;
   getSettings: () => Promise<AppSettings>;
+  /** Deep or Clean room; `damaged`: Clean room only because the settings can't be read. */
+  readMode: () => Promise<{ mode: 'deep' | 'clean'; damaged: boolean }>;
+  /** The settings file was written, by whoever. */
+  onSettingsChanged: (listener: () => void) => () => void;
   setSettings: (patch: Partial<AppSettings>) => Promise<AppSettings>;
   jadxBrowsePath: () => Promise<string | null>;
   jadxVersion: (jadxPath: string) => Promise<JadxVersionResult>;
@@ -126,7 +133,7 @@ interface ElectronApi {
   targetPickFile: () => Promise<string | null>;
   targetPickFolder: () => Promise<string | null>;
   toolsList: () => Promise<IpcResult<{ groups: { id: string; title: string; about: string }[]; tools: ToolInfo[] }>>;
-  toolsRun: (runId: string, name: string, args: Record<string, unknown>) => Promise<IpcResult<{ text: string; plain: string; images: { path: string; dataUrl: string }[] }>>;
+  toolsRun: (runId: string, name: string, args: Record<string, unknown>) => Promise<IpcResult<{ text: string; plain: string; images: { path: string; dataUrl: string }[]; /** Made in Clean room. */ clean: boolean }>>;
   onToolsProgress: (cb: (runId: string, text: string) => void) => () => void;
   targetInspectPath: (path: string) => Promise<IpcResult<PathInspection>>;
   targetInspectUrl: (url: string) => Promise<IpcResult<UrlInspection>>;
@@ -135,6 +142,7 @@ interface ElectronApi {
   targetReadRange: (path: string, start: number, length: number, stamp?: string) => Promise<{ size: number; stamp: string; bytes: Uint8Array } | null>;
   pathForFile: (file: File) => string | null;
   websiteCapture: (url: string, maxPages: number, maxDepth: number, urls?: string[], engine?: 'chrome' | 'firefox', signedIn?: boolean, skipScanned?: boolean) => Promise<IpcResult<import('../core/website').WebsiteCapture>>;
+  websiteHeld: () => Promise<IpcResult<import('../core/website').WebsiteCapture>>;
   surveyRun: (url: string, level: number) => Promise<IpcResult<import('../core/survey').Survey>>;
   surveyList: () => Promise<IpcResult<Array<{ folder: string; startUrl: string; level: 1 | 2 | 3 | 4; at: string; totalPages: number }>>>;
   surveyLoad: (folder: string) => Promise<IpcResult<import('../core/survey').Survey>>;
@@ -148,7 +156,7 @@ interface ElectronApi {
   firefoxClose: () => Promise<IpcResult<{ open: boolean }>>;
   websiteCaptures: () => Promise<IpcResult<Array<{ name: string; startUrl: string; startedAt: string; pages: number; folder: string }>>>;
   appReportPick: () => Promise<string[]>;
-  appReportBuild: (captureFolder: string | null, files: string[], language?: import('../locales/language').Language) => Promise<IpcResult<{ report: import('../core/appReport').AppReport; folder: string; markdown: string; previews: Record<string, string> }>>;
+  appReportBuild: (captureFolder: string | null, files: string[], language?: import('../locales/language').Language) => Promise<IpcResult<{ report: import('../core/appReport').AppReport; folder: string; markdown: string; previews: Record<string, string>; /** Made in Clean room. */ clean: boolean }>>;
   appReportShow: (folder: string) => Promise<void>;
   websiteCompare: (a: string, b: string, tolerance?: number) => Promise<IpcResult<import('../core/captureCompare').CaptureCompare & { folder: string; notes: string[]; screenshots: Array<{ page: string; view: string; kind: string; report: import('../core/pictureCompare').PictureCompare; diffFile: string }>; pictures: Array<{ page: string; view: string; kind: string; dataUrl: string }> }>>;
   ledgerForCapture: (folder: string) => Promise<IpcResult<ReturnType<typeof import('../../agent/ledger').ledgerShow> | null>>;
@@ -163,7 +171,7 @@ interface ElectronApi {
   standinShow: (id: string) => Promise<IpcResult<ReturnType<typeof import('../../agent/standin').showStandins>[number] & { blocked: string[] }>>;
   standinStop: (id: string) => Promise<IpcResult<Array<{ id: string; url: string; answered: number; unanswered: number }>>>;
   onWebsiteProgress: (listener: (p: { stage: string; page?: string; done: number; total: number }) => void) => () => void;
-  onWebsiteFrame: (listener: (f: { page: string; view: 'desktop' | 'phone'; data: string }) => void) => () => void;
+  onWebsiteFrame: (listener: (f: { page: string; view: 'desktop' | 'tablet' | 'phone'; data: string }) => void) => () => void;
   codeTools: () => Promise<{ rizin: string | null; ghidra: string | null; builtin?: boolean }>;
   /** Starts (once) the Deep Lens page on 127.0.0.1 and returns its link with the one-time key. */
   deepLensOpen: () => Promise<IpcResult<string>>;
@@ -177,11 +185,20 @@ interface ElectronApi {
   codeFunction: (addr: number) => Promise<IpcResult<import('../core/code').FunctionDetail>>;
   codeXrefs: (addr: number) => Promise<IpcResult<import('../core/code').CodeRef[]>>;
   evidenceKeep: (list: import('../core/evidence').Evidence[]) => Promise<IpcResult<number>>;
-  notebookLoad: (key: string) => Promise<IpcResult<import('../core/notebook').Notebook | null>>;
-  notebookSave: (n: import('../core/notebook').Notebook) => Promise<IpcResult<boolean>>;
+  notebookLoad: (key: string) => Promise<IpcResult<import('../core/notebook').Notebook | null> & { damaged?: boolean }>;
+  /** Adds what changed from `base` to `mine`; returns the notebook on disk then, with what others wrote meanwhile. */
+  notebookSave: (base: import('../core/notebook').Notebook, mine: import('../core/notebook').Notebook) => Promise<IpcResult<import('../core/notebook').Notebook> & { damaged?: boolean }>;
+  /** Puts a damaged notebook aside under another name; returns where it is (null: there was no damaged one). */
+  notebookSetAside: (key: string) => Promise<IpcResult<string | null>>;
+  /** Earlier notebooks of the same website address (the page has changed since), newest first. */
+  notebookEarlier: (key: string, url: string) => Promise<IpcResult<import('../../electron/notebookStore').NotebookListed[]>>;
+  /** Goes on with one of them in a notebook that is still empty; the earlier one is kept. */
+  notebookGoOn: (key: string, earlier: string, target: NonNullable<import('../core/notebook').Notebook['target']>) => Promise<IpcResult<import('../core/notebook').Notebook>>;
+  /** Somebody (this window, another one, the command line, an AI tool) wrote this notebook; an empty key: one of them. */
+  onNotebookWritten: (cb: (key: string) => void) => () => void;
   codePlace: (where: string) => Promise<IpcResult<{ addr: number; section?: string; perm?: string; fileOffset: number | null; inFunction: number | null }>>;
   codeBytes: (addr: number, length: number) => Promise<IpcResult<number[]>>;
-  codeNotes: () => Promise<IpcResult<import('../../electron/codeNotes').CodeNotes>>;
+  codeNotes: () => Promise<IpcResult<import('../../electron/codeNotes').CodeNotes & { problem?: string }>>;
   codeName: (addr: number, name: string) => Promise<IpcResult<{ notes: import('../../electron/codeNotes').CodeNotes; functions: import('../core/code').CodeFunction[] }>>;
   codeComment: (addr: number, text: string, inline: boolean) => Promise<IpcResult<import('../../electron/codeNotes').CodeNotes>>;
   codeBookmark: (addr: number, label: string | null) => Promise<IpcResult<import('../../electron/codeNotes').CodeNotes>>;

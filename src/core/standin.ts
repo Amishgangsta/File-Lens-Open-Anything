@@ -46,6 +46,8 @@ export function buildStandin(entries: WebEntry[], source: string, bodyOf: (e: We
   const perOrigin = new Map<string, number>();
   for (const e of entries) {
     let u: URL; try { u = new URL(e.url); } catch { skipped.push({ entry: e.n, url: e.url, why: 'not a web address' }); continue; }
+    // Nothing was kept of it: an empty answer must not be played back as if it were the site's.
+    if (e.notKept) { skipped.push({ entry: e.n, url: e.url, why: e.resBody?.note ?? 'not kept' }); continue; }
     if (!/^(https?|wss?):$/.test(u.protocol)) { skipped.push({ entry: e.n, url: e.url, why: `${u.protocol} address` }); continue; }
     if (/^wss?:$/.test(u.protocol) || e.messages?.length) { skipped.push({ entry: e.n, url: e.url, why: 'WebSocket (messages are listed in the recording, not played back)' }); continue; }
     if (!e.status || e.status <= 0) { skipped.push({ entry: e.n, url: e.url, why: e.error ? `failed when recorded: ${e.error}` : 'no answer recorded' }); continue; }
@@ -59,12 +61,14 @@ export function buildStandin(entries: WebEntry[], source: string, bodyOf: (e: We
   }
   const origins = [...perOrigin.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k);
   let mainOrigin = o.mainOrigin ?? '';
-  if (!mainOrigin) { const firstDoc = entries.find((e) => (e.resourceType ?? '').toLowerCase() === 'document' || /text\/html/i.test(e.resBody?.mime ?? '')); try { mainOrigin = firstDoc ? originOf(new URL(firstDoc.url)) : origins[0] ?? ''; } catch { mainOrigin = origins[0] ?? ''; } }
+  if (!mainOrigin) { const firstDoc = entries.find((e) => !e.notKept && ((e.resourceType ?? '').toLowerCase() === 'document' || /text\/html/i.test(e.resBody?.mime ?? ''))); try { mainOrigin = firstDoc ? originOf(new URL(firstDoc.url)) : origins[0] ?? ''; } catch { mainOrigin = origins[0] ?? ''; } }
   const routes = new Map<string, StandinRoute>();
   for (const a of answers) { const k = `${a.method} ${a.origin}${a.template}`; const r = routes.get(k) ?? { method: a.method, origin: a.origin, template: a.template, answers: 0, statuses: {} }; r.answers++; r.statuses[a.status] = (r.statuses[a.status] ?? 0) + 1; routes.set(k, r); }
   const missing = answers.filter((a) => a.noBody).length;
   if (missing) notes.push(`${missing} answer(s) were recorded without their body; the stand-in sends their status and headers with an empty body.`);
-  if (skipped.length) notes.push(`${skipped.length} request(s) could not be played back (failed when recorded, WebSocket, or not a web address).`);
+  const theirs = entries.filter((e) => e.notKept).length;
+  if (theirs) notes.push(`${theirs} request(s) were only noted when recorded (not the site's own): the stand-in has no answer for them.`);
+  if (skipped.length > theirs) notes.push(`${skipped.length - theirs} request(s) could not be played back (failed when recorded, WebSocket, or not a web address).`);
   return { file: { kind: 'filelens-standin', version: 1, built: new Date().toISOString(), source, mainOrigin, origins, routes: [...routes.values()], answers, skipped, notes }, bodies };
 }
 

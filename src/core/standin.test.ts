@@ -13,7 +13,9 @@
 // See the LICENSE file.
 // ============================================================
 import { describe, expect, it } from 'vitest';
-import type { WebEntry } from './netrec';
+import { apiSurface, readWebRecording, type WebEntry } from './netrec';
+import { harRequests } from './appReport';
+import { THEIRS } from './website';
 import { answerHeaders, buildStandin, findAnswer, requestTarget, rewriteOrigins } from './standin';
 
 const enc = new TextEncoder();
@@ -77,5 +79,21 @@ describe('stand-in', () => {
     expect(h.map(([k]) => k.toLowerCase())).toEqual(['content-type', 'set-cookie']);
     expect(h[1][1]).toBe('sid=1; HttpOnly');
     expect(answerHeaders(file.answers.find((a) => a.path === '/old')!, file, 'http://127.0.0.1:5000', true)).toContainEqual(['Location', 'http://127.0.0.1:5000/']);
+  });
+});
+
+describe('what a capture only noted (not the site\'s own)', () => {
+  const har = (url: string, content: object, type = 'document') => ({ startedDateTime: '2026-01-01T00:00:00Z', _resourceType: type, request: { method: 'GET', url, headers: [] }, response: { status: 200, headers: [], content } });
+  const text = JSON.stringify({ log: { entries: [har('https://ads.example/api/x', { size: 0, mimeType: 'text/html', comment: THEIRS }), har('https://shop.example/', { size: 2, mimeType: 'text/html', text: 'hi' }), har('https://shop.example/a.js', { size: 0, mimeType: 'text/javascript', comment: THEIRS }, 'script'), har('https://shop.example/a.js', { size: 1, mimeType: 'text/javascript', text: 'a' }, 'script')] } });
+  it('is not played back, not counted as the site\'s API and not made a screen', async () => {
+    const rec = await readWebRecording(new TextEncoder().encode(text), 'network.har');
+    expect(rec.entries[0].resBody?.note).toBe(THEIRS);
+    const { file } = buildStandin(rec.entries, 't', (x) => x.resBody?.bytes ?? (x.resBody?.text === undefined ? undefined : new TextEncoder().encode(x.resBody.text)));
+    expect(file.answers.map((a) => [a.entry, a.bodyBytes])).toEqual([[2, 2], [4, 1]]);
+    expect(file.mainOrigin).toBe('https://shop.example');
+    expect(file.skipped.map((x) => x.why)).toEqual([THEIRS, THEIRS]);
+    expect(findAnswer(file, 'GET', '/__origin/ads.example/api/x')).toBeNull();
+    expect(apiSurface(rec.entries).flatMap((r) => r.origin)).not.toContain('https://ads.example');
+    expect(harRequests(text, 'network.har').requests.map((r) => r.url)).toEqual(['https://shop.example/', 'https://shop.example/a.js']);
   });
 });

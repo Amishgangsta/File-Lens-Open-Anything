@@ -23,4 +23,4 @@ import type * as FS from 'node:fs';
 const require = createRequire(import.meta.url);
 const fs: typeof FS = process.versions.electron ? require('original-fs') : require('node:fs');
 
-export const { closeSync, createReadStream, existsSync, fstatSync, openSync, readdirSync, readFileSync, readSync, statSync } = fs;
+export const { closeSync, createReadStream, createWriteStream, existsSync, fstatSync, linkSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, rmSync, statfsSync, statSync, symlinkSync } = fs;

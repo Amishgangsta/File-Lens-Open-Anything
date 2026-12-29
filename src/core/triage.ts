@@ -47,6 +47,22 @@ export type Triage = {
   nextSteps: string[];
 };
 
+/** Stands for everything inside a target while Clean room is on: it wasn't looked at, which is something else than 0 or "none". */
+export const NOT_LOOKED_AT: Fact = { label: 'Inside', value: 'not looked at (Clean room)' };
+/** Said from the page's source, not from what the server or a visitor shows. */
+const FROM_THE_SOURCE = ['Title', 'Script tags', 'Scripts from other sites', 'Technology hints'];
+/** Their sentence says something from inside. This one doesn't. */
+const SAID_FROM_OUTSIDE: Partial<Record<TargetKind, string>> = {
+  'dc-track': 'The data track of a Sega Dreamcast disc.', 'dc-gdi': 'The track list of a Sega Dreamcast GD-ROM disc.',
+  website: 'A website. File Lens fetched its first page. Run the full website inspection below for every page, screenshots, network and cookies.',
+};
+/** Clean room: what kind of target it is and what can be seen from outside (a file's size, a folder's names, a website's answer). */
+export function fromOutside(t: Triage, target: 'file' | 'folder' | 'website'): Triage {
+  if (t.kind === 'empty') return t;
+  const facts = target === 'folder' ? t.facts : [...t.facts.filter((f) => (target === 'file' ? f.label === 'Size' : !FROM_THE_SOURCE.includes(f.label) && f.label !== NOT_LOOKED_AT.label)), NOT_LOOKED_AT];
+  return { ...t, plainEnglish: SAID_FROM_OUTSIDE[t.kind] ?? t.plainEnglish, facts, nextSteps: [], inspector: null };
+}
+
 export type FileInput = {
   name: string;
   size: number;
@@ -558,6 +574,8 @@ export type WebsiteInput = {
   html?: string;
   redirects: string[];
   elapsedMs: number;
+  /** Fetched in Clean room, without the page's source. */
+  clean?: boolean;
 };
 
 const SECURITY_HEADERS = ['strict-transport-security', 'content-security-policy', 'x-frame-options', 'x-content-type-options', 'referrer-policy', 'permissions-policy'];
@@ -595,5 +613,6 @@ export function identifyWebsite(w: WebsiteInput): Triage {
     { label: 'Response time', value: `${w.elapsedMs} ms` },
   ];
   if (w.redirects.length) facts.splice(1, 0, { label: 'Redirects', value: w.redirects.join(' → ') });
-  return t('website', 'Website', `A website${title ? ` titled “${title}”` : ''}. File Lens fetched its first page. Run the full website inspection below for every page, screenshots, scripts, network and cookies.`, facts, ['Run the full website inspection (desktop app).']);
+  const all = t('website', 'Website', `A website${title ? ` titled “${title}”` : ''}. File Lens fetched its first page. Run the full website inspection below for every page, screenshots, scripts, network and cookies.`, facts, ['Run the full website inspection (desktop app).']);
+  return w.clean ? fromOutside(all, 'website') : all;
 }

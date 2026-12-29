@@ -22,7 +22,7 @@
  *  - mangled Rust symbol counts (legacy _ZN…17h<hash>E and v0 _R…).
  * Paths and versions are text inside the file: they show how it was built, not proof of who built it.
  */
-import pako from 'pako';
+import { inflateWithin, MB } from './inflate';
 
 /** source: where the crate came from (crates.io, git, a private registry, or what cargo-auditable recorded, e.g. "local"). */
 export type RustCrate = { name: string; version: string; source: string; kind?: string; root?: boolean };
@@ -50,7 +50,7 @@ const latin1 = (b: Uint8Array) => {
 export function readAuditable(file: Uint8Array, sections: Section[]): RustReport['auditable'] {
   const s = sections.find((x) => x.name === '.dep-v0' || x.name === 'dep-v0');
   if (!s || s.size <= 0 || s.offset + s.size > file.length) return null;
-  const json = JSON.parse(pako.inflate(file.subarray(s.offset, s.offset + s.size), { to: 'string' })) as { packages?: { name: string; version: string; source?: string; kind?: string; root?: boolean; dependencies?: number[] }[] };
+  const json = JSON.parse(new TextDecoder().decode(inflateWithin(file.subarray(s.offset, s.offset + s.size), 64 * MB))) as { packages?: { name: string; version: string; source?: string; kind?: string; root?: boolean; dependencies?: number[] }[] };
   const pk = json.packages ?? [];
   const packages: RustCrate[] = pk.map((p) => ({ name: p.name, version: p.version, source: p.source ?? 'unknown', kind: p.kind ?? 'runtime', root: !!p.root }));
   const edges: [string, string][] = [];

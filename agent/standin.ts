@@ -30,7 +30,7 @@ import { capturesDir } from './webCompare';
 
 export const standinsDir = () => join(homedir(), '.config', 'filelens', 'standins');
 const enc = new TextEncoder();
-const decoder: Decoder = (e, b) => { try { if (e === 'br') return new Uint8Array(zlib.brotliDecompressSync(b)); const z = (zlib as unknown as { zstdDecompressSync?: (x: Uint8Array) => Buffer }).zstdDecompressSync; if (e === 'zstd' && z) return new Uint8Array(z(b)); } catch { /* left as is */ } return undefined; };
+const decoder: Decoder = (e, b, most) => { try { if (e === 'br') return new Uint8Array(zlib.brotliDecompressSync(b, { maxOutputLength: most })); const z = (zlib as unknown as { zstdDecompressSync?: (x: Uint8Array, o: { maxOutputLength: number }) => Buffer }).zstdDecompressSync; if (e === 'zstd' && z) return new Uint8Array(z(b, { maxOutputLength: most })); } catch { /* left as is */ } return undefined; };
 /** The answer's body as the browser saw it. Some tools save bodies still compressed: undone when Content-Encoding says so and it decodes. */
 const bodyOf = (e: WebEntry) => {
   if (e.resBody?.note) return undefined;
@@ -73,7 +73,8 @@ export async function buildStandinFolder(ref: string, o: { out?: string; mainOri
   const out = o.out ?? s.out; const folder = out ? (mkdirSync(join(out, 'bodies'), { recursive: true }), out) : newFolder(`${file.mainOrigin.replace(/^[a-z]+:\/\//, '')}-${new Date().toISOString().replace(/[:.]/g, '-')}`);
   file.answers.forEach((a, i) => { const b = bodies[i]; if (a.body && b) writeFileSync(join(folder, a.body), b); });
   writeFileSync(join(folder, 'standin.json'), JSON.stringify(file, null, 1));
-  return { folder, ...describeStandin(file) };
+  // What of the recording was not read cannot be played back: said, not left to be found out.
+  return { folder, ...describeStandin(file), ...(rec.unread ? { notRead: rec.unread } : {}) };
 }
 export function loadStandin(folder: string): StandinFile {
   const f = JSON.parse(readFileSync(join(folder, 'standin.json'), 'utf8')) as StandinFile;
@@ -142,7 +143,7 @@ export async function startStandin(ref: string, o: { port?: number; host?: strin
   await new Promise<void>((ok, bad) => { r.server.once('error', bad); r.server.listen(o.port ?? 0, host, () => ok()); });
   const addr = r.server.address(); const port = typeof addr === 'object' && addr ? addr.port : o.port;
   r.url = `http://${host.includes(':') ? `[${host}]` : host}:${port}`; running.set(id, r);
-  return { id, url: r.url, openPage: `${r.url}${pageOf(file)}`, folder, listening: host, rewrite, cors, ...describeStandin(file),
+  return { id, url: r.url, openPage: `${r.url}${pageOf(file)}`, folder, listening: host, rewrite, cors, ...describeStandin(file), ...('notRead' in built ? { notRead: built.notRead } : {}),
     note: `${loopback ? '' : `Listening on ${host}: other computers on the network can read the recording, including any sign-ins in it. `}Answers only from the recording; nothing goes to the internet. Point a rebuilt front end at ${r.url}${file.origins.length > 1 ? `; other recorded sites are under ${r.url}/__origin/<host>/` : ''}.` };
 }
 /** The first page of the recorded site, to open in a browser. */

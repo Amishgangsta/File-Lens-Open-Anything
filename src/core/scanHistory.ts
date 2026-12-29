@@ -16,11 +16,11 @@
  * Scan history for one site: which pages earlier captures (Chrome or Firefox) already scanned, and which pages they
  * found but did not get to, so a new scan can skip the first and start from the second.
  */
-import { crawlableLink } from './website';
+import { crawlableLink, madeInCleanRoom } from './website';
 
 export type PastCapture = {
-  startUrl: string;
-  pages: Array<{ url: string; requestedUrl?: string; error?: string; links?: Array<{ href: string }>; navLinks?: Array<{ href: string }> }>;
+  startUrl: string; clean?: boolean; network?: unknown; scripts?: unknown[]; fonts?: unknown[];
+  pages: Array<{ url: string; requestedUrl?: string; error?: string; runtime?: unknown; links?: Array<{ href: string }>; navLinks?: Array<{ href: string }> }>;
   notVisited?: string[];
 };
 
@@ -31,8 +31,9 @@ export function pageKey(url: string): string {
   try { const u = new URL(url); if (!/^#!?\//.test(u.hash)) u.hash = ''; return u.toString().replace(/\/$/, ''); } catch { return url; }
 }
 
-export function scanHistory(captures: PastCapture[], host: string): ScanHistory {
-  const mine = captures.filter((c) => { try { return new URL(c.startUrl).hostname === host; } catch { return false; } });
+/** In Deep, a scan made in Clean room doesn't count: nobody looked inside those pages. */
+export function scanHistory(captures: PastCapture[], host: string, clean = true): ScanHistory {
+  const mine = captures.filter((c) => { try { return new URL(c.startUrl).hostname === host && (clean || !madeInCleanRoom(c)); } catch { return false; } });
   const done = new Map<string, string>();
   for (const c of mine) for (const p of c.pages) if (!p.error) { done.set(pageKey(p.url), p.url); if (p.requestedUrl) done.set(pageKey(p.requestedUrl), p.requestedUrl); }
   const next = new Map<string, string>();

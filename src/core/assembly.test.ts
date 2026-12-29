@@ -1,3 +1,17 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -39,5 +53,22 @@ describe('how it is put together', () => {
     const brief = briefToMarkdown(buildWebsiteBrief({ ...capture, assembly: md }));
     expect(brief).toContain('## How it is put together (follow this)');
     expect(brief).toContain('### The frame every page shares');
+  });
+
+  it('says behind the label which of several alike was pressed', () => {
+    const read = (near: string) => ({ label: 'Read more', near, kind: 'button', result: 'opened', appeared: ['More'], disappeared: [] });
+    const md = buildAssembly({ ...capture, pages: [{ ...capture.pages[0], interactions: [read('Winter coats'), read('2/3')] }] } as WebsiteCapture, [{ desktop: spec }]);
+    expect(md).toContain('- Page 1: **Read more** (Winter coats) (button) — opened'); expect(md).toContain('- Page 1: **Read more** (2/3) (button) — opened');
+  });
+
+  it('says what was not measured instead of that there is nothing', () => {
+    const quiet = { ...capture.pages[0], navLinks: [], forms: [], title: 'Quiet' }, still = { ...spec, motion: undefined, movingRows: undefined }, of = (missed: object | undefined, layout: LayoutSpec) => buildAssembly({ ...capture, pages: [{ ...quiet, ...missed }] } as WebsiteCapture, [{ desktop: layout }]);
+    const seen = of({}, still); expect(seen).toContain('- Nothing interactive was seen beyond links.'); expect(seen).toContain('- Motion: none seen'); expect(seen).not.toContain('could not measure');
+    const missed = { missed: [{ step: 'controls', why: '12 of 30 were pressed: the time for one page (90 s) was over.' }, { step: 'movement', view: 'desktop', why: 'timed out' }] };
+    const not = of(missed, { ...still, missed: ['motion', 'movingRows'] });
+    expect(not).not.toContain('Nothing interactive'); expect(not).toContain('- Not every control was pressed on page 1: what the others do is not known.'); expect(not).toContain('- Movement could not be read on page 1: there may be more than is listed here.');
+    expect(not).toContain('- Motion: not measured, so there may be some.'); expect(not).toContain('- Rows that move by themselves: not measured, so there may be some.'); expect(not).not.toContain('Motion: none seen');
+    expect(not).toMatch(/## What the scan could not measure\n\nOf these nothing is known\. .*\n\n- page \/, controls: 12 of 30 were pressed/);
+    expect(buildWebsiteBrief({ ...capture, pages: [{ ...quiet, ...missed }] } as WebsiteCapture).unknowns.at(-1)).toMatch(/^What the scan could not measure: page \/, controls: 12 of 30/);
   });
 });

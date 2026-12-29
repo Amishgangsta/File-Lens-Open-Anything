@@ -1,3 +1,17 @@
+// ============================================================
+// ORIGINAL SOFTWARE
+//
+// Creator: Randy Vickers
+// Software Architect: Randy Vickers
+// Copyright (c) 2026 Randy Vickers
+//
+// License: MIT
+// File Lens is distributed under the MIT License, permitting use,
+// modification, redistribution, and commercial application, subject to
+// preservation of the original copyright and license notices; attribution
+// to File Lens by Randy Vickers is encouraged.
+// See the LICENSE file.
+// ============================================================
 // electron-builder afterPack hook: on Windows builds, sets the program icon and version details
 // in "File Lens.exe" with resedit (plain JavaScript), so a Windows installer can be built on Linux
 // without Wine. electron-builder's own editing step (which needs Wine) is turned off with

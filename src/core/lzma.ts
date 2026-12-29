@@ -23,7 +23,9 @@ class Range {
     this.p = at + 1;                                  // first byte is always 0
     for (let i = 0; i < 4; i++) this.code = ((this.code << 8) | this.b[this.p++]) >>> 0;
   }
-  private norm() { if (this.range < 0x1000000) { this.range = (this.range << 8) >>> 0; this.code = ((this.code << 8) | (this.b[this.p++] ?? 0)) >>> 0; } }
+  private norm() { if (this.range < 0x1000000) { this.range = (this.range << 8) >>> 0; this.code = ((this.code << 8) | this.next()) >>> 0; } }
+  /** A whole stream is read a few bytes beyond its end at most. One that is cut off would go on as zeros, for as long as the size it claims. */
+  private next(): number { if (this.p >= this.b.length + 8) throw new Error('LZMA data is damaged (it ends too early).'); return this.b[this.p++] ?? 0; }
   bit(probs: Uint16Array, i: number): number {
     const pr = probs[i], bound = ((this.range >>> 11) * pr) >>> 0;
     let r: number;
@@ -56,12 +58,13 @@ class Len {
   }
 }
 
-/** Decodes an LZMA stream whose output size is known. src[at..at+5) are the props, the stream starts at at+5. */
-export function lzmaDecode(src: Uint8Array, outSize: number, at = 0): Uint8Array {
+/** One byte of LZMA stands for about 7,100 bytes at most. */
+export const LZMA_MOST = 8000;
+/** Decodes an LZMA stream whose output size is known, into `out` when there is a place for it. src[at..at+5) are the props, the stream starts at at+5. */
+export function lzmaDecode(src: Uint8Array, outSize: number, at = 0, out: Uint8Array = new Uint8Array(outSize)): Uint8Array {
   let d = src[at];
   if (d >= 9 * 5 * 5) throw new Error('LZMA data is damaged (bad properties).');
   const lc = d % 9; d = Math.floor(d / 9); const lp = d % 5, pb = Math.floor(d / 5);
-  const out = new Uint8Array(outSize);
   const rc = new Range(src, at + 5);
   const lit = new Uint16Array(0x300 << (lc + lp)).fill(1024);
   const isMatch = new Uint16Array(192).fill(1024), isRep = new Uint16Array(12).fill(1024), isRepG0 = new Uint16Array(12).fill(1024),

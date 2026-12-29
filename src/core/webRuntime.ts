@@ -56,6 +56,9 @@ export interface PageListener { type: string; target: string; count: number; pas
 export interface PageTool { name: string; description?: string; inputs: string[]; required: string[]; readOnly: boolean; how: string }
 export interface PageRuntime { listeners: PageListener[]; tools: PageTool[]; toolsFrom: string; notes: string[]; coverage?: { scripts: CoverageRow[]; css: CoverageRow[] } }
 export interface CoverageRow { url: string; bytes: number; used: number }
+/** What stands there when the recorder did not run: then nothing is known of what the page did, not that it did nothing. */
+export const NOT_RECORDED: PageRuntime = { listeners: [], tools: [], toolsFrom: 'not recorded', notes: [] };
+export const wasRecorded = (r?: PageRuntime): boolean => !!r && r.toolsFrom !== NOT_RECORDED.toolsFrom;
 
 /** Bytes used from V8 precise coverage of one script (function ranges; nested ranges with count 0 are unused). */
 export function usedBytes(functions: { ranges: { startOffset: number; endOffset: number; count: number }[] }[], length: number): number {

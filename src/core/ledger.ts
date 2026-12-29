@@ -21,13 +21,14 @@
 import { pageKey } from './captureCompare';
 import type { JsGraph } from './jsapp';
 import { pathTemplate } from './netrec';
-import type { WebsiteCapture } from './website';
+import { wasRecorded } from './webRuntime';
+import { askedByTheSite, type WebsiteCapture } from './website';
 
 export type Layer = 'page' | 'form' | 'button' | 'menu link' | 'api call' | 'ai agent tool' | 'font' | 'endpoint in code' | 'route' | 'setting';
 export type Status = 'open' | 'proven' | 'failed' | 'out of scope';
 export interface Proof { kind: 'capture' | 'code' | 'evidence' | 'note'; ref: string; sha256?: string; detail: string; at: string }
 export interface Expectation { id: string; layer: Layer; what: string; where: string; key: string; status: Status; proof: Proof[]; needs: string; note?: string }
-export interface Ledger { kind: 'filelens-ledger'; version: 1; name: string; created: string; source: { kind: 'website capture' | 'javascript app'; ref: string; sha256?: string; label: string }; expectations: Expectation[]; checks: { at: string; against: string; proven: number; failed: number }[] }
+export interface Ledger { kind: 'filelens-ledger'; version: 1; name: string; created: string; source: { kind: 'website capture' | 'javascript app'; ref: string; sha256?: string; label: string }; expectations: Expectation[]; checks: { at: string; against: string; proven: number; failed: number; /** Not measured in that check. */ unknown?: number }[] }
 
 const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
 const apiTemplate = (url: string) => { try { const u = new URL(url); return pathTemplate(u.pathname); } catch { return url; } };
@@ -60,7 +61,7 @@ export function ledgerFromCapture(c: WebsiteCapture): Expectation[] {
     for (const t of p.runtime?.tools ?? []) add(out, seen, 'ai agent tool', `${t.name}${t.inputs.length ? `(${t.inputs.join(', ')})` : ''}`, path, t.name);
   }
   const start = (() => { try { return new URL(c.startUrl).host; } catch { return ''; } })();
-  for (const r of c.requests) {
+  for (const r of askedByTheSite(c.requests)) {
     if (!/^(xhr|fetch|eventsource|websocket)$/i.test(r.type)) continue;
     let host = ''; try { host = new URL(r.url).host; } catch { continue; }
     if (host !== start) continue; // the site's own API; other sites (analytics, ads) are not part of the rebuild
@@ -82,22 +83,29 @@ const codeKey = (url: string) => url.replace(/\$\{[^}]*\}/g, '{x}').replace(/^\{
 
 const now = () => new Date().toISOString();
 /** Tick off what a capture of the rebuild shows. Items it lacks are marked failed with what was found instead. */
-export function checkWithCapture(l: Ledger, r: WebsiteCapture, ref: { path: string; sha256?: string }): { proven: number; failed: number } {
+export function checkWithCapture(l: Ledger, r: WebsiteCapture, ref: { path: string; sha256?: string }): { proven: number; failed: number; unknown?: number } {
   const got = ledgerFromCapture(r); const have = new Map(got.map((e) => [`${e.layer}|${e.key}`, e]));
   const pages = new Set(r.pages.filter((p) => !p.error).map((p) => pageKey(p.url)));
-  let proven = 0, failed = 0;
+  // What this capture could not measure is not missing from the rebuild: such an item stays as it was.
+  const read = r.pages.filter((p) => !p.error), unmeasured: Partial<Record<Layer, boolean>> = {
+    'ai agent tool': r.clean || read.some((p) => !wasRecorded(p.runtime)),
+    font: r.clean || [...(r.missed ?? []), ...read.flatMap((p) => p.missed ?? [])].some((m) => m.step === 'fonts'),
+  };
+  let proven = 0, failed = 0, unknown = 0;
   for (const e of l.expectations) {
     if (e.status === 'out of scope' || !['page', 'form', 'button', 'menu link', 'api call', 'ai agent tool', 'font'].includes(e.layer)) continue;
     const hit = have.get(`${e.layer}|${e.key}`);
     if (hit) { e.status = 'proven'; e.note = undefined; e.proof.push({ kind: 'capture', ref: ref.path, sha256: ref.sha256, detail: `found in the capture of ${r.startUrl} (${r.startedAt}): ${hit.what}${hit.where ? ` on ${hit.where}` : ''}`, at: now() }); proven++; }
+    else if (unmeasured[e.layer]) { e.note = `Not measured in the capture of ${r.startUrl} (${r.startedAt})${r.clean ? ': it was made in Clean room' : ''}.`; unknown++; }
     else {
       // The latest check counts: something proven before and missing now has gone backwards.
       const pageThere = !e.where || pages.has(e.where);
       e.status = 'failed'; e.note = `Not in the capture of ${r.startUrl} (${r.startedAt})${e.layer !== 'page' && e.where && !pageThere ? `: the page ${e.where} was not captured` : ''}.`; failed++;
     }
   }
-  l.checks.push({ at: now(), against: `capture ${r.startUrl} ${r.startedAt}`, proven, failed });
-  return { proven, failed };
+  const sum = { proven, failed, ...(unknown ? { unknown } : {}) };
+  l.checks.push({ at: now(), against: `capture ${r.startUrl} ${r.startedAt}`, ...sum });
+  return sum;
 }
 /** Tick off what the rebuild's code contains. */
 export function checkWithGraph(l: Ledger, g: JsGraph, ref: { path: string; sha256?: string }): { proven: number; failed: number } {

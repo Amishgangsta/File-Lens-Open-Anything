@@ -41,3 +41,5 @@ File Lens untersucht Dateien, Programme und Websites und zeigt, worauf seine Erg
 Die Sprachpakete funktionieren offline. KI-Anbieter können eine Verbindung und ein Abonnement benötigen. Originaldateien, URLs und Belegkennungen bleiben unverändert. Aufzeichnungen können vertrauliche Daten enthalten. Einige Fachtexte und das vollständige Handbuch liegen auf Englisch vor.
 
 [Englisches Handbuch](MANUAL.md) · [English](../README.md) · [Español](README.es.md)
+
+[Was können wir an File Lens verbessern? Schreiben Sie uns.](https://github.com/Amishgangsta/File-Lens-Open-Anything/discussions)

@@ -28,3 +28,5 @@ See the LICENSE file.
 3. L’interface et les rapports fonctionnent hors ligne. Choisissez séparément la langue des rapports et des réponses de l’IA. Vérifiez les données avant tout envoi à un fournisseur externe. Traduction provisoire.
 
 [English](../README.md) · [Manual](MANUAL.md) · [GitHub](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest)
+
+[Comment améliorer File Lens ? Donnez-nous votre avis.](https://github.com/Amishgangsta/File-Lens-Open-Anything/discussions)

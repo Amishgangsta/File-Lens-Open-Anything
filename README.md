@@ -52,15 +52,19 @@ English · [Deutsch](docs/README.de.md) · [Español](docs/README.es.md) · [Por
   <a href="#commercial-development-case-study-lock-witness">Commercial Development Case Study</a> ·
   <a href="#head-to-head-benchmark">Benchmarks</a> ·
   <a href="#the-workbench">Workbench</a> ·
-  <a href="#plain-sight-companion-for-linux">Plain-Sight</a> ·
+  <a href="#plainsight-companion">PlainSight</a> ·
   <a href="#capabilities">Capabilities</a> ·
   <a href="#deep-lens--forensics-built-in">Deep Lens</a> ·
   <a href="#download-and-install">Download</a>
 </p>
 
-## Plain-Sight companion for Linux
+## PlainSight companion
 
-[Plain-Sight](https://github.com/Amishgangsta/Plain-Sight) helps you understand what File Lens finds. Select **View in PlainSight** to open a supported file in a separate window and read an explanation alongside the original.
+On Linux, Windows and macOS, open a saved `.answers.json` file in [PlainSight 1.5.0](https://github.com/Amishgangsta/Plain-Sight/releases/tag/v1.5.0) and select **See proof** to check the evidence behind a finding.
+
+### Open directly from File Lens on Linux
+
+[PlainSight](https://github.com/Amishgangsta/Plain-Sight) helps you understand what File Lens finds. Select **View in PlainSight** to open a supported file in a separate window and read an explanation alongside the original.
 
 - **Follow a decision in code.** Open a C++ or JavaScript file and select a step in the explanation to highlight the source line behind it.
 - **Find an answer inside a recording.** Open a HAR recording in PlainSight 1.2 or later and search for a word you saw on the page. PlainSight searches decoded response text so you can see which server returned it and inspect the JSON it sent.
@@ -201,7 +205,7 @@ The nine translations are machine-assisted previews. Some technical text, native
 | Feature | How to use it |
 |:--|:--|
 | **Joint Analysis** | Open **AI** and choose two different supported AI programs. Each answers independently and reviews the other’s answer. One drafts a joint report and the other reviews it. The report keeps unresolved objections. |
-| **View in PlainSight** | On Linux, open C++ source files and headers, JavaScript, JSON and HAR recordings in the [Plain-Sight companion](#plain-sight-companion-for-linux). File Lens detects installed Linux packages, supported AppImages and source copies. HAR support requires PlainSight 1.2 or later. |
+| **View in PlainSight** | On Linux, open C++ source files and headers, JavaScript, JSON and HAR recordings in the [PlainSight companion](#plainsight-companion). File Lens detects installed Linux packages, supported AppImages and source copies. HAR support requires PlainSight 1.2 or later. |
 | **Firefox setup** | On Linux, **Use my Firefox** can offer to set up your personal launcher after a connection failure. See [Firefox setup](#firefox-setup). |
 | **Website capture** | The summary reports browser requests and saved HAR entries separately. When the browser reports a redirect, the recorder attaches its response to the original request and avoids creating an empty duplicate. |
 | **Command line** | Browse guides and tool groups with `guide`, `guide-search`, `toolsets` and `toolset-enable`. New evidence, CLI and MCP version labels follow the application version. |
@@ -742,7 +746,7 @@ Download [SHA256SUMS.txt](https://github.com/Amishgangsta/File-Lens-Open-Anythin
 
 JADX and the Ghidra script are bundled. The command-line agent ships with every installation in `resources/agent/` and runs on File Lens's built-in Node.js, so a separate Node.js installation is not needed. The exact commands for Linux and Windows are under [Built for Analysts and AI Agents](#built-for-analysts-and-ai-agents); `mcp` starts the MCP server. Optional helpers are installed separately and accessible through the system PATH: rizin (code view), Ghidra (C-like decompilation), ILSpy `ilspycmd` (.NET source), Java, and bubblewrap and strace (Linux sandbox). For Java source, File Lens looks for a JAR named `vineflower*.jar` in `~/tools`, `~/.local/share`, or `/opt/re-tools`.
 
-Feedback and platform-specific compatibility reports are encouraged, especially from Windows and Mac users. Please [open an issue](https://github.com/Amishgangsta/File-Lens-Open-Anything/issues).
+**What took too many steps?** [Tell me in Discussions](https://github.com/Amishgangsta/File-Lens-Open-Anything/discussions) what you opened, what you wanted to find and where you got stuck. I’d especially like to hear how installation went on Windows and Mac. [Report a bug](https://github.com/Amishgangsta/File-Lens-Open-Anything/issues) with your operating system and File Lens version. Please leave out private files, account details and raw recordings.
 
 ---
 

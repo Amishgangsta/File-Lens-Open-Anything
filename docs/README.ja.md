@@ -28,3 +28,5 @@ See the LICENSE file.
 3. 画面とレポートはオフラインで利用できます。レポートと AI の回答言語を個別に設定できます。外部サービスに送る前にデータを確認してください。翻訳は暫定版です。
 
 [English](../README.md) · [Manual](MANUAL.md) · [GitHub](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest)
+
+[File Lens の改善点をお聞かせください。](https://github.com/Amishgangsta/File-Lens-Open-Anything/discussions)

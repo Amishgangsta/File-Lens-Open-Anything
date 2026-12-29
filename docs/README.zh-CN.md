@@ -28,3 +28,5 @@ See the LICENSE file.
 3. 界面和报告支持离线使用。可分别设置报告和 AI 回复的语言。向外部服务发送数据前请先检查内容。翻译为预览版。
 
 [English](../README.md) · [Manual](MANUAL.md) · [GitHub](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest)
+
+[您希望 File Lens 改进哪些地方？欢迎留言。](https://github.com/Amishgangsta/File-Lens-Open-Anything/discussions)

@@ -28,3 +28,5 @@ See the LICENSE file.
 3. Interfaccia e rapporti funzionano offline. Scegli separatamente la lingua dei rapporti e delle risposte IA. Controlla i dati prima di inviarli a fornitori esterni. Traduzione preliminare.
 
 [English](../README.md) · [Manual](MANUAL.md) · [GitHub](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest)
+
+[Come possiamo migliorare File Lens? Scrivici.](https://github.com/Amishgangsta/File-Lens-Open-Anything/discussions)

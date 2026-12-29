@@ -41,3 +41,5 @@ Consulte las [descargas](https://github.com/Amishgangsta/File-Lens-Open-Anything
 Los paquetes de idiomas funcionan sin conexión. Los proveedores de IA pueden requerir conexión y una suscripción. Los archivos originales, las URL y los identificadores de evidencia se conservan. Las grabaciones pueden contener datos confidenciales. Algunos textos técnicos y el manual completo siguen en inglés.
 
 [Manual en inglés](MANUAL.md) · [English](../README.md) · [Deutsch](README.de.md)
+
+[¿Qué podemos mejorar en File Lens? Cuéntanos.](https://github.com/Amishgangsta/File-Lens-Open-Anything/discussions)

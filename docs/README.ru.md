@@ -28,3 +28,5 @@ See the LICENSE file.
 3. Интерфейс и отчёты работают без сети. Языки отчётов и ответов ИИ выбираются отдельно. Проверьте данные перед отправкой внешним сервисам. Перевод предварительный.
 
 [English](../README.md) · [Manual](MANUAL.md) · [GitHub](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest)
+
+[Как улучшить File Lens? Поделитесь своим мнением.](https://github.com/Amishgangsta/File-Lens-Open-Anything/discussions)

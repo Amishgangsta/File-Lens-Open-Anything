@@ -28,3 +28,5 @@ See the LICENSE file.
 3. Interfejs i raporty działają offline. Język raportów i odpowiedzi AI można ustawić osobno. Sprawdź dane przed wysłaniem ich do zewnętrznych dostawców. Tłumaczenie wstępne.
 
 [English](../README.md) · [Manual](MANUAL.md) · [GitHub](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest)
+
+[Co możemy poprawić w File Lens? Napisz do nas.](https://github.com/Amishgangsta/File-Lens-Open-Anything/discussions)

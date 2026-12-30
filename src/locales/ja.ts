@@ -674,7 +674,7 @@ export default {
   "Font (TrueType)": "フォント(TrueType)",
   "For example: Studio 73": "例えば: Studio 73",
   "For example: keep it simple, dark theme, focus on rooms and chat": "例えば、シンプルでダークなテーマを保ち、部屋やチャットに集中する",
-  "Forensic studies: targets copied read-only and fingerprinted, every action in a custody log that shows any later edit; drives, deleted files, hidden data, malware leads, a timeline and reports. Studies are kept in ~/DeepLens-cases.": "フォレンジック研究: 読み専用と指紋をコピーしたターゲット, 後で編集するクラストログ内のすべてのアクション; ドライブ, 削除されたファイル, 隠しデータ, マルウェアのリード, タイムラインとレポート. 研究は、に保存されます ~/DeepLens-cases.",
+  "Forensic studies: targets copied read-only and fingerprinted, every action in a custody log that shows any later edit; drives, deleted files, hidden data, malware leads, a timeline and reports. Studies are kept in ~/Documents/DeepLens-cases.": "フォレンジック研究: 読み専用と指紋をコピーしたターゲット, 後で編集するクラストログ内のすべてのアクション; ドライブ, 削除されたファイル, 隠しデータ, マルウェアのリード, タイムラインとレポート. 研究は、に保存されます ~/Documents/DeepLens-cases.",
   "Form:": "フォーム:",
   "Format": "フォーマット",
   "Format version": "フォーマットバージョン",

@@ -58,7 +58,7 @@ const HELP = `Deep Lens ${DEEP_LENS_VERSION} — forensic companion to File Lens
   deeplens report <case-dir>            write an HTML + JSON report into <case-dir>/reports
   deeplens plugins | recipes            list what is available
   deeplens mcp                          run as an MCP server (stdio) for AI agents
-  deeplens ui [cases-folder] [--no-open]  open the desktop app in your browser (default folder ~/DeepLens-cases)
+  deeplens ui [cases-folder] [--no-open]  open the desktop app in your browser (default folder ~/Documents/DeepLens-cases)
 
 Add --json for JSON output.`;
 
@@ -113,8 +113,9 @@ async function main() {
     case 'recipes': { const r = loadRecipes(); return out(r, r.map((x) => `${x.name}: ${x.description}\n  steps: ${x.steps.map((s) => s.plugin).join(' → ')}`).join('\n')); }
     case 'mcp': return serve();
     case 'ui': {
-      const { link } = await startUi({ root: dir, open: !rest.includes('--no-open') });
-      console.log(`Deep Lens is open at ${link}\n(cases folder: ${dir ?? '~/DeepLens-cases'}; press Ctrl+C here to close)`);
+      const options = args.slice(1);
+      const { link, root } = await startUi({ root: options.find((s) => s !== '--no-open'), open: !options.includes('--no-open') });
+      console.log(`Deep Lens is open at ${link}\n(cases folder: ${root}; press Ctrl+C here to close)`);
       return;
     }
     case undefined: case 'help': case '--help': return console.log(HELP);

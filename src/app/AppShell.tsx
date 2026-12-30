@@ -44,7 +44,7 @@ export function AppShell() {
   return (
     <Workbench>
       <Cases />
-      <Plate id="deeplens" title="Deep Lens" group="workbench" order={9} intro={tr("Forensic studies: targets copied read-only and fingerprinted, every action in a custody log that shows any later edit; drives, deleted files, hidden data, malware leads, a timeline and reports. Studies are kept in ~/DeepLens-cases.")}>
+      <Plate id="deeplens" title="Deep Lens" group="workbench" order={9} intro={tr("Forensic studies: targets copied read-only and fingerprinted, every action in a custody log that shows any later edit; drives, deleted files, hidden data, malware leads, a timeline and reports. Studies are kept in ~/Documents/DeepLens-cases.")}>
         <FromInside><DeepLensPlate /></FromInside>
       </Plate>
       <Plate id="games" title={tr("Games")} group="workbench" order={10} intro={tr("Game Enhancement: play your GameCube, Wii, Super Nintendo and PlayStation games remastered (sharper resolution, texture filtering, edge smoothing) or in their original look, with your controller found by itself. Everything stays on this computer.")}>

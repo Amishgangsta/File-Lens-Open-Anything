@@ -52,6 +52,12 @@ const looksUrl = (s: string) => !/^https?:\/\/(www\.w3\.org|purl\.org|ns\.adobe\
 
 /** esbuild's minified CommonJS wrapper: var t=(o,e)=>()=>(e||o((e={exports:{}}).exports,e),e.exports) */
 const CJS_HELPER = /([\w$]+)=\(([\w$]+),([\w$]+)\)=>\(\)=>\(\3\|\|\2\(\(\3=\{exports:\{\}\}\)\.exports,\3\),\3\.exports\)/;
+// Since 0.28 the helper resets its cache and rethrows on failed initialization.
+const CJS_RETRY_HELPER = /(?<![\w$])([\w$]+)=\(([\w$]+),([\w$]+)\)=>\(\)=>\{try\{return \3\|\|\2\(\(\3=\{exports:\{\}\}\)\.exports,\3\),\3\.exports\}catch\(([\w$]+)\)\{throw \3=0,\4\}\}/;
+function commonJsHelper(text: string) {
+  return CJS_HELPER.exec(text)?.[1] ?? CJS_RETRY_HELPER.exec(text)?.[1];
+}
+
 
 /** Parse one script. Never runs it. */
 /** FNV-1a over the text, two 26-bit halves (fast, no crypto needed in the browser). */
@@ -65,7 +71,7 @@ export function readScript(path: string, text: string): JsFile {
   for (const m of text.matchAll(/\/\*[!*]?[\s*]*(?:@license\s+)?([A-Za-z@][\w.@/-]{1,60})\s+v?(\d+\.\d+\.\d+(?:-[\w.]+)?)/g)) if (!f.libraries.some((l) => l.name === m[1])) f.libraries.push({ name: m[1], version: m[2] });
   const sm = /\/[/*][#@]\s*sourceMappingURL=([^\s'"*]+)/.exec(text.slice(-2000)); if (sm) f.sourceMap = sm[1].startsWith('data:') ? '(inline)' : sm[1];
   if (/__webpack_require__|webpackChunk|__webpack_modules__/.test(text)) f.bundler.push('webpack');
-  if (/\b__commonJS\(|\b__esm\(|\b__toESM\(/.test(text) || CJS_HELPER.test(text)) f.bundler.push('esbuild');
+  if (/\b__commonJS\(|\b__esm\(|\b__toESM\(/.test(text) || commonJsHelper(text)) f.bundler.push('esbuild');
   if (/\bparcelRequire\w*/.test(text)) f.bundler.push('parcel');
   if (/^\(function\(\)\{function r\(e,n,t\)|^require=\(function|function e\(t,n,r\)\{function s\(o,u\)/.test(text.slice(0, 300))) f.bundler.push('browserify');
   if (/\/@vite\/client|__vite__|import\.meta\.hot|__VITE_PRELOAD__|vite\/modulepreload-polyfill/.test(text)) f.bundler.push('vite');
@@ -118,7 +124,7 @@ export function readScript(path: string, text: string): JsFile {
 function moduleTable(ast: N, text: string): JsModule[] {
   const out: JsModule[] = [];
   const reqs = (fn: N) => { const r: string[] = []; walk(fn.body, (n) => { if (n.type === 'CallExpression' && n.arguments.length === 1) { const c = nameOf(n.callee); const a = n.arguments[0]; if (c && (c === 'require' || /^(__webpack_require__|[a-z]|__require)$/.test(c)) && (a.type === 'Literal')) { const v = String(a.value); if (!r.includes(v)) r.push(v); } } }); return r; };
-  const helper = CJS_HELPER.exec(text)?.[1]; let anon = 0;
+  const helper = commonJsHelper(text); let anon = 0;
   walk(ast, (n, ps) => {
     if (helper && n.type === 'CallExpression' && nameOf(n.callee) === helper && n.arguments.length === 1 && isFn(n.arguments[0])) { const fn = n.arguments[0]; const v = ps[ps.length - 1]?.type === 'VariableDeclarator' ? nameOf(ps[ps.length - 1].id) : undefined; out.push({ id: `cjs ${++anon}${v ? ` (${v})` : ''}`, start: fn.start, end: fn.end, bytes: fn.end - fn.start, requires: reqs(fn) }); return; }
     if (n.type === 'CallExpression' && /^__(commonJS|esm)$/.test(nameOf(n.callee) ?? '') && n.arguments[0]?.type === 'ObjectExpression') {

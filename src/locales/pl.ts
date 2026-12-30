@@ -674,7 +674,7 @@ export default {
   "Font (TrueType)": "Czcionka (TrueType)",
   "For example: Studio 73": "Na przykład: Mamba",
   "For example: keep it simple, dark theme, focus on rooms and chat": "Na przykład: zachować to proste, ciemny temat, skupić się na pokojach i czat",
-  "Forensic studies: targets copied read-only and fingerprinted, every action in a custody log that shows any later edit; drives, deleted files, hidden data, malware leads, a timeline and reports. Studies are kept in ~/DeepLens-cases.": "Forensic studies: targets copied read-only and fingerprinted, every action in a custody log that shows any later edit; drives, deleted files, hidden data, malware leads, a timeline and reports. Studies are kept in ~/DeepLens-cases.",
+  "Forensic studies: targets copied read-only and fingerprinted, every action in a custody log that shows any later edit; drives, deleted files, hidden data, malware leads, a timeline and reports. Studies are kept in ~/Documents/DeepLens-cases.": "Forensic studies: targets copied read-only and fingerprinted, every action in a custody log that shows any later edit; drives, deleted files, hidden data, malware leads, a timeline and reports. Studies are kept in ~/Documents/DeepLens-cases.",
   "Form:": "Formularz:",
   "Format": "Format",
   "Format version": "Wersja formatu",

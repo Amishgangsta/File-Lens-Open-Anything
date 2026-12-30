@@ -145,3 +145,15 @@ describe('restoring readable files', () => {
     expect(restoreSources([{ path: 'chunk.js', text: wp }]).files.map((f) => f.path)).toEqual(['modules/chunk/10.js', 'modules/chunk/11.js']);
   });
 });
+
+it('still identifies a minified CommonJS module from esbuild 0.27.7', () => {
+  const old = 'var h=(o,e)=>()=>(e||o((e={exports:{}}).exports,e),e.exports);var p=h((s,l)=>{l.exports={hello:1}});export default p();';
+  const result = readScript('old.js', old);
+  expect(result.bundler).toContain('esbuild');
+  expect(result.modules.map((m) => m.id)).toEqual(['cjs 1 (p)']);
+});
+
+it('does not mistake an unrelated error handler for an esbuild wrapper', () => {
+  const other = 'var p=(o,e)=>()=>{try{return e||o((e={exports:{}}).exports,e),e.exports}catch(h){throw e=0,e}};';
+  expect(readScript('other.js', other).bundler).not.toContain('esbuild');
+});

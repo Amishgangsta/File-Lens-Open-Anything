@@ -674,7 +674,7 @@ export default {
   "Font (TrueType)": "字体( TrueType)",
   "For example: Studio 73": "例如:73工作室",
   "For example: keep it simple, dark theme, focus on rooms and chat": "例如:保持简单,暗淡的主题,注重房间和聊天",
-  "Forensic studies: targets copied read-only and fingerprinted, every action in a custody log that shows any later edit; drives, deleted files, hidden data, malware leads, a timeline and reports. Studies are kept in ~/DeepLens-cases.": "Forensic studies: targets copied read-only and fingerprinted, every action in a custody log that shows any later edit; drives, deleted files, hidden data, malware leads, a timeline and reports. Studies are kept in ~/DeepLens-cases.",
+  "Forensic studies: targets copied read-only and fingerprinted, every action in a custody log that shows any later edit; drives, deleted files, hidden data, malware leads, a timeline and reports. Studies are kept in ~/Documents/DeepLens-cases.": "Forensic studies: targets copied read-only and fingerprinted, every action in a custody log that shows any later edit; drives, deleted files, hidden data, malware leads, a timeline and reports. Studies are kept in ~/Documents/DeepLens-cases.",
   "Form:": "表单 :",
   "Format": "格式",
   "Format version": "格式化版本",

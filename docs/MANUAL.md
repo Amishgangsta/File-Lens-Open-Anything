@@ -299,7 +299,7 @@ Command line: `filelens engines`. Agent tool: `filelens_engines`.
 
 ## 10a. Deep Lens: forensic studies
 
-The **Deep Lens** tab (Workbench) keeps forensic studies in `~/DeepLens-cases`. Adding a file or folder to a study copies it read-only, records its fingerprints (SHA-256, SHA-1, MD5), and writes every action to a custody log. Each log line holds the previous line's fingerprint, so **Verify integrity** shows any later edit. Checks run automatically when something is added; **recipes** run a chosen set:
+The **Deep Lens** tab (Workbench) keeps forensic studies in `~/Documents/DeepLens-cases`. Studies in the original `~/DeepLens-cases` folder stay there and appear as **Previous folder** in the study picker. Matching names in the two folders remain separate. If Documents syncs to a cloud service, check your sync settings before adding sensitive files. You can choose another folder with `deeplens ui [cases-folder]`. Adding a file or folder to a study copies it read-only, records its fingerprints (SHA-256, SHA-1, MD5), and writes every action to a custody log. Each log line holds the previous line's fingerprint, so **Verify integrity** shows any later edit. Checks run automatically when something is added; **recipes** run a chosen set:
 
 - **release-check**: one of your own app releases against your source (Android manifest, full decompile with your name map, Python packages, secrets, what differs from Git).
 - **windows-check**: an installer, archive or drive image unpacked, every Windows program's signature checked, ClamAV and YARA leads.

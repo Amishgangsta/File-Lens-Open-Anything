@@ -674,7 +674,7 @@ export default {
   "Font (TrueType)": "Schriftart (TrueType)",
   "For example: Studio 73": "Zum Beispiel: Studio 73",
   "For example: keep it simple, dark theme, focus on rooms and chat": "Zum Beispiel: Halten Sie es einfach, dunkles Thema, konzentrieren Sie sich auf Räume und chatten",
-  "Forensic studies: targets copied read-only and fingerprinted, every action in a custody log that shows any later edit; drives, deleted files, hidden data, malware leads, a timeline and reports. Studies are kept in ~/DeepLens-cases.": "Forensische Studien: Ziele kopiert schreibgeschützt und mit Fingerabdrücken, jede Aktion in einem Depotprotokoll, das eine spätere Bearbeitung anzeigt; Laufwerke, gelöschte Dateien, versteckte Daten, Malware-Leads, eine Zeitleiste und Berichte.",
+  "Forensic studies: targets copied read-only and fingerprinted, every action in a custody log that shows any later edit; drives, deleted files, hidden data, malware leads, a timeline and reports. Studies are kept in ~/Documents/DeepLens-cases.": "Forensische Studien: Ziele kopiert schreibgeschützt und mit Fingerabdrücken, jede Aktion in einem Depotprotokoll, das eine spätere Bearbeitung anzeigt; Laufwerke, gelöschte Dateien, versteckte Daten, Malware-Leads, eine Zeitleiste und Berichte. Speicherort: ~/Documents/DeepLens-cases.",
   "Form:": "Formblatt:",
   "Format": "Format",
   "Format version": "Formatversion",

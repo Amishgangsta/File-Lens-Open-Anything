@@ -14,12 +14,12 @@
 // ============================================================
 /**
  * Desktop app (local): a small web server on 127.0.0.1 with a one-time key, serving the light-table
- * page and a JSON API over the same core the command line uses. Cases live under one root folder.
+ * page and a JSON API over the same core the command line uses. Cases live under the selected cases folder.
  */
 import { cleanRoomOn } from '../../../agent/settingsStore';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomBytes } from 'node:crypto';
-import { readFileSync, readdirSync, existsSync, mkdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync, mkdirSync, lstatSync, statSync } from 'node:fs';
 import { join, resolve, basename, extname } from 'node:path';
 import { homedir } from 'node:os';
 import { spawn } from 'node:child_process';
@@ -62,16 +62,36 @@ import { PAGE_HTML } from './page';
 
 /** Clean room: the page can be open from before; what it asks for is refused like everywhere else. */
 export const DEEP_LENS_REFUSED = 'Clean room is on: Deep Lens examines targets from the inside, so it is not used. Switch to Deep in the title bar of File Lens to allow it.';
-export function startUi(opts: { root?: string; port?: number; open?: boolean } = {}): Promise<{ link: string; close: () => void }> {
+export function startUi(opts: { root?: string; port?: number; open?: boolean } = {}): Promise<{ link: string; root: string; close: () => void }> {
   registerBuiltins();
-  const root = resolve(opts.root ?? join(homedir(), 'DeepLens-cases'));
-  mkdirSync(root, { recursive: true });
+  const root = resolve(opts.root ?? join(homedir(), 'Documents', 'DeepLens-cases'));
+  mkdirSync(root, { recursive: true, mode: 0o700 });
   const key = randomBytes(16).toString('hex');
   const jobs = new Map<string, Job>();
-  const caseDir = (name: unknown) => {
-    const n = String(name ?? '');
+  // The colon cannot occur in an ordinary case ID. Never infer identity from a title.
+  const previous = opts.root === undefined ? join(homedir(), 'DeepLens-cases') : undefined;
+  const prefix = 'previous:';
+  const isFolder = (path: string) => lstatSync(path, { throwIfNoEntry: false })?.isDirectory() === true;
+  const caseDir = (name: unknown, creating = false) => {
+    const id = String(name ?? '');
+    const old = id.startsWith(prefix);
+    const n = old ? id.slice(prefix.length) : id;
     if (!/^[\w .-]{1,80}$/.test(n) || n.startsWith('.')) throw new Error('case name: letters, digits, space, dot, dash, underscore');
+    if (old) {
+      if (creating || !previous || !isFolder(previous) || !isFolder(join(previous, n)) || !existsSync(join(previous, n, 'case.json'))) {
+        throw new Error('Unknown previous study. New studies belong in the current cases folder.');
+      }
+      return join(previous, n);
+    }
     return join(root, n);
+  };
+  const listCases = (folder: string, old: boolean) => {
+    return readdirSync(folder, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && existsSync(join(folder, d.name, 'case.json')))
+      .map(({ name }) => {
+        const path = join(folder, name);
+        return { ...openCase(path), dir: old ? prefix + name : name, previous: old, targets: targets(path).length };
+      });
   };
   const send = (res: ServerResponse, code: number, body: unknown, type = 'application/json') => {
     res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' });
@@ -92,7 +112,11 @@ export function startUi(opts: { root?: string; port?: number; open?: boolean } =
       if (p !== '/' && cleanRoomOn()) return send(res, 403, { error: DEEP_LENS_REFUSED });
       if (p === '/') return send(res, 200, PAGE_HTML.replace('__KEY__', key).replace('__VERSION__', DEEP_LENS_VERSION), 'text/html; charset=utf-8');
       if (p === '/api/meta') return send(res, 200, { root, version: DEEP_LENS_VERSION, plugins: allPlugins().map(({ id, name, auto, describes }) => ({ id, name, auto, describes })), recipes: loadRecipes() });
-      if (p === '/api/cases') return send(res, 200, readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory() && existsSync(join(root, d.name, 'case.json'))).map((d) => ({ dir: d.name, ...openCase(join(root, d.name)), targets: targets(join(root, d.name)).length })));
+      if (p === '/api/cases') {
+        const cases = listCases(root, false);
+        if (previous && isFolder(previous)) cases.push(...listCases(previous, true));
+        return send(res, 200, cases);
+      }
       if (p === '/api/drives') return send(res, 200, await listDrives(root));
       if (p === '/api/jobs') return send(res, 200, [...jobs.values()]);
       if (p === '/api/case') {
@@ -106,13 +130,13 @@ export function startUi(opts: { root?: string; port?: number; open?: boolean } =
       }
       if (req.method !== 'POST') return send(res, 404, { error: 'not found' });
       const b = await body(req);
-      const dir = caseDir(b.case);
+      const dir = caseDir(b.case, p === '/api/new');
       if (p === '/api/new') return send(res, 200, createCase(dir, String(b.title || b.case)));
       if (p === '/api/add') { const path = String(b.path ?? ''); if (!existsSync(path) || !statSync(path)) throw new Error(`not found: ${path}`); return send(res, 200, await addTarget(dir, path)); }
       if (p === '/api/recipe') { const r = findRecipe(String(b.recipe)); if (!r) throw new Error('no such recipe'); return send(res, 200, await runRecipe(dir, r, String(b.target), (b.settings ?? {}) as Record<string, Record<string, unknown>>)); }
       if (p === '/api/image') {
         const device = String(b.device ?? '');
-        const known = (await listDrives(root)).drives.find((d) => d.path === device);
+        const known = (await listDrives(resolve(dir, '..'))).drives.find((d) => d.path === device);
         if (!known) throw new Error(`not an attached drive: ${device}`);
         if (known.system) throw new Error(`${device} holds the running system; Deep Lens will not image it`);
         if ([...jobs.values()].some((j) => j.state === 'running')) throw new Error('a drive copy is already running; wait for it to finish');
@@ -136,6 +160,6 @@ export function startUi(opts: { root?: string; port?: number; open?: boolean } =
     const port = (server.address() as { port: number }).port;
     const link = `http://127.0.0.1:${port}/?key=${key}`;
     if (opts.open !== false) spawn('xdg-open', [link], { detached: true, stdio: 'ignore' }).on('error', () => {}).unref();
-    ok({ link, close: () => server.close() });
+    ok({ link, root, close: () => server.close() });
   }));
 }

@@ -674,7 +674,7 @@ export default {
   "Font (TrueType)": "Шрифт (TrueType)",
   "For example: Studio 73": "Студия 73 (Studio 73)",
   "For example: keep it simple, dark theme, focus on rooms and chat": "Например: держите его простым, темной темой, сосредоточьтесь на комнатах и чате.",
-  "Forensic studies: targets copied read-only and fingerprinted, every action in a custody log that shows any later edit; drives, deleted files, hidden data, malware leads, a timeline and reports. Studies are kept in ~/DeepLens-cases.": "Forensic studies: targets copied read-only and fingerprinted, every action in a custody log that shows any later edit; drives, deleted files, hidden data, malware leads, a timeline and reports. Studies are kept in ~/DeepLens-cases.",
+  "Forensic studies: targets copied read-only and fingerprinted, every action in a custody log that shows any later edit; drives, deleted files, hidden data, malware leads, a timeline and reports. Studies are kept in ~/Documents/DeepLens-cases.": "Forensic studies: targets copied read-only and fingerprinted, every action in a custody log that shows any later edit; drives, deleted files, hidden data, malware leads, a timeline and reports. Studies are kept in ~/Documents/DeepLens-cases.",
   "Form:": "Форма:",
   "Format": "Формат",
   "Format version": "Форматная версия",

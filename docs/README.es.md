@@ -19,17 +19,38 @@ See the LICENSE file.
 
 File Lens examina archivos, programas y sitios web y muestra las evidencias que respaldan sus conclusiones. La interfaz en español es una versión preliminar. A partir de la versión 0.2.6 se puede elegir entre los diez idiomas.
 
+**Mejoras de seguridad en la versión 0.3.4** — File Lens usa `ws` 8.23.4 para limitar el procesamiento de mensajes de gran tamaño o complejidad. Así se reduce el riesgo de que se interrumpa el análisis de un sitio web.
+
 ## Plain-Sight
 
 [Plain-Sight](https://github.com/Amishgangsta/Plain-Sight) complementa File Lens en Linux. Se instala por separado y permite consultar las explicaciones junto al código y buscar texto en las respuestas decodificadas de capturas HAR desde la versión 1.2. La página del proyecto muestra ejemplos y ofrece instaladores para Linux, Windows y Mac.
 
 ## Instalación
 
-Consulte las [descargas](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases) y compruebe la versión. La traducción solo está disponible en las compilaciones con selector de idioma. Compare la suma SHA-256 con el archivo `SHA256SUMS.txt` de esa misma versión.
+[File Lens 0.3.4](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/tag/v0.3.4) · Antes de instalar, compare la suma SHA-256 del archivo descargado con la que figura en [SHA256SUMS.txt](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.4/SHA256SUMS.txt).
 
-- Linux x86-64 — Marque el AppImage como ejecutable y ábralo. En Debian o Ubuntu también puede instalar el paquete DEB.
-- Windows x64 — Elija el instalador EXE. Revise la información sobre la firma antes de instalar.
-- macOS — Elija el ZIP para Apple silicon (arm64) o Intel (x64). Revise las notas sobre las pruebas y la firma.
+- Linux x86-64 — [FileLens-0.3.4-x86_64.AppImage](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.4/FileLens-0.3.4-x86_64.AppImage)
+- Debian / Ubuntu — [filelens_0.3.4_amd64.deb](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.4/filelens_0.3.4_amd64.deb)
+- Windows x64 — [FileLens-Setup-0.3.4.exe](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.4/FileLens-Setup-0.3.4.exe)
+- macOS Apple silicon — [FileLens-0.3.4-mac-arm64.zip](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.4/FileLens-0.3.4-mac-arm64.zip)
+- macOS Intel — [FileLens-0.3.4-mac-x64.zip](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.4/FileLens-0.3.4-mac-x64.zip)
+
+En Linux se probó el análisis de Firefox con la AppImage y el paquete DEB descomprimido. Los paquetes de Windows y macOS se revisaron en Linux sin ejecutar la aplicación en esos sistemas.
+
+El instalador de Windows y la aplicación para macOS no tienen firma digital. La aplicación para macOS tampoco está notarizada por Apple.
+
+Linux (AppImage)
+
+```sh
+chmod +x FileLens-0.3.4-x86_64.AppImage
+./FileLens-0.3.4-x86_64.AppImage
+```
+
+Debian / Ubuntu
+
+```sh
+sudo apt install ./filelens_0.3.4_amd64.deb
+```
 
 ## Primeros pasos
 

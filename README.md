@@ -71,6 +71,16 @@ On Linux, Windows and macOS, open a saved `.answers.json` file in [PlainSight 1.
 
 PlainSight is a separate download. On Linux, install [PlainSight 1.4.0 or newer](https://github.com/Amishgangsta/Plain-Sight/releases/latest) for **Explain this**. For the AppImage, make it executable and keep its original filename in `~/Applications`, `~/AppImages` or `~/.local/bin`.
 
+## What's new in 0.3.4
+
+### Security enhancements for website inspections
+
+When File Lens inspects a website, it exchanges messages with the browser. A single oversized or unusually complex message can tie up that connection and interrupt an inspection.
+
+Version 0.3.4 updates the WebSocket library (`ws`) to 8.23.4. It stops decompressing messages once they exceed the size limit and reduces the time spent processing certain incoming frames. These changes help keep browser inspections responsive.
+
+Technical details cover [decompression limits](https://github.com/advisories/GHSA-8862-65x6-997w) and [WebSocket frame processing](https://github.com/advisories/GHSA-25qv-j4h4-x525).
+
 ## What's new in 0.3.3
 
 New Deep Lens studies now go in `~/Documents/DeepLens-cases`. Thanks to [@xmha97](https://github.com/xmha97) for [suggesting the change](https://github.com/Amishgangsta/File-Lens-Open-Anything/issues/3).
@@ -684,7 +694,7 @@ An MCP-capable agent can be configured to call the available inspection tools. C
 "/opt/File Lens/resources/agent/filelens-agent" mcp
 
 # AppImage: extract it once, then run the agent from the extracted folder
-./FileLens-0.3.3-x86_64.AppImage --appimage-extract
+./FileLens-0.3.4-x86_64.AppImage --appimage-extract
 ./squashfs-root/resources/agent/filelens-agent help
 ./squashfs-root/resources/agent/filelens-agent mcp
 
@@ -724,10 +734,10 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 
 | Component | Current Documented State |
 |:--|:--|
-| File Lens desktop | 0.3.3 with English and nine language previews |
-| Linux x86-64 | Debian package and AppImage. The PlainSight handoff requires a separate Linux installation of PlainSight. |
+| File Lens desktop | 0.3.4 with English and nine language previews |
+| Linux x86-64 | Firefox inspection tested with the AppImage and the unpacked Debian package. The PlainSight handoff requires a separate Linux installation of PlainSight. |
 | Windows x64 | Unsigned installer. Package contents verified on Linux. Native launch untested. |
-| macOS (experimental) | Unsigned and unnotarized. The 0.2.6 agent ran on Apple silicon. 0.3.3 has not been run on a Mac. Desktop launch untested. See the [0.2.6 release notes](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/tag/v0.2.6) for failures in the broader Mac test suite. |
+| macOS (experimental) | Unsigned and unnotarized. The 0.2.6 agent ran on Apple silicon. The 0.3.3 desktop was untested on Mac. Both 0.3.4 ZIPs were inspected on Linux. Native launch on Apple silicon and Intel remains untested. See the [0.2.6 release notes](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/tag/v0.2.6) for failures in the broader Mac test suite. |
 | Deep Lens | Built into File Lens: Deep Lens tab, `filelens deep` command line, MCP tools, and 22 forensic plug-ins |
 | Game Enhancement | Built into File Lens: Games tab, start-menu entry, 5 CLI/MCP tools; rendering enhancements working; experimental native recompilation; broader remastering under development |
 | Commercial case study | Lock Witness publicly listed on Google Play |
@@ -739,18 +749,18 @@ Malicious software dependencies designed to steal stored API keys, access tokens
 
 **New to File Lens? Start with the [Getting Started Guide](docs/USER-GUIDE.md).** It covers installation, configuring AI provider integration (Claude, Codex, Grok, Gemini, OpenCode, or OpenRouter), target selection, analysis, and software reconstruction.
 
-[File Lens 0.3.3](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/latest) has all ten language choices. Choose the package for your system.
+[File Lens 0.3.4](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/tag/v0.3.4) has all ten language choices. Choose the package for your system.
 
 | System | Download |
 |---|---|
-| Linux x86-64 | [AppImage](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.3/FileLens-0.3.3-x86_64.AppImage) or [Debian / Ubuntu](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.3/filelens_0.3.3_amd64.deb) |
-| Windows x64 | [Setup EXE](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.3/FileLens-Setup-0.3.3.exe) |
-| macOS (experimental) | [Apple silicon ZIP](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.3/FileLens-0.3.3-mac-arm64.zip) or [Intel ZIP](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.3/FileLens-0.3.3-mac-x64.zip) |
+| Linux x86-64 | [AppImage](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.4/FileLens-0.3.4-x86_64.AppImage) or [Debian / Ubuntu](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.4/filelens_0.3.4_amd64.deb) |
+| Windows x64 | [Setup EXE](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.4/FileLens-Setup-0.3.4.exe) |
+| macOS (experimental) | [Apple silicon ZIP](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.4/FileLens-0.3.4-mac-arm64.zip) or [Intel ZIP](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.4/FileLens-0.3.4-mac-x64.zip) |
 
-Download [SHA256SUMS.txt](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.3/SHA256SUMS.txt) alongside your package. On Linux, run `sha256sum --ignore-missing -c SHA256SUMS.txt` and confirm your filename shows OK before continuing.
+Download [SHA256SUMS.txt](https://github.com/Amishgangsta/File-Lens-Open-Anything/releases/download/v0.3.4/SHA256SUMS.txt) alongside your package. On Linux, run `sha256sum --ignore-missing -c SHA256SUMS.txt` and confirm your filename shows OK before continuing.
 
-- AppImage — run `chmod +x FileLens-0.3.3-x86_64.AppImage`, then `./FileLens-0.3.3-x86_64.AppImage`.
-- Debian or Ubuntu — run `sudo apt install ./filelens_0.3.3_amd64.deb`.
+- AppImage — run `chmod +x FileLens-0.3.4-x86_64.AppImage`, then `./FileLens-0.3.4-x86_64.AppImage`.
+- Debian or Ubuntu — run `sudo apt install ./filelens_0.3.4_amd64.deb`.
 
 JADX and the Ghidra script are bundled. The command-line agent ships with every installation in `resources/agent/` and runs on File Lens's built-in Node.js, so a separate Node.js installation is not needed. The exact commands for Linux and Windows are under [Built for Analysts and AI Agents](#built-for-analysts-and-ai-agents); `mcp` starts the MCP server. Optional helpers are installed separately and accessible through the system PATH: rizin (code view), Ghidra (C-like decompilation), ILSpy `ilspycmd` (.NET source), Java, and bubblewrap and strace (Linux sandbox). For Java source, File Lens looks for a JAR named `vineflower*.jar` in `~/tools`, `~/.local/share`, or `/opt/re-tools`.
 
